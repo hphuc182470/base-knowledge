@@ -1,33 +1,46 @@
 # Base Knowledge
 
-Sổ tay backend Java bằng tiếng Việt: Java, Spring, database, Kafka, Redis, microservice, system design. Trang tĩnh, không server, không tốn phí.
+A Java backend handbook in **English** and **Vietnamese**: Java, Spring, databases, Kafka, Redis, microservices, system design. A static site: no server, no cost.
 
-- **Ý chính** ở đầu mỗi chương, **tự kiểm tra** và **nguồn** ở cuối.
-- Tìm kiếm không cần gõ dấu (phím `/`), ôn tập bằng thẻ nhớ, đánh dấu chương đã học. Tiến độ chỉ lưu trên trình duyệt.
-- Trang **Đã sửa gì** liệt kê từng chỗ khác với bản gốc, kèm lý do và nguồn.
+*Bản tiếng Việt của trang này ở [phía dưới](#tiếng-việt).*
 
-## Chạy trên máy
+- **Main ideas** at the top of every chapter, **check yourself** questions and **sources** at the end.
+- Search (press `/`), flashcards, and chapters you can mark as learned. Progress stays in your browser and is shared by both languages.
+- The **Corrections** page lists every point that differs from the original handbook, with the reason and a source.
+
+## Run it on your computer
 
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt      # macOS, Linux: .venv/bin/pip
-.venv/Scripts/python build.py --serve              # mở http://localhost:8000
+.venv/Scripts/python build.py --serve              # open http://localhost:8000
 ```
 
-Thêm `--private` để xem cả các chương trong `content/private/`. Thư mục này không bao giờ được đưa lên GitHub.
+Add `--private` to include the chapters in `content/private/` and `content/en/private/`. Those folders never go to GitHub.
 
-## Sửa nội dung
+## Edit the content
 
-Mỗi chương là một file trong `content/`. Phần đầu file chứa ý chính, thẻ ôn tập và nguồn; phần dưới là Markdown.
+Each chapter is one file: Vietnamese in `content/`, English in `content/en/`, matched by chapter number. The top of the file holds the main ideas, flashcards and sources; the rest is Markdown.
 
-- Khối ` ``` ` không ghi ngôn ngữ được vẽ thành sơ đồ trên bảng xanh.
-- Đoạn bắt đầu bằng 🎤 hoặc ⚠️ thành khung "Khi phỏng vấn" hoặc "Cẩn thận".
-- Viết `mục 15.14` là tự có link.
+- A ` ``` ` block with no language is drawn as a diagram on the green board.
+- A paragraph that starts with 🎤 or ⚠️ becomes an "In the interview" or "Watch out" box.
+- `section 15.14` (or `mục 15.14`) turns into a link by itself.
+- Interface text is in `lang.py`.
 
-Push lên `main` thì GitHub tự dựng và cập nhật trang. `build.py` dừng lại nếu có link hỏng.
+Push to `main` and GitHub rebuilds the site. `build.py` stops if a link is broken or if the two languages no longer have the same sections, cards, tables and diagrams.
 
-## Lần đầu bật trang
+## First time on GitHub
 
-Trên GitHub: **Settings → Pages → Source → GitHub Actions**.
+**Settings → Pages → Source → GitHub Actions**.
 
-Font Be Vietnam Pro và JetBrains Mono dùng giấy phép OFL, xem `static/fonts/`.
+The Be Vietnam Pro and JetBrains Mono fonts use the OFL licence, see `static/fonts/`.
+
+---
+
+## Tiếng Việt
+
+Sổ tay backend Java, tiếng Việt ở trang chính, tiếng Anh ở `/en/`. Mỗi trang đều có nút đổi ngôn ngữ.
+
+- Nội dung tiếng Việt nằm trong `content/`, tiếng Anh trong `content/en/`, ghép với nhau theo số chương.
+- Sửa một bên thì sửa cả bên kia: `build.py` dừng lại nếu hai bản lệch mục, thẻ ôn tập, bảng hoặc sơ đồ.
+- Chạy trên máy: xem các lệnh ở phần trên. Thêm `--private` để xem cả chương riêng tư.

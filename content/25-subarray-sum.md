@@ -34,7 +34,7 @@ sum(start..end) = prefix[end+1] − prefix[start] = T
 
 Tức là: đứng tại vị trí hiện tại với tổng tích luỹ `cur`, tìm xem **trước đó** có prefix = `cur − T` không. Nếu có, đoạn giữa hai điểm đó có tổng = T.
 
-**Map:** key = **prefix sum**, value = **index đầu tiên** xuất hiện (giữ index đầu để độ dài **tối đa**). Khởi tạo `map.put(0L, 0)` (prefix rỗng).
+**Map:** key = **prefix sum**, value = **index đầu tiên** xuất hiện (giữ index đầu để độ dài **tối đa**). Khởi tạo `map.put(0L, 0)` (prefix rỗng; ở đây index là số phần tử đã lấy, cùng ý với `0 → -1` khi dùng chỉ số phần tử).
 
 ```java
 int longest(long[] a, long T) {

@@ -279,7 +279,7 @@ poll() lấy 1 (gốc), đưa phần tử cuối lên gốc rồi "sift down" �
 
 ### 5.14 Cập nhật và mở rộng
 
-**Sequenced Collections (Java 21).** `List`, `Deque`, `LinkedHashSet`, `LinkedHashMap` có chung bộ method cho hai đầu: `getFirst()`, `getLast()`, `reversed()`. Không cần `list.get(list.size() - 1)` nữa.
+**Sequenced Collections (Java 21).** `List`, `Deque`, `LinkedHashSet` có chung bộ method cho hai đầu: `getFirst()`, `getLast()`, `reversed()`. Với `LinkedHashMap` là `firstEntry()`, `lastEntry()`, `reversed()`. Không cần `list.get(list.size() - 1)` nữa.
 
 **Cây đỏ-đen chỉ xuất hiện khi đủ hai điều kiện:** bucket có từ 8 node **và** bảng có từ 64 bucket. Bảng nhỏ hơn thì HashMap resize trước.
 

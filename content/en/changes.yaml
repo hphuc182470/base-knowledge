@@ -1,0 +1,313 @@
+corrections:
+- chapter: 1
+  title: StackOverflowError is not an OOM
+  why: The old text said "Two OOM errors" but listed three, and put `StackOverflowError` with the OOMs. The two are different subclasses of `VirtualMachineError`.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/StackOverflowError.html
+- chapter: 1
+  title: The 1MB stack is virtual memory, not RAM taken at once
+  why: The operating system hands out real pages only when the stack is touched. So 200 threads do not mean 200MB of RAM gone immediately.
+  source: https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html
+- chapter: 1
+  title: Xms is a floor for the heap size
+  why: 'The old line "there is no baseline at all" went too far: the JVM does not shrink the heap below `-Xms`. What is true is that the GC does not aim to bring heap usage back to that level.'
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/factors-affecting-garbage-collection-performance.html
+- chapter: 1
+  title: The GC does not run only when memory is full
+  why: G1 starts concurrent marking at a threshold, and ZGC runs proactively before space runs out. "Only when full" is true only for Minor GC.
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html
+- chapter: 2
+  title: Small containers used to default to Serial, not G1
+  why: 'The old text said "G1 default Java 9+" without the exception: an environment with 1 CPU or < 1792 MB of RAM got Serial. Only since JDK 27 (JEP 523) is G1 the default everywhere.'
+  source: https://openjdk.org/jeps/523
+- chapter: 2
+  title: G1 still pauses the app while copying objects
+  why: Only G1's marking phase is concurrent. Young GC and Mixed GC both pause the app, just briefly.
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html
+- chapter: 2
+  title: ZGC pauses are under 1ms
+  why: The <10ms figure was the goal of the first experimental version. Current documentation (JEP 439) states pauses of no more than 1 millisecond.
+  source: https://openjdk.org/jeps/439
+- chapter: 2
+  title: IHOP 45% is only a starting value
+  why: 'G1 uses Adaptive IHOP: it learns the threshold from earlier cycles. The threshold is measured by how full Old is.'
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html
+- chapter: 2
+  title: WeakHashMap does not fix a leaking cache
+  why: With `Long` keys, entries are cleared almost as soon as they are added, so the "cache" no longer does anything.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/WeakHashMap.html
+- chapter: 2
+  title: Do not reuse every object
+  why: By the generational hypothesis in section 2.1, objects that die young are almost free. Pooling small objects is usually slower.
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/generations.html
+- chapter: 3
+  title: Tomcat does not follow parent delegation
+  why: The old text drew Tomcat's loader tree right after parent delegation without saying that a webapp loader looks locally first. It is a classic interview question.
+  source: https://tomcat.apache.org/tomcat-11.0-doc/class-loader-howto.html
+- chapter: 4
+  title: ForkJoinPool does not check the external queue before stealing
+  why: Submission queues share an array with the workers' deques and are scanned pseudo-randomly. The specification promises no order between them.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ForkJoinPool.html
+- chapter: 4
+  title: synchronized no longer pins virtual threads since JDK 24
+  why: The advice "replace synchronized with ReentrantLock" is only right for JDK 21–23. JEP 491 removed the limitation. A separate claim about HikariCP was also dropped for lack of a reliable source.
+  source: https://openjdk.org/jeps/491
+- chapter: 4
+  title: Added Java 22 → 27
+  why: The old text stopped at Java 21. Java 25 is the latest LTS (September 2025); the next is Java 29 (September 2027).
+  source: https://www.oracle.com/java/technologies/java-se-support-roadmap.html
+- chapter: 5
+  title: new HashMap<>(n) does not have room for n entries
+  why: The argument is the initial capacity; a resize happens above capacity × 0.75. The Javadoc recommends `newHashMap(int numMappings)` when the number of entries is known.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/HashMap.html
+- chapter: 5
+  title: new HashMap<>(1000 / 0.75 + 1) does not compile
+  why: '`1000 / 0.75 + 1` is a `double`, but the constructor takes an `int`. You must cast, or use `newHashMap`.'
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/HashMap.html
+- chapter: 5
+  title: PriorityQueue.remove(Object) is O(n)
+  why: Only `poll()` is O(log n). Removing an arbitrary element needs a linear search first.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/PriorityQueue.html
+- chapter: 6
+  title: PagingAndSortingRepository no longer extends CrudRepository
+  why: Since Spring Data 3.0 it extends `Repository` directly. That is what makes it a correct example of Interface Segregation.
+  source: https://docs.spring.io/spring-data/jpa/reference/repositories/core-concepts.html
+- chapter: 6
+  title: Type erasure keeps compatibility with code from before Java 5
+  why: Generics arrived in Java 5. What had to stay compatible was the older code, not Java 5 itself.
+  source: https://docs.oracle.com/javase/tutorial/java/generics/erasure.html
+- chapter: 6
+  title: Immutability is not an advantage for passwords
+  why: A String's content cannot be wiped, so the password stays on the heap and shows up in heap dumps. Java's password APIs use `char[]` for this reason.
+  source: https://docs.oracle.com/en/java/javase/25/security/java-cryptography-architecture-jca-reference-guide.html
+- chapter: 7
+  title: ThreadPoolExecutor looks at the number of threads, not whether they are busy
+  why: Below core size, the pool creates a new thread even when others are idle. At core size, tasks always go to the queue first.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html
+- chapter: 7
+  title: '@Async in Spring Boot has a pool by default'
+  why: What the old text said is true only for Spring without Boot. Spring Boot configures a ThreadPoolTaskExecutor.
+  source: https://docs.spring.io/spring-boot/reference/features/task-execution-and-scheduling.html
+- chapter: 7
+  title: volatile does not mean "read straight from main memory"
+  why: The JMM defines volatile through happens-before. Modern CPUs keep caches consistent with a coherence protocol and need not go out to RAM. The old phrasing is a simplified model that is easy to challenge.
+  source: https://docs.oracle.com/javase/specs/jls/se25/html/jls-17.html#jls-17.4
+- chapter: 8
+  title: Spring Boot prohibits circular references since 2.6
+  why: The old text said that with field injection the app starts normally. Since Spring Boot 2.6 (2021) that is no longer true with the default configuration.
+  source: https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-2.6-Release-Notes
+- chapter: 8
+  title: A cycle between prototype beans always fails
+  why: Spring does not cache prototypes, so there is no early reference to inject. Nothing "keeps an old instance".
+  source: https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html
+- chapter: 8
+  title: postHandle runs after the JSON has been written
+  why: With `@ResponseBody`/`ResponseEntity`, the response is written and committed in the HandlerAdapter before `postHandle` runs, so headers cannot be added there. To change the response, use `ResponseBodyAdvice`.
+  source: https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/handlermapping-interceptor.html
+- chapter: 9
+  title: NESTED does not work by default with JPA
+  why: '`nestedTransactionAllowed` is false by default in JpaTransactionManager. NESTED fits plain JDBC (`JdbcTransactionManager`).'
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/orm/jpa/JpaTransactionManager.html
+- chapter: 9
+  title: NOT_SUPPORTED does not release the connection
+  why: Suspending only detaches the resource from the thread; the outer transaction's connection is held until that transaction ends. To call a slow API without holding a connection, call it before or after the transaction.
+  source: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html
+- chapter: 9
+  title: Spring Boot 3 removed built-in Atomikos support
+  why: The `spring.jta.atomikos.*` configuration in the old text belongs to Spring Boot 2. Bitronix is also no longer developed.
+  source: https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide
+- chapter: 9
+  title: PostgreSQL's REPEATABLE READ blocks phantoms
+  why: PostgreSQL uses one snapshot for the whole transaction, so there are no phantoms; what can still slip through is a serialization anomaly (write skew).
+  source: https://www.postgresql.org/docs/current/transaction-iso.html
+- chapter: 9
+  title: '@Transactional on an interface works with CGLIB'
+  why: The old limitation ended with Spring 5.0. The documentation still recommends the class, because annotations on an interface are not inherited.
+  source: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html
+- chapter: 10
+  title: JOIN FETCH drops orders with no items
+  why: '`JOIN FETCH` is an inner join, so orders without items vanish from the result. `LEFT JOIN FETCH` gives the full list, like `findAll()`.'
+  source: https://docs.hibernate.org/orm/6.0/migration-guide/
+- chapter: 10
+  title: IN (...) FOR UPDATE needs ORDER BY to prevent deadlocks
+  why: Without ORDER BY the DB promises no row lock order, and two transactions can still lock in opposite orders.
+  source: https://www.postgresql.org/docs/current/explicit-locking.html
+- chapter: 10
+  title: The optimistic lock retry loop must be outside the transaction
+  why: A version error usually appears at commit, after the method has finished, and Spring translates it to `ObjectOptimisticLockingFailureException`. Retrying in the same transaction is useless, because it is already marked for rollback.
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/orm/ObjectOptimisticLockingFailureException.html
+- chapter: 11
+  title: Spring Security's filters have new names
+  why: Since Spring Security 6, `SecurityContextHolderFilter` and `AuthorizationFilter` replace `SecurityContextPersistenceFilter` and `FilterSecurityInterceptor`.
+  source: https://docs.spring.io/spring-security/reference/servlet/architecture.html
+- chapter: 11
+  title: Spring Security 6 does not save the context for a custom login
+  why: Version 6 moved to explicit save. This is a very common upgrade bug.
+  source: https://docs.spring.io/spring-security/reference/servlet/authentication/persistence.html
+- chapter: 12
+  title: LIKE with a prefix on PostgreSQL needs text_pattern_ops
+  why: With ordinary locales (vi_VN, en_US), a default B-tree cannot serve `LIKE 'John%'`.
+  source: https://www.postgresql.org/docs/current/indexes-types.html
+- chapter: 12
+  title: A full-text index does not replace LIKE '%John%'
+  why: Full-text search matches whole words, not substrings inside them. That is the job of `pg_trgm`.
+  source: https://www.postgresql.org/docs/current/pgtrgm.html
+- chapter: 12
+  title: CREATE INDEX only blocks writes, and CONCURRENTLY has its own trap
+  why: The old text said "locks the table" for every DB. PostgreSQL only blocks writes; CONCURRENTLY can leave an INVALID index behind.
+  source: https://www.postgresql.org/docs/current/sql-createindex.html
+- chapter: 12
+  title: InnoDB updates in place and does not create a new row like PostgreSQL
+  why: The two DBs implement MVCC differently. "A new write does not overwrite" is true only for PostgreSQL.
+  source: https://www.postgresql.org/docs/current/mvcc-intro.html
+- chapter: 12
+  title: An UPDATE without an index locks every row; it is not a table lock
+  why: InnoDB puts a next-key lock on each scanned row at REPEATABLE READ. The effect is like a table lock, but the mechanism is different.
+  source: https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html
+- chapter: 13
+  title: Consumers can read from followers
+  why: KIP-392 allows reading from the closest replica to cut latency and cross-AZ bandwidth cost. Writes still go only to the leader.
+  source: https://cwiki.apache.org/confluence/display/KAFKA/KIP-392%3A+Allow+consumers+to+fetch+from+closest+replica
+- chapter: 13
+  title: TLS removes zero-copy
+  why: '`sendfile` moves bytes unchanged from the page cache to the socket; with TLS the bytes must be encrypted first, so that path cannot be used.'
+  source: https://kafka.apache.org/42/design/design/
+- chapter: 13
+  title: The High Watermark in the example is 7, not 6
+  why: The text example said HW = 6 but diagram 13.11 said HW = 7. HW is based on the LEO, so 7 is right; the last readable message is offset 6.
+  source: https://kafka.apache.org/42/design/design/
+- chapter: 13
+  title: Kafka 4.0 removed ZooKeeper entirely
+  why: 'It is not just "the default": Kafka 4.0 runs only KRaft. ZooKeeper knowledge now helps with understanding older systems.'
+  source: https://kafka.apache.org/42/getting-started/upgrade/
+- chapter: 13
+  title: Added the new rebalance protocol, KIP-848
+  why: Kafka 4.0 made the next-generation consumer group protocol GA. An interview answer about rebalancing should mention it now.
+  source: https://kafka.apache.org/42/getting-started/upgrade/
+- chapter: 13
+  title: Producer defaults have changed
+  why: acks=all and idempotence are defaults since 3.0; linger.ms defaults to 5 since 4.0. min.insync.replicas still defaults to 1, so you must set it yourself.
+  source: https://kafka.apache.org/42/configuration/producer-configs/
+- chapter: 13
+  title: Avro does not survive renamed fields by itself
+  why: 'The old text said "Fine, because it resolves by name", but it is the other way round: matching is by name, so a rename breaks it unless the reader schema has `aliases`.'
+  source: https://avro.apache.org/docs/1.12.0/specification/#schema-resolution
+- chapter: 13
+  title: Why consumers upgrade first in BACKWARD mode
+  why: The old text explained that an old consumer may break because of a NEW field. In fact Avro always skips unknown fields; what breaks old consumers is a DELETED field.
+  source: https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html
+- chapter: 13
+  title: The default dead letter topic name is -dlt
+  why: Current Spring Kafka appends `-dlt`. If consumers/ACLs still point at `.DLT` after an upgrade, failed messages go where nobody reads them.
+  source: https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html
+- chapter: 14
+  title: The LFU policies were missing
+  why: Redis has had the LFU group since 4.0, and newer versions add LRM (least recently modified).
+  source: https://redis.io/docs/latest/develop/reference/eviction/
+- chapter: 14
+  title: Do not use SETNX for a distributed lock
+  why: SETNX cannot set a TTL in the same command. `SET … NX EX` does both atomically.
+  source: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+- chapter: 14
+  title: Distributed locks need a fencing token
+  why: A process paused for a long time can wake up and overwrite data although its lock has expired. The Redis documentation also recommends fencing tokens.
+  source: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+- chapter: 15
+  title: RFC 7807 has been replaced by RFC 9457
+  why: RFC 9457 states that it "obsoletes RFC 7807". The format is compatible; Spring's `ProblemDetail` works as is.
+  source: https://www.rfc-editor.org/rfc/rfc9457
+- chapter: 15
+  title: Choreography fits simple flows, Orchestration fits complex ones
+  why: 'The old text had them reversed. Microsoft Azure Architecture Center: choreography is "good for simple workflows that have few services", orchestration is "better suited for complex workflows".'
+  source: https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
+- chapter: 15
+  title: Catching DuplicateKeyException inside a transaction breaks it on PostgreSQL
+  why: 'In PostgreSQL, one constraint error aborts the whole transaction: the next SELECT fails with "current transaction is aborted". Use `INSERT … ON CONFLICT DO NOTHING` and look at the row count.'
+  source: https://www.postgresql.org/docs/current/sql-insert.html
+- chapter: 15
+  title: The code published SeatReserved even when no seat was held
+  why: The old code ignored the return value of `reserveIfAvailable` and always published `SeatReserved`, so a customer who lost the seat was still charged. Check the row count before choosing the event.
+  source: https://microservices.io/patterns/data/transactional-outbox.html
+- chapter: 15
+  title: livenessProbe must not check DB/Redis/Kafka
+  why: This section used to contradict section 33.4. Liveness should only answer "does this process need a restart".
+  source: https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/
+- chapter: 15
+  title: 'Outbox Event Router: the default topic is outbox.event.<name>'
+  why: Without `route.topic.replacement`, events go to the topic `outbox.event.seat`, not `seat`. The `type` column does not become a header by itself either; declare it in `additional.placement`.
+  source: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
+- chapter: 15
+  title: A polling outbox must not ORDER BY id when id is a UUID
+  why: The example just above uses random UUIDs as `id`, so sorting by it gives a random order. You need a separate increasing column (or UUID v7).
+  source: https://microservices.io/patterns/data/polling-publisher.html
+- chapter: 16
+  title: The read:write ratio of Flight Booking is 100:1
+  why: 10M searches / 100k bookings = 100:1 (115 QPS against 1.2 QPS). The 1000:1 figure compared peak reads with average writes.
+  source: Recalculated from the numbers in section 17.1
+- chapter: 17
+  title: The read QPS of Flight Booking
+  why: 10M / 86,400 seconds ≈ 115 QPS on average; "thousands" is only right at peak.
+  source: Recalculated from the numbers in the problem
+- chapter: 17
+  title: The seat-holding Lua must deduct by number of passengers
+  why: The API accepts several passengers but the old script always deducted 1, so booking for 3 people held only 1 seat. It now takes the count through ARGV.
+  source: https://redis.io/docs/latest/develop/programmability/eval-intro/
+- chapter: 17
+  title: A customer pays after the booking has expired
+  why: 'Two different TTLs (5 minutes and 15 minutes) left a gap the old flow did not handle: the money was taken but the seats had been released.'
+  source: Derived from the TTLs in section 17.6; handled as in 15.4c Case 5
+- chapter: 17
+  title: Keep processed_events longer than the topic's retention
+  why: If you delete after 1–2 days while the topic keeps 7, an offset reset or a replay from the DLT processes old events again.
+  source: https://kafka.apache.org/42/configuration/topic-configs/
+- chapter: 18
+  title: Overbooking needs inventory by room type
+  why: A model with one row per (room, night) can never sell more than 100%, which contradicts the problem's own overbooking requirement. Real hotels sell by room type and assign room numbers at check-in.
+  source: Derived from the problem's requirements (section 18.1); a similar model is in System Design Interview Vol. 2, Hotel Reservation chapter
+- chapter: 19
+  title: The exclusion constraint must ignore cancelled bookings
+  why: Without the WHERE clause, a CANCELLED/EXPIRED booking blocks that time range forever.
+  source: https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-EXCLUDE
+- chapter: 19
+  title: A GiST index on geometry does not serve a query cast to geography
+  why: The query filters on `location::geography` but the index was on `location` as geometry, so the planner could not use it and scanned the whole table.
+  source: https://postgis.net/docs/ST_DWithin.html
+- chapter: 21
+  title: Tokenization reduces PCI-DSS scope; it does not remove it
+  why: A merchant using a gateway is still in scope for PCI-DSS, only with a much smaller set of requirements.
+  source: https://www.pcisecuritystandards.org/document_library/
+- chapter: 21
+  title: Write to the ledger only once the money has really moved
+  why: The old diagram wrote DEBIT/CREDIT before calling the gateway. If the gateway declines, the immutable ledger already holds a transaction that never happened.
+  source: https://docs.stripe.com/webhooks
+- chapter: 30
+  title: The CAP diagram had CP and CA swapped
+  why: The edge joining C–A must be CA and the edge joining C–P must be CP. The old diagram had the two labels the wrong way round.
+  source: https://dl.acm.org/doi/10.1145/564585.564601
+- chapter: 32
+  title: K8s Secrets are not encrypted by default
+  why: Base64 is an encoding, not encryption. The Kubernetes documentation states that Secrets are stored unencrypted in etcd by default.
+  source: https://kubernetes.io/docs/concepts/configuration/secret/
+- chapter: 32
+  title: The order of preference for password hashing
+  why: OWASP now recommends Argon2id first and places bcrypt in the group for legacy systems, with its 72-byte limit.
+  source: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- chapter: 34
+  title: The TCP handshake costs 1 RTT before sending data
+  why: The client sends data with or right after the third packet (the ACK), so the wait is 1 RTT. 1.5 RTT is when the server receives that ACK.
+  source: https://www.rfc-editor.org/rfc/rfc9293
+removed:
+- chapter: 13
+  title: The first draft of section 13.24
+  why: Same content as 13.23.
+- chapter: 13
+  title: A second copy at the end of section 13.24
+  why: Repeated points already made earlier in the same section.
+- chapter: 15
+  title: The first draft of section 15.22
+  why: Same content as 15.21.
+- chapter: 15
+  title: A second copy of the Outbox part
+  why: Repeated points already made in 15.22. The list of sources after it was kept.
+- chapter: 4
+  title: The claim that HikariCP "originally had to change because of synchronized"
+  why: No official source could be found to confirm it.

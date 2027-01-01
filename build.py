@@ -1,10 +1,10 @@
 """Dựng trang tĩnh Base Knowledge.
 
-    python build.py            dựng vào site/ rồi tự kiểm tra
+    python build.py            dựng vào site/ (tiếng Việt) và site/en/ (tiếng Anh) rồi tự kiểm tra
     python build.py --serve    dựng rồi mở tại http://localhost:8000
     python build.py --private  kèm các chương trong content/private/ (chỉ dùng trên máy bạn)
 """
-import html, json, re, shutil, sys, unicodedata
+import html, json, posixpath, re, shutil, sys, unicodedata
 from pathlib import Path
 
 import yaml
@@ -13,25 +13,13 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 
+from lang import EN, VI
+
 ROOT = Path(__file__).parent
 CONTENT, STATIC = ROOT / "content", ROOT / "static"
-PARTS = {
-    "A": "Java Core", "B": "Spring Boot", "C": "Database",
-    "D": "Kafka, Redis, Microservice", "E": "System Design", "F": "Bài code và debug",
-    "G": "Kiến thức nền bổ sung", "H": "Phụ lục",
-}
-# Trang chủ: đường đi của một request. Mỗi số là một chương.
-BOARD = [
-    ("Người dùng", "gửi request", [34]),
-    ("Cửa vào", "chặn bớt, hỏi bạn là ai", [22, 11, 32]),
-    ("Ứng dụng Spring", "xử lý nghiệp vụ", [8, 9, 10, 15]),
-    ("Dữ liệu", "nhớ nhanh, nhớ lâu, báo tin", [14, 12, 13]),
-]
-SHORT = {34: "Mạng và giao thức", 22: "Rate limiter", 11: "Session, Spring Security", 32: "OAuth2, bảo mật",
-         8: "IoC, DI, Bean", 9: "AOP, @Transactional", 10: "JPA, N+1, khoá", 15: "Microservice, Saga",
-         14: "Redis, cache", 12: "Database", 13: "Kafka", 1: "Bộ nhớ", 2: "GC", 3: "ClassLoader",
-         4: "Java 8 → 27", 5: "Collections", 6: "OOP, SOLID", 7: "Concurrency", 33: "Docker, Kubernetes",
-         28: "JFR, memory leak"}
+T = VI  # bảng chữ của ngôn ngữ đang dựng, main() đổi giữa VI và EN
+# Trang chủ: đường đi của một request. Mỗi số là một chương, tên cột nằm trong lang.py.
+BOARD = [[34], [22, 11, 32], [8, 9, 10, 15], [14, 12, 13]]
 CALLOUTS = {"🎤": "say", "⚠️": "warn", "💡": "tip", "🧪": "ex"}
 
 esc = html.escape
@@ -39,7 +27,8 @@ esc = html.escape
 
 # ---------- đọc nội dung ----------
 def load(private):
-    files = sorted(CONTENT.glob("*.md")) + (sorted((CONTENT / "private").glob("*.md")) if private else [])
+    base = CONTENT / T["content"]
+    files = sorted(base.glob("*.md")) + (sorted((base / "private").glob("*.md")) if private else [])
     chapters = []
     for path in files:
         _, meta, body = path.read_text(encoding="utf-8").split("---\n", 2)
@@ -105,7 +94,7 @@ def render(ch):
 
 
 def cross_links(page, chapters, here):
-    """Biến 'mục 15.14' và '**15.14**' thành link, nếu đích có thật."""
+    """Biến 'mục 15.14', 'section 15.14' và '**15.14**' thành link, nếu đích có thật."""
     def target(num):
         ch = chapters.get(int(num.split(".")[0]))
         if not ch:
@@ -123,7 +112,7 @@ def cross_links(page, chapters, here):
     pieces = re.split(r"(<pre.*?</pre>|<code>.*?</code>|<a .*?</a>|<h\d.*?</h\d>)", page, flags=re.S)
     num = r"(?P<n>\d+(?:\.\d+[a-z]?)*)"
     for i in range(0, len(pieces), 2):
-        pieces[i] = re.sub(rf"(?P<pre>[Mm]ục (?:<strong>)?|\(xem ){num}(?P<post>(?![\d%]))", link, pieces[i])
+        pieces[i] = re.sub(rf"(?P<pre>{T["ref"]}){num}(?P<post>(?![\d%]))", link, pieces[i])
         pieces[i] = re.sub(rf"(?P<pre><strong>)(?P<n>\d+\.\d+[a-z]?)(?P<post></strong>)", link, pieces[i])
     return "".join(pieces)
 
@@ -135,7 +124,7 @@ def inline(s):
 # ---------- khung trang ----------
 def nav(chapters, here=None):
     out = []
-    for p, name in PARTS.items():
+    for p, name in T["parts"].items():
         items = [c for c in chapters if c["part"] == p]
         if not items:
             continue
@@ -150,35 +139,41 @@ def label(c):
     return esc(c["title"]) if c["part"] == "H" else f'<span class="n">{c["number"]}</span>{esc(c["title"])}'
 
 
-def page(title, main, chapters, *, here=None, cls="", desc="", aside=""):
+def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
+    """alt: cùng trang này ở ngôn ngữ kia."""
+    root = "../" if T["dir"] else ""
+    other = EN if T is VI else VI
+    small = f'<a class="only-small" href="{T["review"]}">{T["nav_review"]}</a><a class="only-small" href="{T["changes"]}">{T["nav_changes"]}</a>'
     return f"""<!doctype html>
-<html lang="vi">
+<html lang="{T["code"]}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
-<link rel="icon" href="static/icon.svg">
-<link rel="preload" href="static/fonts/bvp-vietnamese-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="static/style.css">
+<link rel="icon" href="{root}static/icon.svg">
+<link rel="preload" href="{root}static/fonts/bvp-{"vietnamese" if T is VI else "latin"}-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{root}static/style.css">
+<link rel="alternate" hreflang="{other["code"]}" href="{root}{other["dir"]}{alt}">
 <script>document.documentElement.dataset.theme=localStorage.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")</script>
-<script src="static/app.js" defer></script>
+<script src="{root}static/app.js" defer></script>
 </head>
 <body class="{cls}">
-<a class="skip" href="#main">Tới nội dung</a>
+<a class="skip" href="#main">{T["skip"]}</a>
 <header class="top">
-  <button class="menu" aria-controls="nav" aria-expanded="false">Mục lục</button>
+  <button class="menu" aria-controls="nav" aria-expanded="false">{T["menu"]}</button>
   <a class="brand" href="index.html">Base Knowledge</a>
   <div class="search" role="search">
-    <input id="q" type="search" placeholder="Tìm, gõ không dấu cũng được" aria-label="Tìm trong sổ tay" autocomplete="off"
+    <input id="q" type="search" placeholder="{T["find"]}" aria-label="{T["find_label"]}" autocomplete="off"
            role="combobox" aria-expanded="false" aria-controls="hits">
     <ul id="hits" role="listbox" hidden></ul>
   </div>
-  <nav class="links" aria-label="Trang chính"><a href="on-tap.html">Ôn tập</a><a href="thay-doi.html">Đã sửa gì</a></nav>
-  <button class="theme" aria-label="Đổi nền sáng hoặc tối" title="Đổi nền sáng hoặc tối"></button>
+  <nav class="links" aria-label="{T["main_nav"]}"><a href="{T["review"]}">{T["nav_review"]}</a><a href="{T["changes"]}">{T["nav_changes"]}</a></nav>
+  <a class="lang" lang="{other["code"]}" hreflang="{other["code"]}" href="{root}{other["dir"]}{alt}" title="{T["switch_label"]}"><span>{T["switch"]}</span><abbr>{other["code"].upper()}</abbr></a>
+  <button class="theme" aria-label="{T["theme"]}" title="{T["theme"]}"></button>
 </header>
 <div class="frame">
-<nav id="nav" aria-label="Các chương"><a class="only-small" href="on-tap.html">Ôn tập</a><a class="only-small" href="thay-doi.html">Đã sửa gì</a>{nav(chapters, here)}</nav>
+<nav id="nav" aria-label="{T["chapters"]}">{small}{nav(chapters, here)}</nav>
 <main id="main">{main}</main>
 {aside}
 </div>
@@ -190,89 +185,88 @@ def chapter_page(ch, chapters, changes):
     by_num = {c["number"]: c for c in chapters}
     parts = [f'<h1>{esc(ch["title"])}</h1><p class="core">{inline(ch["core"])}</p>']
     if ch["ideas"]:
-        parts.append('<section class="ideas" aria-label="Ý chính"><h2>Ý chính</h2><ul>'
+        parts.append('<section class="ideas" aria-labelledby="ideas"><h2 id="ideas">' + T["ideas"] + '</h2><ul>'
                      + "".join(f"<li>{inline(i)}</li>" for i in ch["ideas"]) + "</ul></section>")
     fixed = [c for c in changes["corrections"] if c["chapter"] == ch["number"]]
     if fixed:
-        parts.append(f'<details class="redpen"><summary>{len(fixed)} chỗ đã sửa so với bản gốc</summary>{fix_list(fixed)}</details>')
+        parts.append(f'<details class="redpen"><summary>{T["fixed"].format(n=len(fixed))}</summary>{fix_list(fixed)}</details>')
     parts.append('<div class="body">' + ch["html"] + "</div>")
     if ch["quiz"]:
         cards = "".join(f'<details><summary>{inline(q["q"])}</summary><p>{inline(q["a"])}</p></details>' for q in ch["quiz"])
-        parts.append(f'<section class="quiz"><h2>Tự kiểm tra</h2><p>Trả lời thành tiếng rồi mới mở đáp án.</p>{cards}</section>')
+        parts.append(f'<section class="quiz"><h2>{T["quiz"]}</h2><p>{T["quiz_hint"]}</p>{cards}</section>')
     if ch["sources"]:
-        parts.append('<section class="sources"><h2>Nguồn để đọc thêm</h2><ul>'
+        parts.append(f'<section class="sources"><h2>{T["sources"]}</h2><ul>'
                      + "".join(f'<li><a href="{esc(s["url"])}">{esc(s["title"])}</a></li>' for s in ch["sources"]) + "</ul></section>")
-    parts.append(f'<p class="finish"><button class="done" data-ch="{ch["number"]}" aria-pressed="false">Đánh dấu đã học</button></p>')
+    parts.append(f'<p class="finish"><button class="done" data-ch="{ch["number"]}" aria-pressed="false">{T["done"]}</button></p>')
     i = chapters.index(ch)
     pager = ""
     if i:
-        pager += f'<a rel="prev" href="{chapters[i-1]["url"]}"><small>Chương trước</small>{esc(chapters[i-1]["title"])}</a>'
+        pager += f'<a rel="prev" href="{chapters[i-1]["url"]}"><small>{T["prev"]}</small>{esc(chapters[i-1]["title"])}</a>'
     if i + 1 < len(chapters):
-        pager += f'<a rel="next" href="{chapters[i+1]["url"]}"><small>Chương sau</small>{esc(chapters[i+1]["title"])}</a>'
-    parts.append(f'<nav class="pager" aria-label="Chương kế bên">{pager}</nav>')
+        pager += f'<a rel="next" href="{chapters[i+1]["url"]}"><small>{T["next"]}</small>{esc(chapters[i+1]["title"])}</a>'
+    parts.append(f'<nav class="pager" aria-label="{T["pager"]}">{pager}</nav>')
     toc = "".join(f'<li><a href="#{a}">{esc(t)}</a></li>' for a, t in ch["toc"])
-    aside = f'<aside class="toc"><nav aria-label="Trong chương này"><h2>Trong chương này</h2><ol>{toc}</ol></nav></aside>' if toc else ""
+    aside = f'<aside class="toc"><nav aria-label="{T["toc"]}"><h2>{T["toc"]}</h2><ol>{toc}</ol></nav></aside>' if toc else ""
     if toc:  # màn hình hẹp không có cột phải
-        parts.insert(1, f'<details class="toc-small"><summary>Trong chương này ({len(ch["toc"])} mục)</summary><ol>{toc}</ol></details>')
+        parts.insert(1, f'<details class="toc-small"><summary>{T["toc_small"].format(n=len(ch["toc"]))}</summary><ol>{toc}</ol></details>')
     main = cross_links("<article>" + "".join(parts) + "</article>", by_num, ch)
-    return page(f'{ch["title"]} | Base Knowledge', main, chapters, here=ch, cls="chapter", desc=plain(inline(ch["core"])), aside=aside)
+    return page(f'{ch["title"]} | Base Knowledge', main, chapters, alt=ch["alt"], here=ch, cls="chapter", desc=plain(inline(ch["core"])), aside=aside)
 
 
 def fix_list(items):
     rows = ""
     for c in items:
         src = c["source"] or ""
-        src = f'<a href="{esc(src)}">Nguồn</a>' if src.startswith("http") else f"<span>{esc(src)}</span>"
+        src = f'<a href="{esc(src)}">{T["source"]}</a>' if src.startswith("http") else f"<span>{esc(src)}</span>"
         rows += f'<li><strong>{inline(c["title"])}</strong><p>{inline(c["why"])} {src}</p></li>'
     return f"<ul>{rows}</ul>"
 
 
 def home(chapters):
     by = {c["number"]: c for c in chapters}
-    node = lambda n: f'<a class="node" href="{by[n]["url"]}" data-ch="{n}">{esc(SHORT[n])}</a>'
+    node = lambda n: f'<a class="node" href="{by[n]["url"]}" data-ch="{n}">{esc(T["short"][n])}</a>'
     cols = ""
-    for i, (name, hint, nums) in enumerate(BOARD):
+    for i, ((name, hint), nums) in enumerate(zip(T["board"], BOARD)):
         jvm = ""
-        if name == "Ứng dụng Spring":
-            jvm = '<div class="jvm"><h3>chạy trên JVM</h3><div>' + "".join(node(n) for n in range(1, 8)) + "</div></div>"
+        if 8 in nums:  # ứng dụng Spring
+            jvm = f'<div class="jvm"><h3>{T["jvm"]}</h3><div>' + "".join(node(n) for n in range(1, 8)) + "</div></div>"
         cols += f'<section style="--i:{i}"><h2>{name}</h2><p>{hint}</p><div class="nodes">{"".join(node(n) for n in nums)}</div>{jvm}</section>'
     rows = ""
-    for p, name in PARTS.items():
+    for p, name in T["parts"].items():
         items = [c for c in chapters if c["part"] == p]
         rows += f'<section class="part"><h2>{name}</h2><ul>' + "".join(
             f'<li><a href="{c["url"]}" data-ch="{c["number"]}"><b>{label(c)}</b><span>{inline(c["core"])}</span></a></li>' for c in items) + "</ul></section>"
-    main = f"""<section class="hero"><h1>Theo chân một request</h1>
-<p class="lead">Bảng này là một hệ thống backend thật. Mỗi ô là một chương, bấm vào chỗ bạn muốn hiểu.</p>
+    main = f"""<section class="hero"><h1>{T["home_h1"]}</h1>
+<p class="lead">{T["home_lead"]}</p>
 <div class="path">{cols}</div>
-<div class="ground"><span>Tất cả nằm trên</span>{node(33)}<span>và khi có sự cố thì mở</span>{node(28)}</div></section>
+<div class="ground"><span>{T["ground1"]}</span>{node(33)}<span>{T["ground2"]}</span>{node(28)}</div></section>
 <p class="resume" hidden></p>
-<h2 class="all">Ý chính của từng chương</h2>{rows}"""
-    return page("Base Knowledge: sổ tay backend Java", main, chapters, cls="home",
-                desc="Sổ tay backend Java bằng tiếng Việt: Java, Spring, database, Kafka, Redis, system design. Đã đối chiếu tài liệu chính thức.")
+<h2 class="all">{T["home_all"]}</h2>{rows}"""
+    return page(T["home_title"], main, chapters, alt="index.html", cls="home", desc=T["home_desc"])
 
 
 def changes_page(chapters, changes):
     by = {c["number"]: c for c in chapters}
-    out = f"""<article><h1>Đã sửa gì so với bản gốc</h1>
-<p class="core">{len(changes["corrections"])} chỗ sai hoặc lỗi thời đã được sửa, mỗi chỗ kèm lý do và nguồn. Phần bị bỏ được liệt kê ở cuối.</p>"""
+    out = f"""<article><h1>{T["ch_h1"]}</h1>
+<p class="core">{T["ch_lead"].format(n=len(changes["corrections"]))}</p>"""
     for c in chapters:
         items = [x for x in changes["corrections"] if x["chapter"] == c["number"]]
         if items:
             out += f'<section class="redpen open"><h2><a href="{c["url"]}">{label(c)}</a></h2>{fix_list(items)}</section>'
-    gone = "".join(f'<li><strong>{inline(r["title"])}</strong> (chương {r["chapter"]})<p>{inline(r["why"])}</p></li>' for r in changes["removed"])
-    out += f'<section class="redpen open"><h2>Đã bỏ</h2><ul>{gone}</ul></section></article>'
-    return page("Đã sửa gì | Base Knowledge", out, chapters, cls="chapter", desc="Danh sách chỗ đã sửa và nguồn đối chiếu.")
+    gone = "".join(f'<li><strong>{inline(r["title"])}</strong> ({T["ch_of"].format(n=r["chapter"])})<p>{inline(r["why"])}</p></li>' for r in changes["removed"])
+    out += f'<section class="redpen open"><h2>{T["ch_gone"]}</h2><ul>{gone}</ul></section></article>'
+    return page(f'{T["nav_changes"]} | Base Knowledge', out, chapters, alt=(EN if T is VI else VI)["changes"], cls="chapter", desc=T["ch_desc"])
 
 
 def review_page(chapters):
-    opts = "".join(f'<option value="{p}">{n}</option>' for p, n in PARTS.items() if any(c["part"] == p and c["quiz"] for c in chapters))
-    main = f"""<article class="review"><h1>Ôn tập</h1>
-<p>Thẻ nhớ được thì lâu mới hỏi lại, thẻ quên thì hỏi lại sớm. Tiến độ lưu ngay trên trình duyệt này.</p>
-<p class="filter"><label for="part">Ôn phần</label> <select id="part"><option value="">Tất cả</option>{opts}</select> <span id="count" aria-live="polite"></span></p>
+    opts = "".join(f'<option value="{p}">{n}</option>' for p, n in T["parts"].items() if any(c["part"] == p and c["quiz"] for c in chapters))
+    main = f"""<article class="review"><h1>{T["nav_review"]}</h1>
+<p>{T["rv_lead"]}</p>
+<p class="filter"><label for="part">{T["rv_part"]}</label> <select id="part"><option value="">{T["rv_all"]}</option>{opts}</select> <span id="count" aria-live="polite"></span></p>
 <div id="card" class="card" aria-live="polite"></div>
-<noscript>Trang ôn tập cần JavaScript. Mỗi chương cũng có mục "Tự kiểm tra" ở cuối.</noscript></article>"""
-    return page("Ôn tập | Base Knowledge", main, chapters, cls="chapter", desc="Thẻ ghi nhớ theo từng chương.").replace(
-        '<script src="static/app.js" defer></script>', '<script src="cards.js" defer></script>\n<script src="static/app.js" defer></script>')
+<noscript>{T["rv_nojs"]}</noscript></article>"""
+    return page(f'{T["nav_review"]} | Base Knowledge', main, chapters, alt=(EN if T is VI else VI)["review"], cls="chapter", desc=T["rv_desc"]).replace(
+        '<link rel="alternate"', '<script src="cards.js" defer></script>\n<link rel="alternate"')  # phải chạy trước app.js
 
 
 def plain(h):
@@ -293,7 +287,7 @@ def search_index(chapters):
 
 # ---------- kiểm tra ----------
 def check(out, private):
-    pages = {p.name: p.read_text(encoding="utf-8") for p in out.glob("*.html")}
+    pages = {p.relative_to(out).as_posix(): p.read_text(encoding="utf-8") for p in out.rglob("*.html")}
     ids = {n: re.findall(r'\bid="([^"]+)"', t) for n, t in pages.items()}
     errors = []
     for name, text in pages.items():
@@ -302,7 +296,7 @@ def check(out, private):
             if re.match(r"https?:", href):
                 continue
             path, _, frag = html.unescape(href).partition("#")
-            path = path or name
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
             if not (out / path).exists():
                 errors.append(f"{name}: link hỏng {href}")
             elif frag and frag not in ids.get(path, []):
@@ -310,37 +304,63 @@ def check(out, private):
         prose = re.sub(r"<(pre|code)\b.*?</\1>|<script.*?</script>", "", text, flags=re.S)
         errors += [f"{name}: còn dấu ** chưa dựng: …{m}…" for m in re.findall(r".{0,30}\*\*.{0,30}", prose)]
         errors += [f"{name}: còn chữ nháp {m}" for m in re.findall(r"DUPLICATE_START|PLACEHOLDER_\w+|TODO", text)]
+        if name.startswith("en/"):
+            rest = re.sub(r'<a class="lang".*?</a>', "", text, flags=re.S)
+            errors += [f"{name}: còn tiếng Việt: …{m}…" for m in re.findall(r"[^\n<>]{0,30}[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ][^\n<>]{0,30}", rest, re.I)]
     if not private:
-        for p in (CONTENT / "private").glob("*.md"):
-            errors += [f"nội dung riêng tư lọt ra: {p.stem}"] if (out / (p.stem[3:] + ".html")).exists() else []
+        names = [p.stem[3:] + ".html" for p in CONTENT.rglob("private/*.md")]
+        errors += [f"nội dung riêng tư lọt ra: {n}" for n in pages if posixpath.basename(n) in names]
     return errors
 
 
+def same_shape(vi, en):
+    """Hai bản phải có cùng chương, cùng mục, cùng số thẻ, bảng, sơ đồ: sửa một bên thì nhớ sửa bên kia."""
+    shape = lambda c: {"mục": [re.match(r"m[\d-]+[a-z]?|", a)[0] for a, _ in c["toc"]], "thẻ": len(c["quiz"]), "ý chính": len(c["ideas"]),
+                       "nguồn": [s["url"] for s in c["sources"]], "dòng bảng": c["html"].count("<tr>"), "khối code, sơ đồ": c["html"].count("<pre")}
+    if [c["number"] for c in vi] != [c["number"] for c in en]:
+        return ["hai ngôn ngữ không cùng danh sách chương"]
+    return [f"chương {v['number']}: {k} khác nhau giữa hai ngôn ngữ" for v, e in zip(vi, en) for k, x in shape(v).items() if x != shape(e)[k]]
+
+
 def main():
+    global T
     private, out = "--private" in sys.argv, ROOT / "site"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(exist_ok=True)  # Windows giữ thư mục khi --serve đang chạy
     shutil.copytree(STATIC, out / "static", dirs_exist_ok=True)
-    chapters = load(private)
-    changes = yaml.safe_load((CONTENT / "changes.yaml").read_text(encoding="utf-8"))
-    for c in chapters:
-        c["html"] = render(c)
-    write = lambda name, text: (out / name).write_text(text, encoding="utf-8", newline="\n")
-    for c in chapters:
-        write(c["url"], chapter_page(c, chapters, changes))
-    write("index.html", home(chapters))
-    write("thay-doi.html", changes_page(chapters, changes))
-    write("on-tap.html", review_page(chapters))
+    books = {}
+    for T in (VI, EN):
+        books[T["code"]] = load(private)
+        for c in books[T["code"]]:
+            c["html"] = render(c)
+    vi, en = books["vi"], books["en"]
+    errors = same_shape(vi, en)
+    if errors:
+        sys.exit("\n".join(errors))
+    for v, e in zip(vi, en):
+        v["alt"], e["alt"] = e["url"], v["url"]
+        for q, r in zip(v["quiz"], e["quiz"]):  # cùng mã thẻ để tiến độ ôn tập dùng chung
+            q["id"] = r["id"] = f'{v["number"]}-{slug(q["q"])[:40]}'
     dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
-    write("search.js", "window.INDEX=" + dump(search_index(chapters)))
-    write("cards.js", "window.CARDS=" + dump(
-        [{"id": f'{c["number"]}-{slug(q["q"])[:40]}', "p": c["part"], "u": c["url"], "t": c["title"], "q": inline(q["q"]), "a": inline(q["a"])}
-         for c in chapters for q in c["quiz"]]))
+    for T in (VI, EN):
+        chapters, folder = books[T["code"]], out / T["dir"]
+        folder.mkdir(exist_ok=True)
+        write = lambda name, text: (folder / name).write_text(text, encoding="utf-8", newline="\n")
+        changes = yaml.safe_load((CONTENT / T["content"] / "changes.yaml").read_text(encoding="utf-8"))
+        for c in chapters:
+            write(c["url"], chapter_page(c, chapters, changes))
+        write("index.html", home(chapters))
+        write(T["changes"], changes_page(chapters, changes))
+        write(T["review"], review_page(chapters))
+        write("search.js", "window.INDEX=" + dump(search_index(chapters)))
+        write("cards.js", "window.CARDS=" + dump(
+            [{"id": q["id"], "p": c["part"], "u": c["url"], "t": c["title"], "q": inline(q["q"]), "a": inline(q["a"])}
+             for c in chapters for q in c["quiz"]]))
     errors = check(out, private)
-    print(f"{len(chapters)} chương, {sum(len(c['toc']) for c in chapters)} mục, {sum(len(c['quiz']) for c in chapters)} thẻ ôn tập")
+    print(f"{len(vi)} chương, {sum(len(c['toc']) for c in vi)} mục, {sum(len(c['quiz']) for c in vi)} thẻ ôn tập, hai ngôn ngữ")
     if errors:
         sys.exit("\n".join(errors) + f"\n{len(errors)} lỗi")
-    print("Kiểm tra: không có link hỏng, không có nội dung nháp")
+    print("Kiểm tra: không có link hỏng, không có nội dung nháp, hai bản khớp nhau")
     if "--serve" in sys.argv:
         import functools, http.server
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))

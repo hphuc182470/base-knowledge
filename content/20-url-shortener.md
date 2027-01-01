@@ -64,8 +64,8 @@ for (long n = 125; n > 0; n /= 62) sb.append(ALPHABET.charAt((int)(n % 62)));
 **Sharding & ID:**
 
 - Mỗi shard = **1 DB instance riêng** → auto-increment riêng sẽ **trùng giữa các shard**.
-- Giải pháp: **ID Generator + range-based allocation:** mỗi shard **xin trước một dải ID** (A: 1–1M, B: 1M+1–2M…), tự tăng trong dải, **hết dải mới xin thêm**. Shard nào sinh ID thì **lưu tại shard đó** → không cần routing riêng.
-- (Việc "**ghi vào shard nào**" là bài toán **routing** khác: `id % số_shard` hoặc **consistent hashing** nếu cần.)
+- Giải pháp: **ID Generator + range-based allocation:** mỗi shard **xin trước một dải ID** (A: 1–1M, B: 1M+1–2M…), tự tăng trong dải, **hết dải mới xin thêm**. Shard nào sinh ID thì **lưu tại shard đó**.
+- ("**Đọc hay ghi ở shard nào**" là bài toán **routing** riêng: tra dải ID thuộc shard nào, dùng `id % số_shard`, hoặc **consistent hashing** nếu cần.)
 - **Sharding giống hash** ở chỗ tính toán xem ghi vào shard nào; **khác partition** ở chỗ nằm ở **nhiều server**.
 
 ### 20.4 Redirect & cache

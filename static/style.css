@@ -29,6 +29,7 @@ a { color: var(--green); text-underline-offset: .18em; text-decoration-thickness
 :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 0 5px var(--board); border-radius: 3px; }
 button, input, select { font: inherit; color: inherit; }
 h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; }
+main { overflow-wrap: break-word; }
 .skip { position: absolute; left: -99rem; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 9; background: var(--paper); padding: .5rem 1rem; }
 
@@ -37,7 +38,9 @@ h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; }
 .brand { font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .links { display: flex; gap: 1.1rem; margin-left: auto; white-space: nowrap; }
 .links a { color: var(--ink); text-decoration: none; }
-.links a:hover { text-decoration: underline; }
+.links a:hover, .lang:hover { text-decoration: underline; }
+.lang abbr { display: none; }
+.lang { color: var(--ink); text-decoration: none; white-space: nowrap; border-left: 1px solid var(--line); padding-left: 1.1rem; }
 .top button { border: 1px solid var(--line); background: none; border-radius: 6px; padding: .3rem .7rem; cursor: pointer; }
 .menu { display: none; }
 .theme { width: 2.4rem; height: 2.4rem; padding: 0 !important; display: grid; place-items: center; }
@@ -99,6 +102,8 @@ blockquote { margin: 1.2rem 0; padding: .1rem 1.2rem; border-left: 3px solid var
 .say::before, .warn::before { display: block; font-weight: 600; font-size: .88rem; }
 .say::before { content: "Khi phỏng vấn"; color: var(--green); }
 .warn::before { content: "Cẩn thận"; color: var(--amber); }
+.say:lang(en)::before { content: "In the interview"; }
+.warn:lang(en)::before { content: "Watch out"; }
 
 pre, code { font-variant-ligatures: none; }
 pre { font: .84rem/1.6 var(--mono); overflow-x: auto; padding: 1.1rem 1.25rem; margin: 1.25rem 0; border-radius: 8px; tab-size: 4; scrollbar-width: thin; }
@@ -210,7 +215,9 @@ th { border-bottom: 2px solid var(--green); font-weight: 600; }
   .only-small { display: block; padding: .45rem .5rem; font-weight: 600; }
   .top { gap: .7rem; padding: .5rem .8rem; flex-wrap: wrap; }
   .search { order: 9; flex: 1 0 100%; }
-  .theme { margin-left: auto; }
+  .lang { margin-left: auto; border: 0; padding: 0; }
+  .lang span { display: none; }
+  .lang abbr { display: inline; padding: .3rem; }
   html { scroll-padding-top: 7.5rem; }
   #nav, .home #nav { display: none; position: fixed; inset: 6.6rem 0 0; height: auto; z-index: 4; background: var(--paper); padding-bottom: 5rem; }
   .nav-open #nav { display: block; }

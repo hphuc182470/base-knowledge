@@ -5,6 +5,26 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* trình duyệt chặn lưu: vẫn đọc được */ } },
 };
 
+const T = {
+  vi: {
+    done: "Đánh dấu đã học", undo: "Đã học. Bấm để bỏ đánh dấu", resume: "Đọc tiếp: ", learned: (n, m) => `. Bạn đã học ${n}/${m} chương.`,
+    copy: "Chép", copied: "Đã chép", copyFail: "Không chép được", hash: "Link tới mục này",
+    noIndex: "Không tải được dữ liệu tìm kiếm. Tải lại trang rồi thử lại.", noHit: "Không có mục nào khớp. Thử từ ngắn hơn hoặc tên tiếng Anh.",
+    left: n => `Còn ${n} thẻ cần ôn hôm nay`, none: "Hết thẻ cần ôn hôm nay", later: "Chọn phần khác ở trên, hoặc quay lại vào ngày mai.",
+    show: "Hiện đáp án", yes: "Nhớ rồi", no: "Chưa nhớ",
+  },
+  en: {
+    done: "Mark as learned", undo: "Learned. Click to undo", resume: "Continue reading: ", learned: (n, m) => `. You have learned ${n} of ${m} chapters.`,
+    copy: "Copy", copied: "Copied", copyFail: "Could not copy", hash: "Link to this section",
+    noIndex: "The search data did not load. Reload the page and try again.", noHit: "Nothing matches. Try a shorter word.",
+    left: n => `${n} ${n === 1 ? "card" : "cards"} to review today`, none: "No more cards today", later: "Choose another part above, or come back tomorrow.",
+    show: "Show answer", yes: "I remember", no: "Not yet",
+  },
+}[document.documentElement.lang];
+
+// ---------- đổi ngôn ngữ: giữ nguyên mục đang đọc ----------
+$(".lang").onclick = e => { e.currentTarget.hash = $(".toc a.here")?.hash || location.hash; };
+
 // ---------- nền sáng / tối, mục lục ----------
 $(".theme").onclick = () => {
   const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -24,7 +44,7 @@ if (button) {
   const paint = () => {
     const on = done.has(button.dataset.ch);
     button.setAttribute("aria-pressed", on);
-    button.textContent = on ? "Đã học. Bấm để bỏ đánh dấu" : "Đánh dấu đã học";
+    button.textContent = on ? T.undo : T.done;
   };
   button.onclick = () => {
     const id = button.dataset.ch;
@@ -33,26 +53,26 @@ if (button) {
     paint(); paintDone();
   };
   paint();
-  store.set("last", { url: location.pathname.split("/").pop(), title: $("h1").textContent });
+  store.set("last", button.dataset.ch);   // số chương, dùng chung cho hai ngôn ngữ
 }
 paintDone();
-const resume = $(".resume"), last = store.get("last");
+const resume = $(".resume"), all = $$(".part a[data-ch]"), last = all.find(a => a.dataset.ch === store.get("last"));
 if (resume && last) {
-  const a = Object.assign(document.createElement("a"), { href: last.url, textContent: last.title });
-  resume.append("Đọc tiếp: ", a, `. Bạn đã học ${done.size}/${$$(".part a[data-ch]").length} chương.`);
+  const a = Object.assign(document.createElement("a"), { href: last.href, textContent: $("b", last).lastChild.textContent });
+  resume.append(T.resume, a, T.learned(done.size, all.length));
   resume.hidden = false;
 }
 
 // ---------- chép code, link tới mục, mục đang đọc ----------
 $$(".code").forEach(box => {
-  const b = Object.assign(document.createElement("button"), { className: "copy", type: "button", textContent: "Chép" });
+  const b = Object.assign(document.createElement("button"), { className: "copy", type: "button", textContent: T.copy });
   b.onclick = () => navigator.clipboard.writeText($("pre", box).textContent)
-    .then(() => "Đã chép", () => "Không chép được").then(t => { b.textContent = t; setTimeout(() => b.textContent = "Chép", 1500); });
+    .then(() => T.copied, () => T.copyFail).then(t => { b.textContent = t; setTimeout(() => b.textContent = T.copy, 1500); });
   box.append(b);
 });
 $$(".body h3[id]").forEach(h => {
   const a = Object.assign(document.createElement("a"), { className: "hash", href: "#" + h.id, textContent: "#" });
-  a.setAttribute("aria-label", "Link tới mục này");
+  a.setAttribute("aria-label", T.hash);
   h.append(a);
 });
 const tocLinks = new Map($$(".toc a").map(a => [a.hash.slice(1), a]));
@@ -94,7 +114,7 @@ async function search() {
   const phrase = fold(q.value.trim()), terms = phrase.split(/\s+/).filter(Boolean);
   if (!terms.length) return close();
   let rows;
-  try { rows = await loadIndex(); } catch { index = null; return show([note("Không tải được dữ liệu tìm kiếm. Tải lại trang rồi thử lại.")]); }
+  try { rows = await loadIndex(); } catch { index = null; return show([note(T.noIndex)]); }
   if (phrase !== fold(q.value.trim())) return;   // người dùng đã gõ tiếp
   const found = rows.filter(r => terms.every(t => r.ft.includes(t) || r.fx.includes(t))).map(r => [
     (r.ft.includes(phrase) ? 50 : 0) + (r.fx.includes(phrase) ? 12 : 0)
@@ -107,7 +127,7 @@ async function search() {
     s.append(marked(r.x, r.fx, terms));
     a.append(s);
     return a;
-  }) : [note("Không có mục nào khớp. Thử từ ngắn hơn hoặc tên tiếng Anh.")]);
+  }) : [note(T.noHit)]);
 }
 const note = t => Object.assign(document.createElement("p"), { textContent: t });
 function show(items) {
@@ -150,11 +170,11 @@ if (box) {
   let card;
   const next = () => {
     const list = due();
-    $("#count").textContent = list.length ? `Còn ${list.length} thẻ cần ôn hôm nay` : "";
+    $("#count").textContent = list.length ? T.left(list.length) : "";
     // thẻ đã từng học ưu tiên trước, sau đó tới thẻ mới theo thứ tự chương
     card = list.sort((a, b) => (state[a.id]?.at ?? Infinity) - (state[b.id]?.at ?? Infinity))[0];
-    if (!card) return box.replaceChildren(el("h2", { textContent: "Hết thẻ cần ôn hôm nay" }), el("p", { textContent: "Chọn phần khác ở trên, hoặc quay lại vào ngày mai." }));
-    const open = el("button", { textContent: "Hiện đáp án", onclick: reveal });
+    if (!card) return box.replaceChildren(el("h2", { textContent: T.none }), el("p", { textContent: T.later }));
+    const open = el("button", { textContent: T.show, onclick: reveal });
     box.replaceChildren(el("p", { className: "from" }, el("a", { href: card.u, textContent: card.t })),
       el("h2", { innerHTML: card.q }), el("div", { className: "row" }, open));
   };
@@ -165,9 +185,9 @@ if (box) {
       store.set("cards", state);
       next(); $("button", box)?.focus();
     };
-    const yes = el("button", { textContent: "Nhớ rồi", onclick: grade(true) });
+    const yes = el("button", { textContent: T.yes, onclick: grade(true) });
     $(".row", box).replaceWith(el("p", { className: "answer", innerHTML: card.a }),
-      el("div", { className: "row" }, yes, el("button", { className: "quiet", textContent: "Chưa nhớ", onclick: grade(false) })));
+      el("div", { className: "row" }, yes, el("button", { className: "quiet", textContent: T.no, onclick: grade(false) })));
     yes.focus();
   };
   pick.onchange = next;

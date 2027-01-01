@@ -61,7 +61,7 @@ sources:
 **Số partition:**
 
 - Nhiều partition → **song song hơn**, nhưng tốn file handle / RAM, **election lâu** hơn.
-- **Chỉ tăng được, không giảm được** (vì sẽ phá việc hash key: `% N` đổi → cùng key vào partition khác → mất thứ tự).
+- **Chỉ tăng được, không giảm được.** Tăng cũng phải cân nhắc, vì sẽ phá việc hash key: `% N` đổi → cùng key vào partition khác → mất thứ tự.
 
 **Replication factor (RF) < số broker:** 1 broker có thể **không giữ data** của một số partition — bình thường, để scale ngang.
 🧪 **Ví dụ:** 5 broker, 5 partition, RF=3. Broker B1: là **Leader** của P0, **Follower** của P3 và P4, **không có** P1, P2.
@@ -578,7 +578,7 @@ Check "chưa thấy key" rồi mới insert vẫn race. Unique constraint là ch
 - At-most-once, at-least-once, exactly-once: exactly-once của Kafka (transaction consume-transform-produce, **13.17**) chỉ phủ bên trong Kafka. Ra DB vẫn cần inbox.
 - Bài hai vị tướng ở **30.1**: vì sao không chứng minh được "đã gửi đúng một lần" trên mạng mất gói, nên mới retry + idempotent.
 - Producer epoch và zombie fencing: khi nào cần `transactional.id`, khi nào chỉ cần idempotence trong process.
-- Cửa sổ dedup của broker là có hạn. `max.in.flight.requests.per.connection` lớn hơn cửa sổ đó thì có thể vừa trùng vừa đảo nếu tắt idempotence. Bật idempotence thì client tự kéo giới hạn này xuống.
+- Cửa sổ dedup của broker là có hạn. Khi tắt idempotence, `max.in.flight.requests.per.connection` lớn hơn 1 thì gửi lại có thể vừa trùng vừa đảo thứ tự. Khi bật idempotence, phải giữ giá trị này ≤ 5 (mặc định là 5).
 
 🎤 **Hỏi: Bật idempotence của producer rồi consumer còn chống trùng không?** Còn. Tầng producer chỉ khử retry của một phiên producer trên log. Consumer vẫn đọc lại message nếu chưa commit offset. Inbox vẫn là chỗ chặn lần giao thứ hai.
 
