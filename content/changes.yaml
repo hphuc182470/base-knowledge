@@ -1,0 +1,313 @@
+corrections:
+- chapter: 1
+  title: StackOverflowError không phải là OOM
+  why: Bản cũ ghi "Hai lỗi OOM" nhưng liệt kê ba, và xếp `StackOverflowError` chung với OOM. Hai lỗi là hai lớp con khác nhau của `VirtualMachineError`.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/StackOverflowError.html
+- chapter: 1
+  title: 1MB stack là bộ nhớ ảo, không phải RAM chiếm ngay
+  why: Hệ điều hành chỉ cấp trang RAM thật khi stack được chạm tới. Vì vậy 200 thread không có nghĩa là mất ngay 200MB RAM.
+  source: https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html
+- chapter: 1
+  title: Xms là sàn kích thước heap
+  why: 'Câu cũ "không có baseline nào cả" nói quá: JVM không thu heap nhỏ hơn `-Xms`. Điều đúng là GC không nhắm tới việc đưa lượng heap đang dùng về mức đó.'
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/factors-affecting-garbage-collection-performance.html
+- chapter: 1
+  title: GC không chỉ chạy khi vùng nhớ đầy
+  why: G1 khởi động concurrent marking theo ngưỡng, ZGC chạy chủ động trước khi hết chỗ. Chữ "chỉ khi đầy" chỉ đúng với Minor GC.
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html
+- chapter: 2
+  title: Container nhỏ từng mặc định chạy Serial, không phải G1
+  why: 'Bản cũ ghi "G1 default Java 9+" mà không nêu ngoại lệ: môi trường 1 CPU hoặc < 1792 MB RAM được chọn Serial. Từ JDK 27 (JEP 523) G1 mới là mặc định ở mọi môi trường.'
+  source: https://openjdk.org/jeps/523
+- chapter: 2
+  title: G1 vẫn dừng app khi copy object
+  why: Chỉ giai đoạn marking của G1 là concurrent. Young GC và Mixed GC đều dừng app, chỉ là dừng ngắn.
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html
+- chapter: 2
+  title: Pause của ZGC là dưới 1ms
+  why: Con số <10ms là mục tiêu của bản thử nghiệm đầu tiên. Tài liệu hiện nay (JEP 439) nêu pause không quá 1 mili giây.
+  source: https://openjdk.org/jeps/439
+- chapter: 2
+  title: IHOP 45% chỉ là giá trị khởi điểm
+  why: 'G1 dùng Adaptive IHOP: tự học ngưỡng từ các chu kỳ trước. Ngưỡng tính theo lượng chiếm của Old.'
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html
+- chapter: 2
+  title: WeakHashMap không phải cách sửa cache bị leak
+  why: Với key là `Long`, entry bị dọn gần như ngay sau khi thêm, nên "cache" không còn tác dụng.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/WeakHashMap.html
+- chapter: 2
+  title: Không nên tái sử dụng mọi object
+  why: Theo giả thuyết thế hệ ở mục 2.1, object chết trẻ gần như miễn phí. Object pool cho object nhỏ thường làm chậm hơn.
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/generations.html
+- chapter: 3
+  title: Tomcat không theo parent delegation
+  why: Bản cũ vẽ cây loader của Tomcat ngay sau phần parent delegation mà không nói webapp loader tìm cục bộ trước. Đây là câu hỏi phỏng vấn kinh điển.
+  source: https://tomcat.apache.org/tomcat-11.0-doc/class-loader-howto.html
+- chapter: 4
+  title: ForkJoinPool không ưu tiên external queue trước khi steal
+  why: Submission queue nằm chung mảng với deque của worker và được quét theo kiểu giả ngẫu nhiên. Đặc tả không hứa thứ tự giữa chúng.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ForkJoinPool.html
+- chapter: 4
+  title: synchronized không còn ghim virtual thread từ JDK 24
+  why: Lời khuyên "đổi synchronized sang ReentrantLock" chỉ còn đúng với JDK 21–23. JEP 491 đã gỡ giới hạn này. Câu khẳng định riêng về HikariCP cũng được bỏ vì không có nguồn chắc chắn.
+  source: https://openjdk.org/jeps/491
+- chapter: 4
+  title: Bổ sung Java 22 → 27
+  why: Bản cũ dừng ở Java 21. Java 25 là LTS mới nhất (9/2025); LTS kế tiếp là Java 29 (9/2027).
+  source: https://www.oracle.com/java/technologies/java-se-support-roadmap.html
+- chapter: 5
+  title: new HashMap<>(n) không đủ chỗ cho n phần tử
+  why: Tham số là initial capacity; resize xảy ra khi vượt capacity × 0.75. Javadoc khuyên dùng `newHashMap(int numMappings)` khi biết số phần tử.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/HashMap.html
+- chapter: 5
+  title: new HashMap<>(1000 / 0.75 + 1) không biên dịch được
+  why: '`1000 / 0.75 + 1` là `double`, mà constructor nhận `int`. Phải ép kiểu, hoặc dùng `newHashMap`.'
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/HashMap.html
+- chapter: 5
+  title: PriorityQueue.remove(Object) là O(n)
+  why: Chỉ `poll()` là O(log n). Xoá một phần tử bất kỳ phải tìm tuyến tính trước.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/PriorityQueue.html
+- chapter: 6
+  title: PagingAndSortingRepository không còn kế thừa CrudRepository
+  why: Từ Spring Data 3.0, nó kế thừa trực tiếp `Repository`. Nhờ vậy đây mới là ví dụ đúng của Interface Segregation.
+  source: https://docs.spring.io/spring-data/jpa/reference/repositories/core-concepts.html
+- chapter: 6
+  title: Type erasure để tương thích với code trước Java 5
+  why: Generics ra đời ở Java 5. Thứ cần tương thích là code cũ viết trước đó, không phải Java 5.
+  source: https://docs.oracle.com/javase/tutorial/java/generics/erasure.html
+- chapter: 6
+  title: Immutable không phải ưu điểm khi giữ mật khẩu
+  why: String không xoá được nội dung nên mật khẩu nằm lại trong heap và lộ trong heap dump. Các API mật khẩu của Java dùng `char[]` vì lý do này.
+  source: https://docs.oracle.com/en/java/javase/25/security/java-cryptography-architecture-jca-reference-guide.html
+- chapter: 7
+  title: ThreadPoolExecutor xét số thread, không xét bận hay rảnh
+  why: Khi chưa đủ core, pool tạo thread mới kể cả khi thread khác đang rảnh. Khi đủ core, task luôn vào queue trước.
+  source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html
+- chapter: 7
+  title: '@Async mặc định trong Spring Boot có pool'
+  why: Điều bản cũ nói chỉ đúng với Spring không Boot. Spring Boot tự cấu hình một ThreadPoolTaskExecutor.
+  source: https://docs.spring.io/spring-boot/reference/features/task-execution-and-scheduling.html
+- chapter: 7
+  title: volatile không phải "đọc thẳng main memory"
+  why: JMM định nghĩa volatile bằng quan hệ happens-before. CPU hiện đại giữ cache nhất quán bằng giao thức coherence, không bắt buộc đi ra RAM. Cách nói cũ là mô hình đơn giản hoá, dễ bị hỏi vặn.
+  source: https://docs.oracle.com/javase/specs/jls/se25/html/jls-17.html#jls-17.4
+- chapter: 8
+  title: Spring Boot cấm circular reference từ 2.6
+  why: Bản cũ nói field injection thì app start bình thường. Từ Spring Boot 2.6 (2021) điều này không còn đúng với cấu hình mặc định.
+  source: https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-2.6-Release-Notes
+- chapter: 8
+  title: Vòng phụ thuộc giữa prototype bean luôn lỗi
+  why: Spring không cache prototype nên không có early reference để tiêm. Không có chuyện "giữ instance cũ".
+  source: https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html
+- chapter: 8
+  title: postHandle chạy sau khi JSON đã được ghi
+  why: Với `@ResponseBody`/`ResponseEntity`, response được ghi và commit trong HandlerAdapter trước khi `postHandle` chạy, nên không thêm header ở đó được. Muốn sửa response thì dùng `ResponseBodyAdvice`.
+  source: https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/handlermapping-interceptor.html
+- chapter: 9
+  title: NESTED không chạy mặc định với JPA
+  why: '`nestedTransactionAllowed` mặc định là false với JpaTransactionManager. NESTED hợp với JDBC thuần (`JdbcTransactionManager`).'
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/orm/jpa/JpaTransactionManager.html
+- chapter: 9
+  title: NOT_SUPPORTED không nhả connection
+  why: Suspend chỉ tách resource khỏi thread; connection của transaction cha vẫn bị giữ tới khi cha kết thúc. Muốn gọi API chậm mà không giữ connection thì phải gọi trước hoặc sau transaction.
+  source: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html
+- chapter: 9
+  title: Spring Boot 3 đã bỏ hỗ trợ sẵn Atomikos
+  why: Cấu hình `spring.jta.atomikos.*` trong bản cũ thuộc Spring Boot 2. Bitronix cũng đã ngừng phát triển.
+  source: https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide
+- chapter: 9
+  title: REPEATABLE READ của PostgreSQL chặn phantom
+  why: PostgreSQL dùng snapshot cho cả transaction nên không có phantom; thứ còn lọt là serialization anomaly (write skew).
+  source: https://www.postgresql.org/docs/current/transaction-iso.html
+- chapter: 9
+  title: '@Transactional trên interface đã hoạt động với CGLIB'
+  why: Hạn chế cũ hết từ Spring 5.0. Tài liệu vẫn khuyên đặt trên class vì annotation của interface không được kế thừa.
+  source: https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html
+- chapter: 10
+  title: JOIN FETCH làm mất đơn hàng không có item
+  why: '`JOIN FETCH` là inner join nên order không có item sẽ biến mất khỏi kết quả. `LEFT JOIN FETCH` mới cho danh sách đầy đủ như `findAll()`.'
+  source: https://docs.hibernate.org/orm/6.0/migration-guide/
+- chapter: 10
+  title: IN (...) FOR UPDATE cần ORDER BY mới chống deadlock
+  why: Không có ORDER BY thì DB không hứa thứ tự khoá row, hai giao dịch vẫn có thể khoá ngược nhau.
+  source: https://www.postgresql.org/docs/current/explicit-locking.html
+- chapter: 10
+  title: Vòng retry optimistic lock phải nằm ngoài transaction
+  why: Lỗi version thường nổ lúc commit, sau khi method đã chạy xong, và Spring dịch nó thành `ObjectOptimisticLockingFailureException`. Retry trong cùng transaction vô ích vì transaction đó đã bị đánh dấu rollback.
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/orm/ObjectOptimisticLockingFailureException.html
+- chapter: 11
+  title: Tên filter của Spring Security đã đổi
+  why: Từ Spring Security 6, `SecurityContextHolderFilter` và `AuthorizationFilter` thay cho `SecurityContextPersistenceFilter` và `FilterSecurityInterceptor`.
+  source: https://docs.spring.io/spring-security/reference/servlet/architecture.html
+- chapter: 11
+  title: Spring Security 6 không tự lưu context khi tự viết login
+  why: Bản 6 chuyển sang lưu tường minh (explicit save). Đây là lỗi nâng cấp rất hay gặp.
+  source: https://docs.spring.io/spring-security/reference/servlet/authentication/persistence.html
+- chapter: 12
+  title: LIKE prefix trên PostgreSQL cần text_pattern_ops
+  why: Với locale thông thường (vi_VN, en_US), B-tree mặc định không phục vụ được `LIKE 'John%'`.
+  source: https://www.postgresql.org/docs/current/indexes-types.html
+- chapter: 12
+  title: Full-text index không thay được LIKE '%John%'
+  why: Full-text search khớp theo từ đã tách, không tìm chuỗi con ở giữa từ. Việc đó là của `pg_trgm`.
+  source: https://www.postgresql.org/docs/current/pgtrgm.html
+- chapter: 12
+  title: CREATE INDEX chỉ chặn ghi, và CONCURRENTLY có bẫy riêng
+  why: Bản cũ nói "khoá bảng" chung cho mọi DB. PostgreSQL chỉ chặn ghi; CONCURRENTLY có thể để lại index INVALID.
+  source: https://www.postgresql.org/docs/current/sql-createindex.html
+- chapter: 12
+  title: InnoDB sửa tại chỗ, không tạo row mới như PostgreSQL
+  why: Hai DB hiện thực MVCC khác nhau. Câu "ghi mới không sửa đè" chỉ đúng với PostgreSQL.
+  source: https://www.postgresql.org/docs/current/mvcc-intro.html
+- chapter: 12
+  title: UPDATE thiếu index khoá mọi row, không phải table lock
+  why: InnoDB đặt next-key lock lên từng row đã quét ở REPEATABLE READ. Hậu quả giống khoá bảng nhưng cơ chế khác.
+  source: https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html
+- chapter: 13
+  title: Consumer có thể đọc từ follower
+  why: KIP-392 cho phép đọc từ replica gần nhất để giảm độ trễ và chi phí băng thông liên AZ. Ghi vẫn chỉ vào leader.
+  source: https://cwiki.apache.org/confluence/display/KAFKA/KIP-392%3A+Allow+consumers+to+fetch+from+closest+replica
+- chapter: 13
+  title: TLS làm mất zero-copy
+  why: '`sendfile` chuyển nguyên bytes từ page cache ra socket; khi có TLS thì bytes phải được mã hoá trước nên không dùng được đường này.'
+  source: https://kafka.apache.org/42/design/design/
+- chapter: 13
+  title: High Watermark trong ví dụ là 7, không phải 6
+  why: Ví dụ chữ ghi HW = 6 nhưng sơ đồ 13.11 ghi HW = 7. HW tính theo LEO nên 7 mới đúng; message cuối đọc được là offset 6.
+  source: https://kafka.apache.org/42/design/design/
+- chapter: 13
+  title: Kafka 4.0 gỡ hẳn ZooKeeper
+  why: 'Không chỉ là "mặc định": Kafka 4.0 chỉ chạy KRaft. Kiến thức ZooKeeper nay dùng để hiểu hệ thống cũ.'
+  source: https://kafka.apache.org/42/getting-started/upgrade/
+- chapter: 13
+  title: Bổ sung giao thức rebalance mới KIP-848
+  why: Kafka 4.0 đưa giao thức consumer group thế hệ mới vào GA. Phỏng vấn về rebalance nay nên nhắc tới.
+  source: https://kafka.apache.org/42/getting-started/upgrade/
+- chapter: 13
+  title: Mặc định của producer đã thay đổi
+  why: acks=all và idempotence là mặc định từ 3.0; linger.ms mặc định 5 từ 4.0. min.insync.replicas vẫn mặc định 1 nên phải tự đặt.
+  source: https://kafka.apache.org/42/configuration/producer-configs/
+- chapter: 13
+  title: Avro không tự chịu được việc đổi tên field
+  why: 'Bản cũ ghi "Được, vì resolve theo tên", đúng ra là ngược lại: khớp theo tên nên đổi tên sẽ vỡ, trừ khi reader schema có `aliases`.'
+  source: https://avro.apache.org/docs/1.12.0/specification/#schema-resolution
+- chapter: 13
+  title: Lý do nâng consumer trước với mode BACKWARD
+  why: Bản cũ giải thích rằng consumer cũ có thể vỡ vì field MỚI. Thật ra Avro luôn bỏ qua field lạ; thứ làm vỡ consumer cũ là field bị XOÁ.
+  source: https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html
+- chapter: 13
+  title: Tên dead letter topic mặc định là -dlt
+  why: Spring Kafka hiện nay gắn hậu tố `-dlt`. Nếu nâng cấp mà consumer/ACL vẫn trỏ `.DLT` thì message lỗi sẽ vào chỗ không ai đọc.
+  source: https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html
+- chapter: 14
+  title: Thiếu chính sách LFU
+  why: Redis có nhóm LFU từ bản 4.0, và bản mới có thêm LRM (least recently modified).
+  source: https://redis.io/docs/latest/develop/reference/eviction/
+- chapter: 14
+  title: Không dùng SETNX cho distributed lock
+  why: SETNX không đặt được TTL trong cùng lệnh. `SET … NX EX` mới atomic cả hai việc.
+  source: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+- chapter: 14
+  title: Distributed lock cần fencing token
+  why: Process bị pause lâu có thể tỉnh dậy và ghi đè dù khoá đã hết hạn. Tài liệu Redis cũng khuyên dùng fencing token.
+  source: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+- chapter: 15
+  title: RFC 7807 đã được thay bằng RFC 9457
+  why: RFC 9457 ghi rõ "obsoletes RFC 7807". Định dạng tương thích; `ProblemDetail` của Spring dùng được ngay.
+  source: https://www.rfc-editor.org/rfc/rfc9457
+- chapter: 15
+  title: Choreography hợp flow đơn giản, Orchestration hợp flow phức tạp
+  why: 'Bản cũ ghi ngược. Microsoft Azure Architecture Center: choreography "good for simple workflows that have few services", orchestration "better suited for complex workflows".'
+  source: https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
+- chapter: 15
+  title: Bắt DuplicateKeyException trong transaction làm hỏng transaction trên PostgreSQL
+  why: 'Ở PostgreSQL, sau một lỗi constraint thì cả transaction bị huỷ: câu SELECT kế tiếp báo "current transaction is aborted". Dùng `INSERT … ON CONFLICT DO NOTHING` rồi xem số row.'
+  source: https://www.postgresql.org/docs/current/sql-insert.html
+- chapter: 15
+  title: Code phát SeatReserved cả khi không giữ được ghế
+  why: Bản cũ bỏ qua giá trị trả về của `reserveIfAvailable` rồi luôn phát `SeatReserved`. Khách thua ghế vẫn bị trừ tiền. Phải kiểm tra số row trước khi chọn event.
+  source: https://microservices.io/patterns/data/transactional-outbox.html
+- chapter: 15
+  title: Không cho livenessProbe kiểm tra DB/Redis/Kafka
+  why: Mục này từng mâu thuẫn với chính mục 33.4. Liveness chỉ nên trả lời "process này có cần restart không".
+  source: https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/
+- chapter: 15
+  title: 'Outbox Event Router: topic mặc định là outbox.event.<tên>'
+  why: Nếu không đặt `route.topic.replacement`, event vào topic `outbox.event.seat` chứ không phải `seat`. Cột `type` cũng không tự thành header, phải khai báo ở `additional.placement`.
+  source: https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html
+- chapter: 15
+  title: Polling outbox không được ORDER BY id khi id là UUID
+  why: Ví dụ ngay phía trên dùng UUID ngẫu nhiên làm `id`, sắp theo nó là thứ tự ngẫu nhiên. Cần một cột tăng dần riêng (hoặc UUID v7).
+  source: https://microservices.io/patterns/data/polling-publisher.html
+- chapter: 16
+  title: Tỷ lệ đọc:ghi của Flight Booking là 100:1
+  why: 10M search / 100k booking = 100:1 (115 QPS so với 1,2 QPS). Con số 1000:1 là do so peak của bên đọc với trung bình của bên ghi.
+  source: Tính lại từ số liệu của chính mục 17.1
+- chapter: 17
+  title: Số QPS đọc của Flight Booking
+  why: 10M / 86.400 giây ≈ 115 QPS trung bình; "hàng nghìn" chỉ đúng lúc peak.
+  source: Tính lại từ số liệu của đề bài
+- chapter: 17
+  title: Lua giữ ghế phải trừ theo số hành khách
+  why: API nhận nhiều hành khách nhưng script cũ luôn trừ 1, nên đặt 3 người chỉ giữ 1 ghế. Nay nhận số khách qua ARGV.
+  source: https://redis.io/docs/latest/develop/programmability/eval-intro/
+- chapter: 17
+  title: Khách trả tiền sau khi booking hết hạn
+  why: 'Hai TTL lệch nhau (5 phút và 15 phút) tạo ra một khe mà flow cũ không xử lý: tiền đã thu nhưng ghế đã nhả.'
+  source: Suy ra từ chính các TTL ở mục 17.6; cách xử lý theo 15.4c Case 5
+- chapter: 17
+  title: Giữ processed_events lâu hơn retention của topic
+  why: Nếu xoá sau 1–2 ngày mà topic giữ 7 ngày, một lần reset offset hoặc replay từ DLT sẽ xử lý lại event cũ.
+  source: https://kafka.apache.org/42/configuration/topic-configs/
+- chapter: 18
+  title: Overbooking cần tồn kho theo loại phòng
+  why: Mô hình một row cho mỗi (phòng, đêm) không thể bán quá 100%, mâu thuẫn với chính yêu cầu overbooking của bài. Khách sạn thật bán theo loại phòng và gán số phòng khi check-in.
+  source: Suy ra từ yêu cầu của bài (mục 18.1); mô hình tương tự trong System Design Interview Vol. 2, chương Hotel Reservation
+- chapter: 19
+  title: Exclusion constraint phải bỏ qua booking đã huỷ
+  why: Thiếu mệnh đề WHERE thì một booking đã CANCELLED/EXPIRED vẫn chiếm khung giờ đó mãi mãi.
+  source: https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-EXCLUDE
+- chapter: 19
+  title: GiST index trên geometry không phục vụ query ép sang geography
+  why: Query lọc trên `location::geography` nhưng index lại tạo trên `location` kiểu geometry, nên planner không dùng được và phải quét cả bảng.
+  source: https://postgis.net/docs/ST_DWithin.html
+- chapter: 21
+  title: Tokenization giảm phạm vi PCI-DSS chứ không miễn trừ
+  why: Merchant dùng gateway vẫn thuộc phạm vi PCI-DSS, chỉ là bộ yêu cầu nhỏ hơn nhiều.
+  source: https://www.pcisecuritystandards.org/document_library/
+- chapter: 21
+  title: Chỉ ghi sổ cái khi tiền đã thật sự chuyển
+  why: Sơ đồ cũ ghi DEBIT/CREDIT trước khi gọi gateway. Gateway từ chối thì sổ cái bất biến đã có một giao dịch chưa từng xảy ra.
+  source: https://docs.stripe.com/webhooks
+- chapter: 30
+  title: Sơ đồ CAP vẽ ngược CP và CA
+  why: Cạnh nối C–A phải là CA và cạnh nối C–P phải là CP. Bản cũ đặt hai nhãn ngược chỗ.
+  source: https://dl.acm.org/doi/10.1145/564585.564601
+- chapter: 32
+  title: K8s Secret mặc định không được mã hoá
+  why: Base64 là cách viết, không phải mã hoá. Tài liệu Kubernetes ghi rõ Secret lưu không mã hoá trong etcd theo mặc định.
+  source: https://kubernetes.io/docs/concepts/configuration/secret/
+- chapter: 32
+  title: Thứ tự ưu tiên thuật toán băm mật khẩu
+  why: OWASP hiện khuyên Argon2id trước tiên và xếp bcrypt vào nhóm cho hệ thống cũ, với giới hạn 72 byte.
+  source: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- chapter: 34
+  title: TCP handshake tốn 1 RTT trước khi gửi dữ liệu
+  why: Client gửi dữ liệu ngay cùng hoặc sau gói ACK thứ ba, nên thời gian chờ là 1 RTT. 1,5 RTT là lúc server nhận được ACK đó.
+  source: https://www.rfc-editor.org/rfc/rfc9293
+removed:
+- chapter: 13
+  title: Bản nháp đầu của mục 13.24
+  why: Trùng nội dung với 13.23.
+- chapter: 13
+  title: Bản chép thứ hai ở cuối mục 13.24
+  why: Viết lại đúng những ý đã có ở phần trên của cùng mục.
+- chapter: 15
+  title: Bản nháp đầu của mục 15.22
+  why: Trùng với 15.21.
+- chapter: 15
+  title: Bản chép thứ hai của phần Outbox
+  why: Viết lại đúng những ý đã có ở 15.22. Danh sách nguồn phía sau được giữ.
+- chapter: 4
+  title: Khẳng định HikariCP "ban đầu phải sửa vì synchronized"
+  why: Không tìm được nguồn chính thức để xác nhận.
