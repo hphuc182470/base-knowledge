@@ -303,7 +303,7 @@ if (seatRepo.reserveIfAvailable("A1", cmd.sagaId()) == 0) {
 }
 ```
 
-💡 **Why it is correct:** when two `UPDATE`s hit the same row at once, **the second waits for the row lock**; after the first commits, it **re-evaluates** the `WHERE` and sees that `status` is no longer `AVAILABLE` → **0 rows affected**. The losing saga gets `0` and ends as `SOLD_OUT` at once, **before** calling Payment.
+💡 **Why it is correct:** when two `UPDATE`s hit the same row at once, **the second waits for the row lock**; after the first commits, it **re-evaluates** the `WHERE` and sees that `status` is no longer `AVAILABLE` → **0 rows affected**. The losing saga gets `0` and ends as `SOLD_OUT` at once, **before** calling Payment. (This is `READ COMMITTED`. At `REPEATABLE READ`, PostgreSQL raises error `40001` instead of returning 0 rows, so you must retry.)
 
 ⚠️ **Note:** always check **rows affected**. For **several seats in one booking** (multi-seat), run several `UPDATE`s in **one transaction** and roll back if any returns `0`.
 
@@ -887,7 +887,7 @@ The slot is created **before** the snapshot, so WAL produced while tables are be
 }
 ```
 
-`before` contains only the primary key if the table uses `REPLICA IDENTITY DEFAULT`. To get every column in `before` (an audit asking "what was the old price"), set `REPLICA IDENTITY FULL` on that table. With no key and identity `NOTHING`, an update/delete does not carry enough to know which row changed.
+The example above needs `REPLICA IDENTITY FULL`. With `DEFAULT`, a `u` event has a **null** `before` unless the primary key changed, and a `d` event carries only the primary key. To get every column in `before` (an audit asking "what was the old price"), set `REPLICA IDENTITY FULL` on that table. With no key and identity `NOTHING`, an update/delete does not carry enough to know which row changed.
 
 | `op` | When |
 | --- | --- |

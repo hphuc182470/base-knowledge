@@ -295,6 +295,26 @@ corrections:
   title: The TCP handshake costs 1 RTT before sending data
   why: The client sends data with or right after the third packet (the ACK), so the wait is 1 RTT. 1.5 RTT is when the server receives that ACK.
   source: https://www.rfc-editor.org/rfc/rfc9293
+- chapter: 9
+  title: "`timeout = 5` does not roll back at exactly 5 seconds"
+  why: "The old text said it \"rolls back automatically after 5 seconds\". The deadline is only checked when SQL runs, and only applies when a new transaction starts."
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/annotation/Transactional.html
+- chapter: 9
+  title: "`@Transactional` is not an `@Aspect` class"
+  why: "The work is done by `TransactionInterceptor`, a subclass of `TransactionAspectSupport`."
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/interceptor/TransactionInterceptor.html
+- chapter: 10
+  title: "`merge()` returns a managed copy"
+  why: "The old diagram said a DETACHED entity goes \"back to MANAGED\". The object you pass in stays DETACHED; use the one returned."
+  source: https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2
+- chapter: 13
+  title: "The kernel writes dirty pages after seconds, not milliseconds"
+  why: "The old text said \"a few hundred ms\". Linux by default wakes up every 5 seconds and treats a page as old after 30 seconds."
+  source: https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html
+- chapter: 15
+  title: "`before` is usually null in update events"
+  why: "The old text said `before` holds the primary key with `REPLICA IDENTITY DEFAULT`. For updates that is only true when the primary key itself changed."
+  source: https://debezium.io/documentation/reference/stable/connectors/postgresql.html
 removed:
 - chapter: 13
   title: The first draft of section 13.24

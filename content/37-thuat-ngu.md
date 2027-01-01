@@ -34,3 +34,20 @@ sources: []
 | **Hot key** | 1 key nhận lượng truy cập cực lớn so với phần còn lại |
 | **Partition pruning** | DB bỏ qua các partition không liên quan khi query |
 | **SPOF** | Single Point of Failure: điểm lỗi đơn — hỏng là cả hệ thống hỏng |
+| **CTE** | Truy vấn con có tên (`WITH …`); dạng đệ quy dùng để đi theo cây |
+| **Window function** | Tính trên các dòng lân cận mà vẫn giữ nguyên mọi dòng (`ROW_NUMBER`, `LAG`) |
+| **Expand–contract** | Đổi schema theo từng bước để bản cũ và bản mới của ứng dụng cùng chạy được |
+| **Quorum** | Số bản sao đủ để quyết định; `R + W > N` thì nhóm đọc và nhóm ghi có phần chung |
+| **Inverted index** | Từ → danh sách document chứa nó (Elasticsearch, tìm kiếm toàn văn) |
+| **Fan-out** | Một sự kiện kéo theo nhiều lượt ghi hoặc nhiều message |
+| **Fencing token** | Con số tăng theo mỗi lần khoá, để người giữ khoá cũ bị từ chối |
+| **Presigned URL** | Link có hạn ngắn, cho phép một thao tác trên một object |
+| **p99** | 99% request nhanh từ mức này trở lên; 1% chậm hơn |
+| **Cardinality** | Số giá trị khác nhau; quá nhiều trong nhãn metric thì nguy hiểm |
+| **Burn rate** | Error budget đang bị tiêu nhanh gấp mấy lần mức cho phép |
+| **RPO / RTO** | Được phép mất bao nhiêu dữ liệu / được phép dừng bao lâu |
+| **IaC** | Infrastructure as Code: mô tả máy chủ và mạng bằng file |
+| **Feature flag** | Công tắc bật tắt tính năng mà không cần deploy |
+| **RLS** | Row-Level Security: chính database lọc những dòng một role được xem |
+| **RAG** | Retrieval-Augmented Generation: tìm trước, rồi để mô hình trả lời |
+| **Embedding** | Dãy số biểu diễn ý nghĩa của văn bản, dùng để tìm văn bản giống nhau |

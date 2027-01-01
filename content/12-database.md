@@ -256,3 +256,7 @@ WHERE (created_at, id) < (:last_created_at, :last_id)
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
 ```
+
+**Khoá chính của bảng partition phải chứa partition key.** PostgreSQL (và MySQL) không có index unique trùm mọi partition, nên `PRIMARY KEY (id)` trên bảng chia theo `order_date` sẽ báo lỗi; phải là `(id, order_date)`. Hệ quả: DB không còn tự đảm bảo `id` là duy nhất trên toàn bảng.
+
+**JOIN có thể nhân dòng.** Hình hai vòng tròn giao nhau chỉ để dễ nhớ: một user có 3 đơn thì `INNER JOIN` trả **3 dòng**. `SUM` sau khi JOIN hai bảng con thường ra sai vì lý do này; hãy cộng từng bảng trước rồi mới JOIN.

@@ -63,7 +63,7 @@ for (Order o : orders) o.getItems().size();           // +100 query: SELECT * FR
 **⚠️ EAGER không cứu được:**
 
 - EAGER chỉ quyết định **khi nào** load, **không quyết định** gộp thành 1 query hay N query.
-- `findAll()` + EAGER `@ManyToOne` → **vẫn N query phụ** (thậm chí **tệ hơn LAZY** vì luôn trả giá dù không cần dùng).
+- `findAll()` + EAGER `@ManyToOne` → **vẫn tới N query phụ**, mỗi bản ghi cha khác nhau một query (thậm chí **tệ hơn LAZY** vì luôn trả giá dù không cần dùng).
 - `@ManyToOne` / `@OneToOne` **mặc định là EAGER** → nên **override thành LAZY**.
 
 **4 giải pháp:**
@@ -194,7 +194,7 @@ throw new ConflictException();     // hết lượt thì báo lỗi, đừng im 
      │ detach / đóng session / hết transaction          │ remove()
      ▼                                                   ▼
  DETACHED (còn dữ liệu nhưng không còn được theo dõi)   REMOVED ──(commit)──▶ bị DELETE
-     │ merge()  ─▶ quay lại MANAGED
+     │ merge()  ─▶ trả về MỘT BẢN SAO managed; object cũ vẫn DETACHED
 ```
 
 🧪 **Dirty checking:** trong `@Transactional`, `order.setStatus("PAID")` **không cần gọi `save()`** — tới lúc commit Hibernate so sánh trạng thái và tự `UPDATE`.
@@ -269,3 +269,7 @@ OPTIMISTIC (không khoá, người sau THẤT BẠI rồi tự thử lại)
 **Tắt OSIV.** `spring.jpa.open-in-view` mặc định là `true`: session mở tới lúc trả response, khiến lazy loading âm thầm chạy ngoài service. Đặt `false` để lỗi lộ ra sớm.
 
 **Bắt N+1 trong test:** bật `hibernate.generate_statistics` rồi kiểm tra số câu SQL đã chạy, để lỗi không quay lại.
+
+**`save()` không phải lúc nào cũng là INSERT.** Entity mới thì Spring Data gọi `persist()`; entity đã có id thì gọi `merge()`, tức là `SELECT` trước rồi mới ghi. Luôn dùng object mà `save()` **trả về**.
+
+**Ghi nhiều dòng một lúc:** đặt `hibernate.jdbc.batch_size` (10–50), và `flush()` + `clear()` sau mỗi lô để persistence context không phình. ⚠️ `GenerationType.IDENTITY` làm Hibernate **tắt batch INSERT**; muốn batch thì dùng `SEQUENCE`.

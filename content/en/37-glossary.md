@@ -34,3 +34,20 @@ sources: []
 | **Hot key** | 1 key that gets far more traffic than the rest |
 | **Partition pruning** | The DB skips irrelevant partitions in a query |
 | **SPOF** | Single Point of Failure: one part that takes the whole system down when it breaks |
+| **CTE** | Common Table Expression: a named subquery (`WITH …`); the recursive form walks trees |
+| **Window function** | Computes over neighbouring rows and keeps every row (`ROW_NUMBER`, `LAG`) |
+| **Expand–contract** | Changing a schema in steps so that the old and new versions of the app both work |
+| **Quorum** | Enough replicas for a decision; `R + W > N` makes reads and writes overlap |
+| **Inverted index** | Word → list of documents that contain it (Elasticsearch, full-text search) |
+| **Fan-out** | One event that leads to many writes or messages |
+| **Fencing token** | A number that increases with each lock, so an old lock holder is refused |
+| **Presigned URL** | A short-lived link that allows one operation on one object |
+| **p99** | 99% of requests are at least this fast; 1% are slower |
+| **Cardinality** | The number of different values; too high in metric labels is dangerous |
+| **Burn rate** | How many times faster than allowed the error budget is used |
+| **RPO / RTO** | How much data may be lost / how long the system may be down |
+| **IaC** | Infrastructure as Code: servers and networks described in files |
+| **Feature flag** | A switch that turns a feature on or off without a deploy |
+| **RLS** | Row-Level Security: the database itself filters the rows a role may see |
+| **RAG** | Retrieval-Augmented Generation: search first, then let the model answer |
+| **Embedding** | Numbers that represent the meaning of a text, used to find similar texts |

@@ -79,7 +79,7 @@ class TimingAspect {
 }
 ```
 
-**For `@Transactional`:** Aspect = `TransactionAspectSupport`; Pointcut = annotated methods; Advice = `@Around`: **begin → `proceed()` → commit/rollback**.
+**For `@Transactional`:** the advice is `TransactionInterceptor` (a subclass of `TransactionAspectSupport`), wired in by Spring rather than written as an `@Aspect` class; Pointcut = annotated methods; it behaves like `@Around`: **begin → `proceed()` → commit/rollback**.
 
 ### 9.3 Where a transaction really lives
 
@@ -253,18 +253,21 @@ Phantom read:
 | **private** / **final** method (CGLIB cannot override it) | The annotation is ignored; a `final` method also runs on the proxy itself, so injected fields are `null` | Make it non-final. Since Spring 6, `protected` and package-private also work with CGLIB proxies; JDK proxies require public |
 | `try { ... } catch (Exception e) { log }` swallows the error | **No rollback** (the proxy never sees the exception) | Rethrow, or `setRollbackOnly()` |
 | Throwing a **checked exception** | No rollback | `rollbackFor = Exception.class` |
+| A catches an exception from B (both `REQUIRED`) and carries on | `UnexpectedRollbackException` when A commits: B already marked the shared transaction **rollback-only** | Give B `REQUIRES_NEW`, or let the error go up |
 | Calling a slow API inside a transaction | The connection is held for long → the pool runs dry | Call the API **before or after** the transaction. `NOT_SUPPORTED` does not help: the outer transaction still holds its connection |
 | `@Transactional` on an **interface** | Recognised with CGLIB too since Spring 5.0, but not with AspectJ weaving | Still safest on the class |
 
 - `@Transactional(readOnly = true)`: a hint that lets Hibernate skip dirty checking. It does **not** route to a replica by itself: for that, write an `AbstractRoutingDataSource` that reads this flag (with a `LazyConnectionDataSourceProxy`).
-- `@Transactional(timeout = 5)`: rolls back automatically after 5 seconds.
+- `@Transactional(timeout = 5)`: sets a 5-second deadline. Spring and the driver check it **when SQL runs**; they do not interrupt Java code. After a 20-second API call the error only appears at the next SQL statement, and if there is none left the transaction may still commit. It only applies when a **new transaction starts** (`REQUIRED`, `REQUIRES_NEW`).
 - `@TransactionalEventListener(phase = AFTER_COMMIT)`: sends the event/email only **after a successful commit** (avoids sending mail and then rolling back).
+- ⚠️ In an `AFTER_COMMIT` listener the old transaction is **already finished**: to write to the DB there, use `@Transactional(propagation = REQUIRES_NEW)`, or the data will not be committed.
 
 ### 9.14 Updates and further notes
 
 **Two concurrency anomalies people often miss** besides dirty / non-repeatable / phantom reads:
 
-- **Lost update:** two transactions both read 100, both subtract 10 and both write 90. Prevent it with `UPDATE … SET x = x - 10`, a lock, or a version.
+- **Lost update:** two transactions both read 100, both subtract 10 and both write 90. Prevent it with `UPDATE … SET x = x - 10`, a lock, or a version. At `REPEATABLE READ`, **PostgreSQL** detects this and aborts the later writer (error `40001`, retry needed); **InnoDB says nothing**, so do not rely on isolation here.
+- **PostgreSQL has no dirty reads:** if you ask for `READ_UNCOMMITTED`, it still behaves like `READ_COMMITTED`.
 - **Write skew:** two transactions read the same condition and write two **different** rows, and together they break a rule. For example, two doctors both take leave because each sees that "someone else is still on call". Snapshot isolation does not stop this; you need `SERIALIZABLE` or a lock on one shared row.
 
 **`REQUIRES_NEW` needs two connections at once** per thread. If the pool is no larger than the number of threads, they can wait for each other forever. Spring's documentation advises a pool larger than the number of concurrent threads by at least 1.

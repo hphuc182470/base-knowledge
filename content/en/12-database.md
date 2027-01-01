@@ -256,3 +256,7 @@ WHERE (created_at, id) < (:last_created_at, :last_id)
 ORDER BY created_at DESC, id DESC
 LIMIT 20;
 ```
+
+**The primary key of a partitioned table must contain the partition key.** PostgreSQL (like MySQL) has no unique index across all partitions, so `PRIMARY KEY (id)` on a table partitioned by `order_date` fails; it has to be `(id, order_date)`. The consequence: the DB no longer guarantees that `id` alone is unique in the whole table.
+
+**A JOIN can multiply rows.** The picture of two overlapping circles is only a memory aid: a user with 3 orders gives **3 rows** in an `INNER JOIN`. This is why `SUM` after joining two child tables is often wrong; total each table first, then join.

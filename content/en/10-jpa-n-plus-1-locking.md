@@ -63,7 +63,7 @@ for (Order o : orders) o.getItems().size();           // +100 query: SELECT * FR
 **⚠️ EAGER does not save you:**
 
 - EAGER only decides **when** to load; it does **not decide** whether that takes 1 query or N.
-- `findAll()` + an EAGER `@ManyToOne` → **still N extra queries** (even **worse than LAZY**, because you always pay, needed or not).
+- `findAll()` + an EAGER `@ManyToOne` → **still up to N extra queries**, one per distinct parent row (even **worse than LAZY**, because you always pay, needed or not).
 - `@ManyToOne` / `@OneToOne` are **EAGER by default** → **override them to LAZY**.
 
 **4 solutions:**
@@ -194,7 +194,7 @@ throw new ConflictException();     // out of attempts: report the error, do not 
      │ detach / session closed / transaction over              │ remove()
      ▼                                                          ▼
  DETACHED (still has data, but no longer tracked)              REMOVED ──(commit)──▶ is DELETEd
-     │ merge()  ─▶ back to MANAGED
+     │ merge()  ─▶ returns a managed COPY; the old object stays DETACHED
 ```
 
 🧪 **Dirty checking:** inside `@Transactional`, `order.setStatus("PAID")` **needs no `save()`**. At commit, Hibernate compares the state and issues the `UPDATE` itself.
@@ -270,3 +270,7 @@ OPTIMISTIC (no lock, the second one FAILS and then retries)
 **Turn OSIV off.** `spring.jpa.open-in-view` is `true` by default: the session stays open until the response is sent, so lazy loading silently runs outside the service. Set it to `false` so errors show up early.
 
 **Catch N+1 in tests:** turn on `hibernate.generate_statistics` and assert the number of SQL statements executed, so the problem does not come back.
+
+**`save()` is not always an INSERT.** For a new entity Spring Data calls `persist()`; for one that already has an id it calls `merge()`, which runs a `SELECT` before writing. Always use the object that `save()` **returns**.
+
+**Writing many rows:** set `hibernate.jdbc.batch_size` (10–50), and call `flush()` + `clear()` after each batch so the persistence context does not grow. ⚠️ `GenerationType.IDENTITY` makes Hibernate **turn off INSERT batching**; use `SEQUENCE` if you need it.

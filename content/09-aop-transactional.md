@@ -79,7 +79,7 @@ class TimingAspect {
 }
 ```
 
-**Với `@Transactional`:** Aspect = `TransactionAspectSupport`; Pointcut = method có annotation; Advice = `@Around`: **begin → `proceed()` → commit/rollback**.
+**Với `@Transactional`:** advice là `TransactionInterceptor` (lớp con của `TransactionAspectSupport`), Spring gắn sẵn chứ không phải một class `@Aspect`; Pointcut = method có annotation; kiểu chạy giống `@Around`: **begin → `proceed()` → commit/rollback**.
 
 ### 9.3 Transaction thực sự nằm ở đâu
 
@@ -253,18 +253,21 @@ Phantom read:
 | Method **private** / **final** (CGLIB không override được) | Annotation bị bỏ qua; gọi method `final` còn chạy trên chính proxy nên field tiêm vào là `null` | Đổi thành non-final. Từ Spring 6, `protected` và package-private cũng được với proxy CGLIB; JDK proxy thì bắt buộc public |
 | `try { ... } catch (Exception e) { log }` nuốt lỗi | **Không rollback** (proxy không thấy exception) | Ném lại, hoặc `setRollbackOnly()` |
 | Ném **checked exception** | Không rollback | `rollbackFor = Exception.class` |
+| A bắt exception của B (cùng `REQUIRED`) rồi chạy tiếp | `UnexpectedRollbackException` lúc A commit: B đã đánh dấu **rollback-only** cho transaction chung | Cho B dùng `REQUIRES_NEW`, hoặc để lỗi đi lên |
 | Gọi API chậm bên trong transaction | Giữ connection lâu → cạn pool | Gọi API **trước hoặc sau** transaction. `NOT_SUPPORTED` không giúp: connection của transaction cha vẫn bị giữ |
 | `@Transactional` trên **interface** | Từ Spring 5.0 đã nhận cả với CGLIB, nhưng không chạy với AspectJ weaving | Vẫn nên đặt trên class cho chắc |
 
 - `@Transactional(readOnly = true)`: gợi ý cho Hibernate bỏ dirty-checking. **Không tự** chuyển sang replica: muốn vậy phải tự viết `AbstractRoutingDataSource` đọc cờ này (kèm `LazyConnectionDataSourceProxy`).
-- `@Transactional(timeout = 5)`: tự rollback nếu quá 5 giây.
+- `@Transactional(timeout = 5)`: đặt hạn 5 giây. Spring và driver kiểm tra hạn **khi chạy câu SQL**, không cắt ngang code Java: gọi API chậm 20 giây thì lỗi chỉ hiện ở câu SQL kế tiếp, và nếu không còn câu SQL nào thì có thể vẫn commit. Chỉ có tác dụng khi **mở transaction mới** (`REQUIRED`, `REQUIRES_NEW`).
 - `@TransactionalEventListener(phase = AFTER_COMMIT)`: chỉ gửi event/email **sau khi commit thành công** (tránh gửi mail rồi mới rollback).
+- ⚠️ Trong listener `AFTER_COMMIT`, transaction cũ **đã xong**: ghi DB ở đó phải dùng `@Transactional(propagation = REQUIRES_NEW)`, nếu không dữ liệu sẽ không được commit.
 
 ### 9.14 Cập nhật và mở rộng
 
 **Hai lỗi đồng thời hay bị bỏ sót** ngoài dirty / non-repeatable / phantom:
 
-- **Lost update:** hai giao dịch cùng đọc 100, cùng trừ 10 rồi cùng ghi 90. Chặn bằng `UPDATE … SET x = x - 10`, khoá, hoặc version.
+- **Lost update:** hai giao dịch cùng đọc 100, cùng trừ 10 rồi cùng ghi 90. Chặn bằng `UPDATE … SET x = x - 10`, khoá, hoặc version. Ở `REPEATABLE READ`, **PostgreSQL** phát hiện và huỷ giao dịch ghi sau (lỗi `40001`, phải thử lại); **InnoDB thì không báo gì**, nên đừng trông vào isolation.
+- **PostgreSQL không có dirty read:** đặt `READ_UNCOMMITTED` thì nó vẫn chạy như `READ_COMMITTED`.
 - **Write skew:** hai giao dịch đọc cùng một điều kiện rồi ghi hai row **khác nhau**, kết quả chung vi phạm luật. Ví dụ hai bác sĩ cùng xin nghỉ vì đều thấy "còn một người khác trực". Snapshot isolation không chặn được; cần `SERIALIZABLE` hoặc khoá chung một row.
 
 **`REQUIRES_NEW` cần hai connection cùng lúc** cho một thread. Pool nhỏ hơn hoặc bằng số thread thì các thread có thể chờ nhau mãi mãi. Tài liệu Spring khuyên pool lớn hơn số thread đồng thời ít nhất 1.

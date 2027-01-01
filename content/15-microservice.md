@@ -303,7 +303,7 @@ if (seatRepo.reserveIfAvailable("A1", cmd.sagaId()) == 0) {
 }
 ```
 
-💡 **Vì sao đúng:** hai `UPDATE` cùng lúc trên một row thì **update thứ hai chờ row lock**, sau khi update thứ nhất commit nó **đánh giá lại** `WHERE` và thấy `status` không còn `AVAILABLE` → **0 rows affected**. Saga thua nhận `0` và kết thúc `SOLD_OUT` ngay, **trước khi** gọi Payment.
+💡 **Vì sao đúng:** hai `UPDATE` cùng lúc trên một row thì **update thứ hai chờ row lock**, sau khi update thứ nhất commit nó **đánh giá lại** `WHERE` và thấy `status` không còn `AVAILABLE` → **0 rows affected**. Saga thua nhận `0` và kết thúc `SOLD_OUT` ngay, **trước khi** gọi Payment. (Đây là `READ COMMITTED`. Ở `REPEATABLE READ`, PostgreSQL báo lỗi `40001` thay vì trả 0 dòng, nên phải thử lại.)
 
 ⚠️ **Lưu ý:** luôn kiểm tra **rows affected**. Với **nhiều ghế trong một booking** (multi-seat) thì chạy nhiều `UPDATE` trong **một transaction** và rollback nếu bất kỳ cái nào trả `0`.
 
@@ -887,7 +887,7 @@ Slot được tạo **trước** snapshot. WAL sinh ra trong lúc quét bảng k
 }
 ```
 
-`before` chỉ có khóa chính nếu bảng để `REPLICA IDENTITY DEFAULT`. Muốn `before` đủ mọi cột (audit "giá cũ là bao nhiêu"), đặt `REPLICA IDENTITY FULL` cho bảng đó. Không có khóa và identity là `NOTHING` thì update/delete không đủ dữ liệu để biết dòng nào đổi.
+Ví dụ trên cần `REPLICA IDENTITY FULL`. Với `DEFAULT`, event `u` có `before` là **null** trừ khi khóa chính đổi, còn event `d` chỉ mang khóa chính. Muốn `before` đủ mọi cột (audit "giá cũ là bao nhiêu"), đặt `REPLICA IDENTITY FULL` cho bảng đó. Không có khóa và identity là `NOTHING` thì update/delete không đủ dữ liệu để biết dòng nào đổi.
 
 | `op` | Khi nào |
 | --- | --- |

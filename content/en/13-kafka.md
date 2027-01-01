@@ -96,7 +96,7 @@ Why is Kafka fast even though it writes to disk?
 **Leader election is not random:** it picks from the **ISR**, preferring the **preferred replica** (first in the assignment list). **No ISR left** → the partition is temporarily **unavailable** (unless unclean election is on).
 **Replica assignment:** spread evenly, **never 2 replicas of the same partition on 1 broker**, with support for **rack awareness** (replicas are not all in the same rack).
 
-**KRaft** (production-ready since Kafka 3.3; **the only mode since 4.0**, where ZooKeeper was **removed entirely**): **no ZooKeeper**. A cluster still on ZooKeeper must migrate to KRaft on version 3.9 before moving to 4.x. A **Controller quorum** (3 or 5 brokers) runs **Raft** (a consensus algorithm); metadata lives in the internal topic **`__cluster_metadata`**.
+**KRaft** (production-ready since Kafka 3.3; **the only mode since 4.0**, where ZooKeeper was **removed entirely**): **no ZooKeeper**. A cluster still on ZooKeeper must migrate to KRaft on version 3.9 before moving to 4.x. A **Controller quorum** (3 or 5 nodes, separate from or combined with brokers) runs **Raft** (a consensus algorithm); metadata lives in the internal topic **`__cluster_metadata`**.
 
 | | ZooKeeper | KRaft |
 | --- | --- | --- |
@@ -331,7 +331,7 @@ Linux manages RAM in **pages**, usually **4 KiB**. A file page may be on disk, i
       ▼
  Page cache: a 4 KiB page holds the message, marked dirty
       │                          │
-      │ consumer fetches at once │ a few hundred ms later, kernel writeback
+      │ consumer fetches at once │ seconds to tens of seconds later, kernel writeback
       ▼                          ▼
  sendfile: page cache → NIC     the disk has a persistent copy
 ```
@@ -679,3 +679,44 @@ Replay: fix the payload and write it back to the original topic with **the same 
 **When should you use a share group?** When each message is an independent job, order does not matter, and processing is slow. If you need order per key, keep the ordinary consumer group.
 
 **Kafka's "exactly-once" only holds within Kafka** (read → process → write back to Kafka). Once a DB or external API is involved, you still need idempotency there.
+
+### 13.26 Kafka Streams in brief
+
+A **library** inside your own application, not another cluster. It reads topics, computes, and writes topics. This counts bookings per flight per minute:
+
+```java
+StreamsBuilder builder = new StreamsBuilder();
+builder.stream("bookings", Consumed.with(Serdes.String(), Serdes.String()))
+       .groupByKey()                                                          // key = flightId
+       .windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(1)))
+       .count()
+       .toStream((window, count) -> window.key() + "@" + window.window().startTime())
+       .to("bookings-per-minute", Produced.with(Serdes.String(), Serdes.Long()));
+```
+
+| Term | Meaning |
+| --- | --- |
+| **KStream** | Every record is a new event |
+| **KTable** | Only the latest value of each key, like a table |
+| **State store** | Local memory for counts and joins, backed up to a **changelog topic** so another instance can rebuild it |
+| **Window** | A slice of time. **Grace** = how long late events are still accepted |
+
+- Two topics can be joined only if they have the **same key and the same number of partitions** (co-partitioned). Otherwise the data must first be written again with another key.
+- `processing.guarantee=exactly_once_v2` makes reading, state and writing one transaction, **inside Kafka** (13.17). A call to an external API is still outside it.
+- A simple "read, change, save to a database" does not need Streams: an ordinary consumer is easier. Use Streams for counting, joining and windows. Apache Flink is the next step for larger or more complex cases.
+
+### 13.27 RabbitMQ in brief
+
+```
+ producer ─▶ exchange ──(binding: order.paid)──▶ queue "email"   ─▶ consumer ─▶ ack → deleted
+                     └──(binding: order.*)─────▶ queue "audit"   ─▶ consumer
+ direct = exact key · topic = pattern · fanout = every queue
+```
+
+1. **Publisher confirms:** the broker answers when it has the message. Without them, you do not know. ⚠️ A message that matches no queue is confirmed **and dropped**, unless it was sent with `mandatory`.
+2. **Quorum queue:** copies on several nodes (Raft). Use it for data you cannot lose.
+3. **Manual ack:** acknowledge after the work is done. If the consumer dies first, the message comes back, so the handler must be idempotent.
+4. **Prefetch:** how many unacknowledged messages one consumer may hold. Without a limit, one slow consumer can take everything.
+5. **Dead letter exchange:** where rejected messages go. Since RabbitMQ 4.0, a quorum queue gives up after 20 failed deliveries by default, and **drops** the message if no dead letter exchange is set.
+
+🎤 **Kafka or RabbitMQ?** "A list of tasks where each is done once and then forgotten: RabbitMQ or SQS. A history that several teams read, each at its own speed, and perhaps again next month: Kafka."

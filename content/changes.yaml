@@ -295,6 +295,26 @@ corrections:
   title: TCP handshake tốn 1 RTT trước khi gửi dữ liệu
   why: Client gửi dữ liệu ngay cùng hoặc sau gói ACK thứ ba, nên thời gian chờ là 1 RTT. 1,5 RTT là lúc server nhận được ACK đó.
   source: https://www.rfc-editor.org/rfc/rfc9293
+- chapter: 9
+  title: "`timeout = 5` không tự rollback đúng lúc 5 giây"
+  why: "Bản cũ ghi \"tự rollback nếu quá 5 giây\". Hạn chỉ được kiểm tra khi chạy câu SQL, và chỉ áp dụng khi mở transaction mới."
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/annotation/Transactional.html
+- chapter: 9
+  title: "`@Transactional` không phải một class `@Aspect`"
+  why: "Phần việc nằm ở `TransactionInterceptor`, lớp con của `TransactionAspectSupport`."
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/transaction/interceptor/TransactionInterceptor.html
+- chapter: 10
+  title: "`merge()` trả về một bản sao managed"
+  why: "Sơ đồ cũ ghi entity DETACHED \"quay lại MANAGED\". Object truyền vào vẫn DETACHED, phải dùng object được trả về."
+  source: https://jakarta.ee/specifications/persistence/3.2/jakarta-persistence-spec-3.2
+- chapter: 13
+  title: "Kernel ghi dirty page sau vài giây trở lên"
+  why: "Bản cũ ghi \"vài trăm ms\". Mặc định của Linux là 5 giây dậy một lần và 30 giây thì trang bị coi là cũ."
+  source: https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html
+- chapter: 15
+  title: "`before` của event update thường là null"
+  why: "Bản cũ ghi `before` có khóa chính khi để `REPLICA IDENTITY DEFAULT`. Với update, chỉ có khi chính khóa chính bị đổi."
+  source: https://debezium.io/documentation/reference/stable/connectors/postgresql.html
 removed:
 - chapter: 13
   title: Bản nháp đầu của mục 13.24

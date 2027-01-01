@@ -96,7 +96,7 @@ Vì sao Kafka nhanh dù ghi ra đĩa?
 **Leader election không random:** chọn từ **ISR**, ưu tiên **preferred replica** (replica đầu danh sách assignment). **Không còn ISR nào** → partition tạm **unavailable** (trừ khi bật unclean election).
 **Replica assignment:** rải đều, **không đặt 2 replica của cùng partition trên 1 broker**, hỗ trợ **rack awareness** (không đặt các replica cùng 1 rack).
 
-**KRaft** (sẵn sàng cho production từ Kafka 3.3; từ **4.0 là chế độ duy nhất**, ZooKeeper đã bị **gỡ hẳn**): **bỏ ZooKeeper**. Cụm còn chạy ZooKeeper phải chuyển sang KRaft ở bản 3.9 rồi mới lên 4.x được. Một **Controller quorum** (3 hoặc 5 broker) chạy **Raft** (thuật toán đồng thuận); metadata lưu trong topic nội bộ **`__cluster_metadata`**.
+**KRaft** (sẵn sàng cho production từ Kafka 3.3; từ **4.0 là chế độ duy nhất**, ZooKeeper đã bị **gỡ hẳn**): **bỏ ZooKeeper**. Cụm còn chạy ZooKeeper phải chuyển sang KRaft ở bản 3.9 rồi mới lên 4.x được. Một **Controller quorum** (3 hoặc 5 node, chạy riêng hoặc chung với broker) chạy **Raft** (thuật toán đồng thuận); metadata lưu trong topic nội bộ **`__cluster_metadata`**.
 
 | | ZooKeeper | KRaft |
 | --- | --- | --- |
@@ -330,7 +330,7 @@ Linux quản lý RAM theo **page**, thường **4 KiB**. Mỗi page file có th�
       ▼
  Page cache: page 4 KiB chứa message, đánh dấu dirty
       │                         │
-      │ consumer fetch ngay     │ vài trăm ms sau, kernel writeback
+      │ consumer fetch ngay     │ vài giây đến vài chục giây sau, kernel writeback
       ▼                         ▼
  sendfile: page cache → NIC    đĩa có bản persistent
 ```
@@ -679,3 +679,44 @@ Replay: sửa payload, ghi lại topic gốc với **cùng key** (`seatId`) đ�
 **Khi nào dùng share group?** Khi mỗi message là một việc độc lập, không cần thứ tự, và xử lý lâu. Cần thứ tự theo key thì vẫn dùng consumer group thường.
 
 **"Exactly-once" của Kafka chỉ trong phạm vi Kafka** (đọc → xử lý → ghi lại Kafka). Khi có gọi DB hay API ngoài thì vẫn cần idempotency ở đó.
+
+### 13.26 Kafka Streams tóm tắt
+
+Đây là một **thư viện** nằm trong chính ứng dụng của bạn, không phải thêm một cụm máy. Nó đọc topic, tính toán, rồi ghi ra topic. Ví dụ đếm số booking của mỗi chuyến bay trong từng phút:
+
+```java
+StreamsBuilder builder = new StreamsBuilder();
+builder.stream("bookings", Consumed.with(Serdes.String(), Serdes.String()))
+       .groupByKey()                                                          // key = flightId
+       .windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(1)))
+       .count()
+       .toStream((window, count) -> window.key() + "@" + window.window().startTime())
+       .to("bookings-per-minute", Produced.with(Serdes.String(), Serdes.Long()));
+```
+
+| Thuật ngữ | Nghĩa |
+| --- | --- |
+| **KStream** | Mỗi record là một sự kiện mới |
+| **KTable** | Chỉ giữ giá trị mới nhất của mỗi key, giống một bảng |
+| **State store** | Bộ nhớ cục bộ để đếm và join, được sao lưu ra một **changelog topic** để instance khác dựng lại được |
+| **Window** | Một lát thời gian. **Grace** = còn nhận sự kiện đến muộn trong bao lâu |
+
+- Chỉ join được hai topic khi chúng có **cùng key và cùng số partition** (co-partitioned). Nếu không thì phải ghi lại dữ liệu theo key khác trước.
+- `processing.guarantee=exactly_once_v2` gộp việc đọc, trạng thái và ghi vào một transaction, **bên trong Kafka** (13.17). Lời gọi API bên ngoài vẫn nằm ngoài nó.
+- Việc đơn giản kiểu "đọc, sửa, lưu vào database" thì không cần Streams: consumer bình thường dễ hơn. Dùng Streams khi cần đếm, join và window. Lớn hơn hay phức tạp hơn nữa thì tới Apache Flink.
+
+### 13.27 RabbitMQ tóm tắt
+
+```
+ producer ─▶ exchange ──(binding: order.paid)──▶ queue "email"   ─▶ consumer ─▶ ack → bị xoá
+                     └──(binding: order.*)─────▶ queue "audit"   ─▶ consumer
+ direct = đúng key · topic = theo mẫu · fanout = mọi queue
+```
+
+1. **Publisher confirm:** broker trả lời khi đã nhận message. Không bật thì bạn không biết. ⚠️ Message không khớp queue nào vẫn được confirm **rồi bị bỏ**, trừ khi gửi với cờ `mandatory`.
+2. **Quorum queue:** có bản sao trên nhiều node (Raft). Dùng cho dữ liệu không được mất.
+3. **Ack thủ công:** chỉ ack sau khi làm xong việc. Consumer chết trước đó thì message quay lại, nên handler phải idempotent.
+4. **Prefetch:** một consumer được giữ bao nhiêu message chưa ack. Không giới hạn thì một consumer chậm có thể ôm hết.
+5. **Dead letter exchange:** nơi message bị từ chối đi tới. Từ RabbitMQ 4.0, quorum queue mặc định bỏ cuộc sau 20 lần giao lỗi, và **xoá luôn** message nếu không đặt dead letter exchange.
+
+🎤 **Kafka hay RabbitMQ?** "Một danh sách việc, mỗi việc làm một lần rồi quên: RabbitMQ hoặc SQS. Một lịch sử mà nhiều đội cùng đọc, mỗi đội theo tốc độ riêng, có khi tháng sau đọc lại: Kafka."
