@@ -2,6 +2,9 @@
 __pycache__/
 site/
 
+# Tiến độ học của riêng bạn (app.py)
+progress.json*
+
 # Câu chuyện CV và buổi phỏng vấn thật: chỉ ở máy bạn
 content/private/
 content/en/private/

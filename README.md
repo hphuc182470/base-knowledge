@@ -6,7 +6,7 @@ A Java backend handbook in **English** and **Vietnamese**: Java, Spring, databas
 
 - **Main ideas** at the top of every chapter, **check yourself** questions and **sources** at the end.
 - **Topics**: every section about one technology in one place (locks, idempotency, Redis, ...).
-- Search (press `/`), flashcards, and a progress bar: scroll through a chapter and it reaches 100% and is marked as learned. Progress stays in your browser and is shared by both languages.
+- Search (press `/`), flashcards, and a progress bar: scroll through a chapter and it reaches 100% and is marked as learned. Progress stays in your browser and is shared by both languages. Run it with `app.py` and progress is shared by every browser and account on the computer (kept in `progress.json`, never on GitHub).
 - The **Corrections** page lists every point that differs from the original handbook, with the reason and a source.
 
 ## Run it on your computer
@@ -14,7 +14,7 @@ A Java backend handbook in **English** and **Vietnamese**: Java, Spring, databas
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt      # macOS, Linux: .venv/bin/pip
-.venv/Scripts/python build.py --serve              # open http://localhost:8000
+.venv/Scripts/python build.py --serve              # open http://localhost:8420
 ```
 
 Add `--private` to include the chapters in `content/private/` and `content/en/private/`. Those folders never go to GitHub.

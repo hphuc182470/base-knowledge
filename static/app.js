@@ -1,9 +1,64 @@
 "use strict";
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const store = {
+const own = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* trình duyệt chặn lưu: vẫn đọc được */ } },
 };
+// Chạy bằng app.py trên máy thì có window.SHARED: tiến độ nằm trong một file, mọi trình duyệt và tài khoản dùng chung.
+// Chỉ gửi phần vừa đổi, để tab ở tài khoản khác không bị ghi đè.
+const shared = window.SHARED;
+let sent = Promise.resolve();
+const send = async body => {
+  for (;;) {
+    try {
+      const r = await fetch("/progress", { method: "POST", body, keepalive: body.length < 6e4 });
+      if (r.ok) { const { rev } = await r.json(); if (rev === shared.rev + 1) shared.rev = rev; return; }
+      if (r.status < 500) return;
+    } catch { /* máy chủ đang tắt: chờ rồi gửi lại */ }
+    await new Promise(ok => setTimeout(ok, 2000));
+  }
+};
+const store = !shared ? own : {
+  get: (k, d) => { const v = structuredClone(shared[k]) ?? d; return k === "done" && shared[k] ? Object.keys(v) : v; },
+  set: (k, v) => {
+    const now = k === "done" ? Object.fromEntries(v.map(x => [x, true])) : structuredClone(v), old = shared[k] ?? {};
+    let patch = now;
+    if (k !== "last") {
+      const changed = Object.keys({ ...old, ...now }).filter(x => JSON.stringify(old[x]) !== JSON.stringify(now[x]));
+      if (!changed.length) return;
+      patch = Object.fromEntries(changed.map(x => [x, now[x] ?? null]));
+    } else if (now === shared.last) return;
+    shared[k] = now;
+    const body = JSON.stringify({ [k]: patch });
+    sent = sent.then(() => send(body));
+  },
+};
+if (shared) {
+  // quay lại tab này mà tài khoản khác đã học thêm thì tải lại cho khớp
+  const fresh = async () => {
+    await sent;
+    try { if ((await (await fetch("/progress")).json()).rev !== shared.rev) location.reload(); } catch { /* máy chủ đang tắt */ }
+  };
+  addEventListener("focus", fresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) fresh(); });
+}
+// Chuyển dấu đã học từ trang trên mạng về máy: mở trang đó với #to-laptop, trang gửi tiến độ qua phần sau dấu #.
+if (!shared && location.hash === "#to-laptop") {
+  const marks = { done: own.get("done", []), read: own.get("read", {}), cards: own.get("cards", {}) };
+  location.replace("http://localhost:8420/en/#marks=" + encodeURIComponent(JSON.stringify(marks)));
+}
+if (shared && location.hash.startsWith("#marks=")) {
+  let m = {};
+  try { m = JSON.parse(decodeURIComponent(location.hash.slice(7))) ?? {}; } catch { /* link hỏng: bỏ qua */ }
+  history.replaceState(null, "", location.pathname);
+  const list = Array.isArray(m.done) ? m.done : [], n = Object.keys(m.read ?? {}).length;
+  if ((list.length || n) && confirm(document.documentElement.lang === "vi" ? `Thêm ${list.length} chương đã học và ${n} chương đang đọc từ tài khoản này?` : `Add ${list.length} learned and ${n} started chapters from this account?`)) {
+    store.set("done", [...new Set([...store.get("done", []), ...list])]);
+    store.set("read", { ...store.get("read", {}), ...m.read });
+    store.set("cards", { ...m.cards, ...store.get("cards", {}) });
+    sent.then(() => location.reload());
+  }
+}
 
 const T = {
   vi: {
@@ -81,7 +136,7 @@ if (button) {
   // jumping: đang nhảy tới chỗ khác (link #mục, phím End, tải lại trang), đoạn lướt qua không tính là đã đọc
   let jumping = !!location.hash || performance.getEntriesByType("navigation")[0]?.type !== "navigate";
   let before = innerHeight;   // mép dưới màn hình ở lần đo trước, tính từ đầu trang
-  const restart = () => { seen.clear(); for (const k in part) delete part[k]; delete read[id]; store.set("read", read); };
+  const restart = () => { before = scrollY + innerHeight; seen.clear(); for (const k in part) delete part[k]; delete read[id]; store.set("read", read); };
   const paintBar = () => {
     const e = edges(), size = names.map((_, i) => Math.max(1, e[i + 1] - e[i])), total = size.reduce((a, b) => a + b);
     const got = size.reduce((n, s, i) => n + s * (seen.has(names[i]) ? 1 : part[names[i]] ?? 0), 0);

@@ -1,7 +1,7 @@
 """Dựng trang tĩnh Base Knowledge.
 
     python build.py            dựng vào site/ (tiếng Việt) và site/en/ (tiếng Anh) rồi tự kiểm tra
-    python build.py --serve    dựng rồi mở tại http://localhost:8000
+    python build.py --serve    dựng rồi mở tại http://localhost:8420
     python build.py --private  kèm các chương trong content/private/ (chỉ dùng trên máy bạn)
 """
 import html, json, posixpath, re, shutil, sys, unicodedata
@@ -425,10 +425,8 @@ def main():
         sys.exit("\n".join(errors) + f"\n{len(errors)} lỗi")
     print("Kiểm tra: không có link hỏng, không có nội dung nháp, hai bản khớp nhau")
     if "--serve" in sys.argv:
-        import functools, http.server
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
-        print("Mở http://localhost:8000 (Ctrl+C để dừng)")
-        http.server.ThreadingHTTPServer(("127.0.0.1", 8000), handler).serve_forever()
+        import app
+        app.run(site=out)
 
 
 if __name__ == "__main__":
