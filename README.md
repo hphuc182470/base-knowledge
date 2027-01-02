@@ -6,7 +6,7 @@ A Java backend handbook in **English** and **Vietnamese**: Java, Spring, databas
 
 - **Main ideas** at the top of every chapter, **check yourself** questions and **sources** at the end.
 - **Topics**: every section about one technology in one place (locks, idempotency, Redis, ...).
-- Search (press `/`), flashcards, and chapters you can mark as learned. Progress stays in your browser and is shared by both languages.
+- Search (press `/`), flashcards, and a progress bar: scroll through a chapter and it reaches 100% and is marked as learned. Progress stays in your browser and is shared by both languages.
 - The **Corrections** page lists every point that differs from the original handbook, with the reason and a source.
 
 ## Run it on your computer

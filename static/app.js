@@ -7,14 +7,14 @@ const store = {
 
 const T = {
   vi: {
-    done: "Đánh dấu đã học", undo: "Đã học. Bấm để bỏ đánh dấu", resume: "Đọc tiếp: ", learned: (n, m) => `. Bạn đã học ${n}/${m} chương.`,
+    done: "Đánh dấu đã học", undo: "Đã học. Bấm để học lại từ đầu", bar: "Đã đọc chương này", full: "Đã học xong", resume: "Đọc tiếp: ", learned: (n, m) => `. Bạn đã học ${n}/${m} chương.`,
     copy: "Chép", copied: "Đã chép", copyFail: "Không chép được", hash: "Link tới mục này",
     noIndex: "Không tải được dữ liệu tìm kiếm. Tải lại trang rồi thử lại.", topic: n => `Chủ đề: xem cả ${n} mục`, noHit: "Không có mục nào khớp. Thử từ ngắn hơn hoặc tên tiếng Anh.",
     left: n => `Còn ${n} thẻ cần ôn hôm nay`, none: "Hết thẻ cần ôn hôm nay", later: "Chọn phần khác ở trên, hoặc quay lại vào ngày mai.",
     show: "Hiện đáp án", yes: "Nhớ rồi", no: "Chưa nhớ",
   },
   en: {
-    done: "Mark as learned", undo: "Learned. Click to undo", resume: "Continue reading: ", learned: (n, m) => `. You have learned ${n} of ${m} chapters.`,
+    done: "Mark as learned", undo: "Learned. Click to start again", bar: "Read in this chapter", full: "Learned", resume: "Continue reading: ", learned: (n, m) => `. You have learned ${n} of ${m} chapters.`,
     copy: "Copy", copied: "Copied", copyFail: "Could not copy", hash: "Link to this section",
     noIndex: "The search data did not load. Reload the page and try again.", topic: n => `Topic: see all ${n} ${n === 1 ? "entry" : "entries"}`, noHit: "Nothing matches. Try a shorter word.",
     left: n => `${n} ${n === 1 ? "card" : "cards"} to review today`, none: "No more cards today", later: "Choose another part above, or come back tomorrow.",
@@ -23,7 +23,15 @@ const T = {
 }[document.documentElement.lang];
 
 // ---------- đổi ngôn ngữ: giữ nguyên mục đang đọc ----------
-$(".lang").onclick = e => { e.currentTarget.hash = $(".toc a.here")?.hash || location.hash; };
+// Chưa tự cuộn thì giữ đúng mục lúc mới tới; đã cuộn thì tính lại ngay lúc bấm, vì máy chậm có thể chưa kịp cập nhật mục lục.
+let arrived = location.hash;
+const moved = () => { arrived = ""; };
+for (const type of ["wheel", "touchmove"]) addEventListener(type, moved, { passive: true });
+addEventListener("keydown", e => { if (/^(Arrow|Page|Home|End| )/.test(e.key) && !e.target.closest("input, select, textarea")) moved(); });
+addEventListener("mousedown", e => { if (e.target === document.documentElement) moved(); });   // kéo thanh cuộn
+addEventListener("hashchange", () => { arrived = location.hash; });
+let markHere = () => {};
+$(".lang").onclick = e => { markHere(); e.currentTarget.hash = arrived || $(".toc a.here")?.hash || location.hash; };
 
 // ---------- nền sáng / tối, mục lục ----------
 $(".theme").onclick = () => {
@@ -37,8 +45,14 @@ menu.onclick = () => setMenu(!document.body.classList.contains("nav-open"));
 $("#nav [aria-current]")?.scrollIntoView({ block: "center" });
 
 // ---------- tiến độ học ----------
-const done = new Set(store.get("done", []));
-const paintDone = () => $$("a[data-ch]").forEach(a => a.classList.toggle("is-done", done.has(a.dataset.ch)));
+const tocLinks = new Map($$(".toc a").map(a => [a.hash.slice(1), a]));
+// read = { số chương: { u: [mục đã đọc], p: phần trăm } }. Mã mục giống nhau ở hai ngôn ngữ nên tiến độ dùng chung.
+const done = new Set(store.get("done", [])), read = store.get("read", {});
+const paintDone = () => $$("a[data-ch]").forEach(a => {
+  const on = done.has(a.dataset.ch), p = read[a.dataset.ch]?.p;
+  a.classList.toggle("is-done", on);
+  if (!on && p) a.dataset.p = p + "%"; else delete a.dataset.p;
+});
 const button = $("button.done");
 if (button) {
   const paint = () => {
@@ -48,11 +62,67 @@ if (button) {
   };
   button.onclick = () => {
     const id = button.dataset.ch;
-    done.has(id) ? done.delete(id) : done.add(id);
+    if (done.has(id)) { done.delete(id); restart(); } else done.add(id);
     store.set("done", [...done]);
-    paint(); paintDone();
+    paint(); paintDone(); paintBar();
+  };
+
+  // Thanh tiến độ: một mục được tính khi bạn cuộn qua hết mục đó. Nhảy bằng link hay phím End thì phần bị bỏ qua không tính.
+  const id = button.dataset.ch, heads = $$(".body h3[id]"), seen = new Set(read[id]?.u), part = {};
+  const names = ["top", ...heads.map((h, i) => /^m\d/.test(h.id) ? h.id : "s" + i), "end"];
+  const bar = Object.assign(document.createElement("div"), { className: "progress", role: "progressbar", ariaLabel: T.bar, ariaValueMin: 0, ariaValueMax: 100 });
+  const fill = document.createElement("i"), text = document.createElement("span");
+  bar.append(fill, text);
+  $(".top").append(bar);
+  const edges = () => {
+    const y = el => el.getBoundingClientRect();
+    return [y($("article")).top, ...heads.map(h => y(h).top), y($(".body")).bottom, y($(".finish")).bottom];
+  };
+  // jumping: đang nhảy tới chỗ khác (link #mục, phím End, tải lại trang), đoạn lướt qua không tính là đã đọc
+  let jumping = !!location.hash || performance.getEntriesByType("navigation")[0]?.type !== "navigate";
+  let before = innerHeight;   // mép dưới màn hình ở lần đo trước, tính từ đầu trang
+  const restart = () => { seen.clear(); for (const k in part) delete part[k]; delete read[id]; store.set("read", read); };
+  const paintBar = () => {
+    const e = edges(), size = names.map((_, i) => Math.max(1, e[i + 1] - e[i])), total = size.reduce((a, b) => a + b);
+    const got = size.reduce((n, s, i) => n + s * (seen.has(names[i]) ? 1 : part[names[i]] ?? 0), 0);
+    const p = done.has(id) ? 100 : Math.min(99, Math.floor(got / total * 100));
+    fill.style.width = p + "%";
+    text.textContent = p === 100 ? "100% " + T.full : p + "%";
+    bar.ariaValueNow = p;
+    bar.classList.toggle("full", p === 100);
+    tocLinks.forEach((a, h) => a.classList.toggle("read", done.has(id) || seen.has(names[heads.findIndex(x => x.id === h) + 1])));
+    return p;
+  };
+  const measure = () => {
+    const e = edges(), low = innerHeight, now = scrollY + low, n = seen.size;
+    if (jumping) return;
+    const from = Math.min(before, now) - scrollY;
+    names.forEach((name, i) => {
+      if (seen.has(name) || e[i] > low) return;
+      const end = e[i + 1];
+      if (end <= low + 2 && end >= from - low) seen.add(name);
+      else if (end > low) part[name] = Math.max(part[name] ?? 0, (low - e[i]) / (end - e[i]));
+    });
+    before = now;
+    if (!done.has(id) && names.every(x => seen.has(x))) { done.add(id); store.set("done", [...done]); paint(); }
+    const p = paintBar();
+    if (seen.size !== n || seen.size && read[id]?.p !== p) { read[id] = { u: [...seen], p }; store.set("read", read); paintDone(); }
   };
   paint();
+  let wait = false;
+  const later = () => { if (!wait) { wait = true; requestAnimationFrame(() => { wait = false; measure(); }); } };
+  addEventListener("scroll", later, { passive: true });
+  addEventListener("resize", later);
+  let landing;
+  const land = () => { clearTimeout(landing); landing = setTimeout(() => { before = scrollY + innerHeight; jumping = false; measure(); }, 150); };
+  const jump = () => { jumping = true; land(); };
+  addEventListener("scroll", () => { if (jumping) land(); }, { passive: true });   // chờ tới khi đứng yên
+  addEventListener("click", e => { if (e.target.closest?.('a[href*="#"]')) jump(); }, true);
+  addEventListener("popstate", jump);
+  addEventListener("keydown", e => {
+    if ((e.key === "End" || e.metaKey && e.key === "ArrowDown") && !e.target.closest("input, select, textarea")) jump();
+  });
+  addEventListener("load", () => jumping ? land() : later());   // phông chữ đã tải xong, vị trí đã ổn định
   store.set("last", button.dataset.ch);   // số chương, dùng chung cho hai ngôn ngữ
 }
 paintDone();
@@ -75,7 +145,6 @@ $$(".body h3[id]").forEach(h => {
   a.setAttribute("aria-label", T.hash);
   h.append(a);
 });
-const tocLinks = new Map($$(".toc a").map(a => [a.hash.slice(1), a]));
 if (tocLinks.size) {
   const heads = $$(".body h3[id]");
   const mark = () => {
@@ -85,6 +154,7 @@ if (tocLinks.size) {
   let busy = false;
   addEventListener("scroll", () => { if (!busy) { busy = true; requestAnimationFrame(() => { mark(); busy = false; }); } }, { passive: true });
   mark();
+  markHere = mark;
 }
 
 // ---------- tìm kiếm không dấu ----------
@@ -188,6 +258,17 @@ document.addEventListener("keydown", e => {
 const tq = $("#tq");
 if (tq) {
   const all = $$(".topics details");
+  // mỗi chủ đề: đã đọc bao nhiêu mục, đủ hết thì đánh dấu xong
+  for (const d of all) {
+    const links = $$("li a", d), got = links.filter(a => {
+      const on = done.has(a.dataset.c) || !!a.dataset.u && !!read[a.dataset.c]?.u.includes(a.dataset.u);
+      a.classList.toggle("read", on);
+      return on;
+    }).length;
+    d.classList.toggle("is-done", got === links.length);
+    $(".got", d).textContent = got ? `${got}/${links.length}` : links.length;
+    d.style.setProperty("--got", got / links.length * 100 + "%");
+  }
   tq.oninput = () => {
     const words = fold(tq.value.trim()).split(/\s+/).filter(Boolean).map(finder);
     const keep = all.filter(d => words.every(f => d.dataset.words.split("|").some(k => near(k, f) > 1)));

@@ -295,9 +295,9 @@ def topics_page(chapters, topics):
     for group in dict.fromkeys(t["group"] for t in topics):
         rows = ""
         for t in (t for t in topics if t["group"] == group):
-            places = "".join(f'<li><a href="{c["url"]}{"#" + a if a else ""}">{esc(title)}</a>{f" <small>{esc(c['title'])}</small>" if a else ""}</li>' for c, a, title in t["in"])
+            places = "".join(f'<li><a href="{c["url"]}{"#" + a if a else ""}" data-c="{c["number"]}" data-u="{a}">{esc(title)}</a>{f" <small>{esc(c['title'])}</small>" if a else ""}</li>' for c, a, title in t["in"])
             near = f'<p>{T["tp_near"]} ' + " ".join(topic_link(o) for o in t["near"]) + "</p>" if t["near"] else ""
-            rows += f'<details id="{t["id"]}" data-words="{esc("|".join(t["words"]))}"><summary>{esc(t["name"])} <small>{len(t["in"])}</small></summary><ul>{places}</ul>{near}</details>'
+            rows += f'<details id="{t["id"]}" data-words="{esc("|".join(t["words"]))}"><summary>{esc(t["name"])} <small class="got">{len(t["in"])}</small></summary><ul>{places}</ul>{near}</details>'
         body += f'<section><h2>{names[group]}</h2><div>{rows}</div></section>'
     main = f"""<article class="topics"><h1>{T["tp_h1"]}</h1><p>{T["tp_lead"]}</p>
 <p><input id="tq" type="search" placeholder="{T["tp_find"]}" aria-label="{T["tp_h1"]}" autocomplete="off"></p>
