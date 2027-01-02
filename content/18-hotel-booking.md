@@ -59,7 +59,7 @@ sources:
 **Hướng A (room-night):** `room_inventory(room_id, date, status, version)` — mỗi (phòng, ngày) là **1 row**.
 
 - **Seed 365 ngày tới** lúc tạo phòng + **rolling horizon job** hằng ngày thêm ngày `today+366`.
-- Quy mô: 500 khách sạn × 200 phòng × 365 ≈ **36.5M row** → khả thi với index `(hotel_id, room_id, date)` và **archive** ngày đã qua.
+- Quy mô: 500 khách sạn × 200 phòng × 365 ≈ **36.5M row** → khả thi với khoá chính `(room_id, date)` và **archive** ngày đã qua.
 - ✅ Khớp Redis theo ngày, hợp khi khách chọn **đúng số phòng**.
 - ⚠️ **Không biểu diễn được overbooking:** mỗi (phòng, đêm) chỉ có một row nên không thể bán quá 100%.
 

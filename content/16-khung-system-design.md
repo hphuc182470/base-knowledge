@@ -55,8 +55,8 @@ Nhiều công ty muốn nghe **nhiều về high-level**, **API cho use case**, 
 
 ### 16.3 Chuỗi bad → good (ví dụ)
 
-1. **Bad:** Read & write **cùng 1 Postgres cluster** → đọc/ghi chờ nhau, nghẽn lúc peak.
-2. **Tách Aurora writer/reader:** đọc không bị write lock chặn, tách CPU. Nhược: reader vẫn có **connection pool giới hạn**, SQL không mạnh cho **search phức tạp**.
+1. **Bad:** Read & write **cùng 1 Postgres cluster** → đọc và ghi **giành nhau CPU, RAM, I/O và connection**, nghẽn lúc peak. (Không phải giành lock: nhờ MVCC, `SELECT` thường không bị ghi chặn.)
+2. **Tách Aurora writer/reader:** đọc có CPU, RAM và connection riêng. Nhược: dữ liệu trên reader **trễ** một chút (replica lag); reader vẫn có **connection pool giới hạn**, SQL không mạnh cho **search phức tạp**.
 3. **Debezium → Kafka → Consumer → Elasticsearch:** tách hẳn khỏi Postgres, query/filter **nhanh & linh hoạt**; đổi lại thêm 1 hệ thống, **near-real-time**.
 4. **Race condition → thêm Redis.**
    🎤 Nói chính xác: *"Nếu mọi request chạm thẳng DB dù có lock thì tải lớn dồn lên connection pool/CPU. Redis là lớp đệm atomic phía trước, DB lock vẫn là nguồn sự thật cuối."*
@@ -76,7 +76,7 @@ Mỗi câu hỏi nên dẫn tới **một quyết định thiết kế**:
 
 ✅ Nếu interviewer **trả lời mơ hồ**: **tự đưa giả định cụ thể** + nói sẽ điều chỉnh nếu sai, rồi **tiến lên** (đừng đứng im).
 
-### 16.5 📊 Sơ đồ phân bổ thời gian 45 phút
+### 16.5 📊 Sơ đồ phân bổ thời gian 45–50 phút
 
 ```
 phút  0        7   10      18        28   33  38        50

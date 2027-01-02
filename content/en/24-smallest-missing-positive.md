@@ -32,15 +32,16 @@ sources:
 | **Duplicates at the start** treated as a gap | `[1,1,2,3,4,6]` | **5** |
 | **Array does not start at 1** | `[2,3,4]`, `[3,5]`, `[5,6,7]` | **1** |
 | **All negative / 0** | `[-1,-3]`, `[0,2,3]` | **1** |
+| **A jump from negatives past 1** (checking only `a[0] > 1` misses it) | `[-3,2]`, `[-1,2,4]` | **1** |
 | **No gap** | `[1,2,3]` | **4** |
 | **A gap created by negatives** (a raw difference in value ≠ a missing positive) | `[-1,1,2]` | **3** |
 | The answer is `a[i]+1`, not `a[i+1]-1` | `[1,2,7]` | **3** |
 
 **The final correct version:**
 
-1. If `a[0] > 1` → return **1**.
-2. In a gap use `a[i] + 1` (condition `a[i]+1 > 0`).
-3. Final fallback: `a[last] > 0 ? a[last]+1 : 1`.
+1. Skip every number ≤ 0. If nothing is left, or the first positive is ≠ 1 → return **1**.
+2. From there on, when `a[i+1] - a[i] > 1` → return `a[i] + 1`.
+3. No gap → return `a[last] + 1`.
 
 **A good order of thinking:** find the **first positive element** → if it ≠ 1, return 1 → then look for a **gap** → **final fallback**.
 

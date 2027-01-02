@@ -154,7 +154,7 @@ return 1
 2. Lua Redis (multi-leg).
 3. If `-1`/Redis error → **DB fallback** with `FOR UPDATE`.
 4. `SET booking:pending` TTL 5'.
-5. `INSERT bookings PENDING_PAYMENT` (**a short transaction, closed at once**).
+5. In **one short transaction, closed at once**: `UPDATE seat_inventory … WHERE available_seats >= n` for each leg + `INSERT bookings PENDING_PAYMENT`. If any leg updates 0 rows → roll back, return the seats to Redis, report sold out. **This is what really prevents overselling**; Redis only absorbs load.
 6. Return `{bookingId, expiresAt}`.
 
 **F2 – Initiate Payment**: Booking **reads straight from the DB** (not the cache: correctness matters and the rate is low):
@@ -301,7 +301,7 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
    │          │           │   -1 (cache miss) ───────────│                        │
    │          │           │ [-1 or Redis error] DB fallback: SELECT … FOR UPDATE ▶│
    │          │           │ SET booking:pending TTL 5' ─▶│                        │
-   │          │           │ INSERT bookings(PENDING_PAYMENT) ────────────────────▶│ (SHORT transaction, closed at once)
+   │          │           │ UPDATE seats (available >= n) + INSERT bookings ─────▶│ (1 SHORT transaction; 0 rows ⇒ rollback)
    │◀─────────│◀──────────│ 201 {bookingId, expiresAt}   │                        │
  Sold out (0) ─▶ return 409 Conflict at once, create no booking.
 ```
@@ -386,7 +386,7 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
                           ▼
    ① Read the RAW BODY (JSON not parsed yet)         ④ Compare in CONSTANT TIME(S, expected)
    ② |now − T| ≤ 5 minutes? (against replay)         ⑤ INSERT processed_webhooks(event_id) (against duplicates)
-   ③ expected = HMAC_SHA256(secret, T + "." + rawBody)           ⑥ Run the business logic → 200 OK
+   ③ expected = HMAC_SHA256(secret, T + "." + rawBody)           ⑥ Run the business logic (SAME transaction as ⑤) → 200 OK
  Any of steps ① – ④ fails  ─────▶ 401, do not process.
 ```
 

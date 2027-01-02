@@ -241,7 +241,7 @@ try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
 
 - **JDK 21–23:** virtual thread đang trong khối `synchronized` mà bị **block** → bị **ghim** vào carrier, carrier không chạy được thread khác → mất lợi ích. Cách tránh: dùng `ReentrantLock` ở đoạn có block I/O, và nâng driver/thư viện lên bản đã sửa.
 - **JDK 24 trở lên (gồm Java 25 LTS):** JEP 491 cho phép virtual thread **nhả carrier ngay cả trong `synchronized`**. Không cần đổi sang `ReentrantLock` vì lý do này nữa.
-- Vẫn bị ghim ở mọi bản: block khi đang có **native frame** trên stack (native gọi ngược về Java, đang nạp class hoặc chạy static initializer).
+- Vẫn bị ghim ở mọi bản: block khi đang có **native frame** trên stack (native gọi ngược về Java, đang nạp class hoặc chạy static initializer). Riêng việc **chờ thread khác** khởi tạo class thì từ JDK 26 phần lớn không còn ghim.
 - Phát hiện bằng sự kiện JFR `jdk.VirtualThreadPinned`.
 
 ✅ **Bài học:** tự thêm giới hạn concurrency ở downstream:

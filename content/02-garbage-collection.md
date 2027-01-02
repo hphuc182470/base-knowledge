@@ -117,7 +117,7 @@ finally { CTX.remove(); }   // ✅ bắt buộc dọn
 
 **Cách giảm GC pressure:**
 
-- Tune `-Xmx`, `-XX:NewRatio` (tỷ lệ Old:Young).
+- Tune `-Xmx`. Với Parallel/Serial có thể chỉnh thêm `-XX:NewRatio` (tỷ lệ Old:Young). Với **G1 thì đừng** cố định `-Xmn`/`NewRatio`: G1 tự co giãn Young để giữ mục tiêu pause, cố định là mất khả năng đó.
 - Dùng `StringBuilder` thay vì nối `String` trong vòng lặp.
 - Tránh **boxing** (`Integer` ↔ `int`) trong vòng lặp nóng.
 - **Tái sử dụng object** chỉ với thứ **đắt để tạo** (buffer lớn, connection, thread). Object nhỏ ngắn hạn thì cứ tạo mới: chúng chết ở Eden nên rất rẻ, còn object pool tự viết lại dễ gây leak và bug.
@@ -161,7 +161,7 @@ G1 không dọn cả heap một lần. Nó chấm điểm từng region (cái n�
 và chỉ dọn một số region sao cho pause ≤ MaxGCPauseMillis.
 ```
 
-**Chu kỳ của G1:** Young GC (thường xuyên) → khi heap đạt IHOP (45%) → **concurrent marking** (chạy cùng app) → **Mixed GC** (dọn Young + vài region Old nhiều rác) → lặp lại.
+**Chu kỳ của G1:** Young GC (thường xuyên) → khi Old đạt IHOP (45% heap lúc đầu) → **concurrent marking** (chạy cùng app) → **Mixed GC** (dọn Young + vài region Old nhiều rác) → lặp lại.
 
 ### 2.6 📊 Nhận dạng leak và pressure qua đồ thị heap
 

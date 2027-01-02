@@ -325,10 +325,10 @@ inject PaymentGateway ?
 **Spring Boot 4 and Spring Framework 7 (November 2025)**, points often asked about upgrades:
 
 - **Jackson 3** is the default: the package moves from `com.fasterxml.jackson` to `tools.jackson` (annotations stay where they were).
-- `@Retryable` and `@ConcurrencyLimit` are built into core Spring, so adding Spring Retry is no longer required.
-- **API versioning** for Spring MVC/WebFlux through `spring.mvc.apiversion.*`.
+- `@Retryable` and `@ConcurrencyLimit` are built into core Spring, so adding Spring Retry is no longer required. Turn them on with `@EnableResilientMethods` on a `@Configuration` class; without it the annotations do nothing.
+- **API versioning** through `spring.mvc.apiversion.*` (MVC) or `spring.webflux.apiversion.*` (WebFlux).
 - **HTTP Service Clients**: declare an interface and Spring creates the client.
-- `RestTemplate` is **deprecated** since Spring Framework 7; new code uses `RestClient`.
+- `RestTemplate` is marked **deprecated** since Spring Framework **7.1**, with removal planned for 8.0; new code uses `RestClient`.
 
 **Order of initialisation callbacks:** `@PostConstruct` → `afterPropertiesSet()` → `initMethod`.
 

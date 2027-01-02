@@ -249,7 +249,7 @@ put(k, v):
 | --- | --- | --- | --- | --- |
 | ArrayList | O(1) by index / O(n) contains | O(1) at the end (amortized), O(n) in the middle | O(n) |  |
 | LinkedList | O(n) | O(1) at head/tail | O(1) if you hold the node |  |
-| HashMap/HashSet | O(1) TB | O(1) TB | O(1) TB | Worst O(log n) (treeify) |
+| HashMap/HashSet | O(1) avg | O(1) avg | O(1) avg | Worst O(log n) (treeify) |
 | TreeMap/TreeSet | O(log n) | O(log n) | O(log n) | Sorted |
 | PriorityQueue | peek O(1) / contains **O(n)** | O(log n) | `poll()` O(log n) / `remove(Object)` **O(n)** | Binary heap |
 | ArrayDeque | – | O(1) at both ends | O(1) at both ends | Replaces Stack/Queue |
@@ -280,6 +280,6 @@ poll() takes 1 (the root), moves the last element to the root, then "sifts down"
 
 **Sequenced Collections (Java 21).** `List`, `Deque`, `LinkedHashSet` and `LinkedHashMap` share the idea of working at both ends: lists, deques and sets have `getFirst()`, `getLast()`, `reversed()`, while maps use `firstEntry()`, `lastEntry()`, `reversed()`. No more `list.get(list.size() - 1)`.
 
-**The red-black tree appears only when both conditions hold:** the bucket has reached 8 nodes **and** the table has at least 64 buckets. With a smaller table, the HashMap resizes first.
+**The red-black tree appears only when both conditions hold:** the bucket already has 8 nodes and a 9th is added, **and** the table has at least 64 buckets. With a smaller table, the HashMap resizes first.
 
 **`List.of()` is shallowly immutable.** You cannot add, remove or replace elements, but a mutable element can still be changed itself. It also rejects `null`.

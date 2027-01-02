@@ -69,7 +69,7 @@ CREATE TABLE bookings(id UUID PRIMARY KEY, spot_id BIGINT, duration TSTZRANGE, s
 **Flow:**
 
 1. **Find 1 spot** with no booking overlapping the time range … `LIMIT 1 FOR UPDATE SKIP LOCKED`.
-2. **`INSERT`**; on a race you get `DataIntegrityViolationException` → **try another spot**.
+2. **`INSERT`**; on a race you get `DataIntegrityViolationException` → **try another spot in a new transaction** (PostgreSQL aborts the whole transaction after an error, unless you use a savepoint).
 
 - Step 1 is only a **best-effort hint**; step 2 (the constraint) is the **final protection**.
 

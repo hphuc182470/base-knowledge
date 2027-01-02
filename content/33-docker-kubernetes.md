@@ -75,7 +75,8 @@ sources:
         │ livenessProbe   FAIL ⇒ K8s KILL & restart container                     
         └───────────────────────────────────────────────┘
  Spring Boot: /actuator/health/liveness và /actuator/health/readiness.
- ⚠️ Đừng cho liveness phụ thuộc DB/Redis: DB chậm ⇒ restart hàng loạt pod ⇒ càng tệ. Readiness mới nên phản ánh phụ thuộc.
+ ⚠️ Đừng cho liveness phụ thuộc DB/Redis: DB chậm ⇒ restart hàng loạt pod ⇒ càng tệ. 
+    Readiness cũng phải cân nhắc: DB dùng chung mà chậm ⇒ MỌI pod rời Service cùng lúc. Spring Boot mặc định không đưa DB vào.
 ```
 
 - **Graceful shutdown:** nhận `SIGTERM` → ngừng nhận request mới → xử lý nốt request đang chạy → thoát (`server.shutdown=graceful`, **mặc định từ Spring Boot 3.4**, cùng `terminationGracePeriodSeconds`). Tránh mất request khi deploy.

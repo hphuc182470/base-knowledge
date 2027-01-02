@@ -39,6 +39,10 @@ corrections:
   title: Do not reuse every object
   why: By the generational hypothesis in section 2.1, objects that die young are almost free. Pooling small objects is usually slower.
   source: https://docs.oracle.com/en/java/javase/25/gctuning/generations.html
+- chapter: 2
+  title: 'Do not fix NewRatio with G1'
+  why: 'The old text advised tuning `-XX:NewRatio` for any GC. The G1 guide says to avoid it, because it practically disables pause-time control.'
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-garbage-collector-tuning.html
 - chapter: 3
   title: Tomcat does not follow parent delegation
   why: The old text drew Tomcat's loader tree right after parent delegation without saying that a webapp loader looks locally first. It is a classic interview question.
@@ -55,6 +59,10 @@ corrections:
   title: Added Java 22 → 27
   why: The old text stopped at Java 21. Java 25 is the latest LTS (September 2025); the next is Java 29 (September 2027).
   source: https://www.oracle.com/java/technologies/java-se-support-roadmap.html
+- chapter: 4
+  title: 'Waiting for class initialisation no longer pins since JDK 26'
+  why: 'The old text said the remaining pinning cases were the same in every version. JDK 26 handles waiting for another thread to initialise a class.'
+  source: https://www.oracle.com/java/technologies/javase/26-relnote-issues.html
 - chapter: 5
   title: new HashMap<>(n) does not have room for n entries
   why: The argument is the initial capacity; a resize happens above capacity × 0.75. The Javadoc recommends `newHashMap(int numMappings)` when the number of entries is known.
@@ -67,6 +75,10 @@ corrections:
   title: PriorityQueue.remove(Object) is O(n)
   why: Only `poll()` is O(log n). Removing an arbitrary element needs a linear search first.
   source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/PriorityQueue.html
+- chapter: 5
+  title: 'A bucket becomes a tree at the 9th node'
+  why: 'Section 5.14 said "reached 8 nodes", contradicting section 5.2. Checked by running it on the JDK: 8 nodes are still a list; the 9th makes it a tree.'
+  source: https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/util/HashMap.java
 - chapter: 6
   title: PagingAndSortingRepository no longer extends CrudRepository
   why: Since Spring Data 3.0 it extends `Repository` directly. That is what makes it a correct example of Interface Segregation.
@@ -103,6 +115,14 @@ corrections:
   title: postHandle runs after the JSON has been written
   why: With `@ResponseBody`/`ResponseEntity`, the response is written and committed in the HandlerAdapter before `postHandle` runs, so headers cannot be added there. To change the response, use `ResponseBodyAdvice`.
   source: https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/handlermapping-interceptor.html
+- chapter: 8
+  title: '`RestTemplate` is deprecated since 7.1, not 7.0'
+  why: 'The Javadoc says `@Deprecated(since="7.1", forRemoval=true)`; version 7.0 did not mark it yet.'
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/client/RestTemplate.html
+- chapter: 8
+  title: '`@Retryable` needs `@EnableResilientMethods`'
+  why: 'The old text did not mention switching it on. Without it the annotations do nothing.'
+  source: https://docs.spring.io/spring-framework/reference/core/resilience.html
 - chapter: 9
   title: NESTED does not work by default with JPA
   why: '`nestedTransactionAllowed` is false by default in JpaTransactionManager. NESTED fits plain JDBC (`JdbcTransactionManager`).'
@@ -311,10 +331,46 @@ corrections:
   title: "The kernel writes dirty pages after seconds, not milliseconds"
   why: "The old text said \"a few hundred ms\". Linux by default wakes up every 5 seconds and treats a page as old after 30 seconds."
   source: https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html
+- chapter: 14
+  title: '`@Cacheable` is cache-aside, not read-through'
+  why: 'In read-through the cache itself loads from the DB. With `@Cacheable`, Spring asks the cache, calls your method on a miss, then stores the result.'
+  source: https://docs.spring.io/spring-framework/reference/integration/cache/annotations.html
+- chapter: 14
+  title: 'The RDB and AOF diagram was drawn wrongly'
+  why: 'The old diagram put snapshot #2 after w9 yet said w7..w8 were lost. Redrawn with a clear crash point.'
+  source: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
 - chapter: 15
   title: "`before` is usually null in update events"
   why: "The old text said `before` holds the primary key with `REPLICA IDENTITY DEFAULT`. For updates that is only true when the primary key itself changed."
   source: https://debezium.io/documentation/reference/stable/connectors/postgresql.html
+- chapter: 16
+  title: 'Reads and writes do not wait for each other''s locks'
+  why: 'The old text said a reader was split off so that write locks would not block reads. PostgreSQL uses MVCC, so writing never blocks reading; the real reasons are CPU, RAM, I/O and connections.'
+  source: https://www.postgresql.org/docs/current/mvcc-intro.html
+- chapter: 17
+  title: 'The booking flow never deducted seats in the DB'
+  why: 'The main idea says `UPDATE … WHERE available >= n` is the last safeguard, yet step 5 and the diagram only inserted the booking. If Redis drifted, seats would be oversold.'
+  source: https://www.postgresql.org/docs/current/transaction-iso.html
+- chapter: 17
+  title: 'Recording a webhook and processing it must share a transaction'
+  why: 'If the app crashes after storing `event_id` but before processing, the retry is skipped and the event is lost.'
+  source: https://docs.stripe.com/webhooks
+- chapter: 19
+  title: 'Trying another spot needs a new transaction'
+  why: 'After a constraint error, PostgreSQL rejects every further command in that transaction.'
+  source: https://www.postgresql.org/docs/current/tutorial-transactions.html
+- chapter: 24
+  title: 'The sorting method gave wrong answers with negatives'
+  why: 'For `[-3,2]` the "final correct version" returned 3 instead of 1. On 300,000 random arrays the old version was wrong 95,026 times and the new one never.'
+  source: https://leetcode.com/problems/first-missing-positive/
+- chapter: 33
+  title: 'Think twice before putting the DB in readiness'
+  why: 'The old text said dependencies belong in readiness. If a shared DB is slow, every pod leaves the Service at once.'
+  source: https://docs.spring.io/spring-boot/reference/actuator/endpoints.html
+- chapter: 35
+  title: '`PostgreSQLContainer` no longer takes `<?>`'
+  why: 'Testcontainers 2 dropped the generic type. The old example only fits 1.x.'
+  source: https://java.testcontainers.org/modules/databases/postgres/
 removed:
 - chapter: 13
   title: The first draft of section 13.24

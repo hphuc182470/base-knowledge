@@ -69,7 +69,7 @@ CREATE TABLE bookings(id UUID PRIMARY KEY, spot_id BIGINT, duration TSTZRANGE, s
 **Flow:**
 
 1. **Tìm 1 spot** chưa có booking giao khung giờ … `LIMIT 1 FOR UPDATE SKIP LOCKED`.
-2. **`INSERT`**; nếu race thì `DataIntegrityViolationException` → **thử spot khác**.
+2. **`INSERT`**; nếu race thì `DataIntegrityViolationException` → **thử spot khác trong transaction mới** (PostgreSQL huỷ cả transaction sau một lỗi, trừ khi dùng savepoint).
 
 - Bước 1 chỉ là **gợi ý best-effort**; bước 2 (constraint) là **bảo vệ cuối**.
 

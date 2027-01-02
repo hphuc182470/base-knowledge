@@ -62,6 +62,7 @@ sources:
 - `allkeys-lfu` / `volatile-lfu`: đẩy key **ít được truy cập nhất** (từ 4.0), hợp khi có nhóm key luôn hot.
 - `volatile-ttl`: đẩy key sắp hết hạn trước.
 - `allkeys-random` / `volatile-random`.
+- `allkeys-lrm` / `volatile-lrm` (bản Redis mới): đẩy key **lâu không được sửa** nhất; đọc không tính.
 - LRU của Redis là **xấp xỉ** (lấy mẫu), không chính xác tuyệt đối. Cấu hình mức server: `maxmemory 2gb`.
 
 **TTL:** `SET k v EX 3600`, `EXPIRE k 60`, `TTL k`, `PERSIST k` (bỏ TTL).
@@ -114,7 +115,7 @@ if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) 
 | **Cache-aside** (phổ biến) | Đọc: miss → DB → ghi cache. Ghi: **update DB rồi xoá cache** | ❌ Không update cache để tránh race |
 | **Write-through** | Ghi DB + cache đồng thời | Nhất quán, ghi chậm hơn |
 | **Write-behind** | Ghi cache trước, **flush DB bất đồng bộ** | Nhanh, rủi ro mất data → chỉ dùng cho **counter/analytics** |
-| **Read-through** | Framework tự load khi miss (`@Cacheable`) | |
+| **Read-through** | **Cache** tự load từ DB khi miss (vd `LoadingCache` của Caffeine). `@Cacheable` trông giống vậy, nhưng thật ra là cache-aside do Spring làm hộ | |
 
 🧪 **Vì sao "ghi → xoá cache" chứ không "update cache"?** Hai ghi đồng thời: T1 ghi DB=1, T2 ghi DB=2, nhưng T2 update cache trước rồi T1 mới update cache → cache=1 còn DB=2 (**lệch**). Xoá cache thì lần đọc sau sẽ nạp lại từ DB đúng.
 
@@ -168,9 +169,9 @@ if (redis.setIfAbsent("lock:" + key, token, 10s)) {
 
 ```
  thời gian ──▶ ──────────────────────────────────────────────────────────▶
- ghi:   w1 w2 w3 w4 w5 w6 w7 w8 w9 ...
- RDB :           ▲ snapshot #1              ▲ snapshot #2        ← crash giữa 2 snapshot: MẤT w7..w8
- AOF : w1 w2 w3 w4 w5 w6 w7 w8 w9 (everysec: fsync mỗi giây)    ← crash: mất tối đa ~1 giây
+ ghi:   w1 w2 w3 w4 w5 w6 w7 w8 ✖ crash      (snapshot #2 chưa kịp chạy)
+ RDB :                   ▲ snapshot #1        ← chỉ còn tới w6: MẤT w7..w8
+ AOF :  w1 w2 w3 w4 w5 w6 w7 w8               ← everysec (fsync mỗi giây): mất khoảng 1 giây cuối
 ```
 
 ### 14.8 📊 Sơ đồ cache-aside (đọc và ghi)

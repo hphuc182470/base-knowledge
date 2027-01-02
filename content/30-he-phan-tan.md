@@ -78,7 +78,7 @@ sources:
               ╱         ╲
       k3 ·  ╱             ╲  · k1          Key đi theo chiều kim đồng hồ tới node đầu tiên gặp:
           ●N4              ● N2              k1 → N2,  k2 → N3,  k3 → N1,  k4 → N4
-            ╲             ╱
+       k4 · ╲             ╱
              ╲   · k2   ╱
                  ● N3
 

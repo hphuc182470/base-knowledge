@@ -62,6 +62,7 @@ sources:
 - `allkeys-lfu` / `volatile-lfu`: evicts the **least frequently accessed** keys (since 4.0), good when some keys are always hot.
 - `volatile-ttl`: evicts keys closest to expiry first.
 - `allkeys-random` / `volatile-random`.
+- `allkeys-lrm` / `volatile-lrm` (recent Redis versions): evicts the key that has gone longest **without being modified**; reads do not count.
 - Redis's LRU is **approximate** (by sampling), not exact. The server-level setting: `maxmemory 2gb`.
 
 **TTL:** `SET k v EX 3600`, `EXPIRE k 60`, `TTL k`, `PERSIST k` (removes the TTL).
@@ -114,7 +115,7 @@ if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) 
 | **Cache-aside** (common) | Read: miss → DB → write cache. Write: **update the DB, then delete the cache entry** | ❌ Do not update the cache, to avoid races |
 | **Write-through** | Writes DB + cache together | Consistent, slower writes |
 | **Write-behind** | Writes the cache first, **flushes to the DB asynchronously** | Fast, may lose data → only for **counters/analytics** |
-| **Read-through** | The framework loads on a miss (`@Cacheable`) |  |
+| **Read-through** | The **cache** loads from the DB on a miss (e.g. Caffeine's `LoadingCache`). `@Cacheable` looks the same but is really cache-aside done for you by Spring |  |
 
 🧪 **Why "write → delete the cache" and not "update the cache"?** Two concurrent writes: T1 writes DB=1, T2 writes DB=2, but T2 updates the cache first and T1 updates it afterwards → cache=1 while DB=2 (**mismatch**). If you delete instead, the next read reloads the right value from the DB.
 
@@ -153,7 +154,7 @@ if (redis.setIfAbsent("lock:" + key, token, 10s)) {
 ```
  Client 1 ─┐
  Client 2 ─┼─▶ I/O multiplexing (epoll) ─▶ ┌─────────────────────────┐
- Client N ─┘   (1 thread nghe N socket)    │ Event loop (1 thread)   │ ← runs commands ONE BY ONE
+ Client N ─┘   (1 thread, N sockets)       │ Event loop (1 thread)   │ ← runs commands ONE BY ONE
                                            │ GET/SET/DECR/EVAL ...   │   ⇒ no races between commands
                                            └────────────┬────────────┘
                               RAM (data)    ◀───────────┘
@@ -168,9 +169,9 @@ if (redis.setIfAbsent("lock:" + key, token, 10s)) {
 
 ```
  time        ──▶ ──────────────────────────────────────────────────────────▶
- writes:  w1 w2 w3 w4 w5 w6 w7 w8 w9 ...
- RDB :             ▲ snapshot #1              ▲ snapshot #2        ← crash between 2 snapshots: LOSES w7..w8
- AOF : w1 w2 w3 w4 w5 w6 w7 w8 w9 (everysec: fsync every second)  ← crash: loses at most ~1 second
+ writes: w1 w2 w3 w4 w5 w6 w7 w8 ✖ crash      (before snapshot #2 could run)
+ RDB :                    ▲ snapshot #1        ← only up to w6 survives: LOSES w7..w8
+ AOF :   w1 w2 w3 w4 w5 w6 w7 w8               ← everysec (fsync every second): loses about the last second
 ```
 
 ### 14.8 📊 Cache-aside (read and write)

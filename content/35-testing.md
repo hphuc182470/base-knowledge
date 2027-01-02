@@ -98,7 +98,8 @@ sources:
 class OrderRepositoryTest {
     @Container
     @ServiceConnection
-    static PostgreSQLContainer<?> db = new PostgreSQLContainer<>("postgres:18");
+    static PostgreSQLContainer db = new PostgreSQLContainer("postgres:18");
+    // Testcontainers 2 (Spring Boot 4); bản 1.x viết PostgreSQLContainer<?>
 }
 ```
 

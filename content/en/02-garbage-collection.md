@@ -117,7 +117,7 @@ finally { CTX.remove(); }   // ✅ cleanup is mandatory
 
 **Ways to reduce GC pressure:**
 
-- Tune `-Xmx`, `-XX:NewRatio` (the Old:Young ratio).
+- Tune `-Xmx`. With Parallel/Serial you can also adjust `-XX:NewRatio` (the Old:Young ratio). With **G1, do not** fix `-Xmn`/`NewRatio`: G1 resizes Young itself to meet the pause target, and a fixed size takes that away.
 - Use `StringBuilder` instead of concatenating `String`s in a loop.
 - Avoid **boxing** (`Integer` ↔ `int`) in hot loops.
 - **Reuse objects** only when they are **expensive to create** (large buffers, connections, threads). Just create small short-lived objects: they die in Eden, which is very cheap, while hand-written object pools tend to cause leaks and bugs.
@@ -161,7 +161,7 @@ G1 does not clean the whole heap at once. It scores each region (which has the m
 and cleans only some regions, so that the pause ≤ MaxGCPauseMillis.
 ```
 
-**G1's cycle:** Young GC (frequent) → the heap reaches IHOP (45%) → **concurrent marking** (alongside the app) → **Mixed GC** (cleans Young + a few garbage-heavy Old regions) → repeat.
+**G1's cycle:** Young GC (frequent) → Old reaches IHOP (45% of the heap at first) → **concurrent marking** (alongside the app) → **Mixed GC** (cleans Young + a few garbage-heavy Old regions) → repeat.
 
 ### 2.6 📊 Spotting a leak or pressure from the heap graph
 

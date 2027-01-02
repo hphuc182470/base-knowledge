@@ -284,7 +284,10 @@ public final class Money {                         // 1. final class (không cho
     public Money(long amount, String currency) {   // 3. gán qua constructor
         this.amount = amount; this.currency = Objects.requireNonNull(currency);
     }
-    public Money add(Money o) { return new Money(amount + o.amount, currency); }  // 4. "sửa" = tạo bản mới
+    public Money add(Money o) {                    // 4. "sửa" = tạo bản mới
+        if (!currency.equals(o.currency)) throw new IllegalArgumentException("currency mismatch");
+        return new Money(Math.addExact(amount, o.amount), currency);
+    }
     // 5. không setter; nếu có field kiểu mutable (List) → copy phòng thủ khi nhận vào / trả ra
 }
 // Java 16+: record Money(long amount, String currency) {}  — gọn hơn nhiều

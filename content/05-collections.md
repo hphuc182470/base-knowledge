@@ -280,6 +280,6 @@ poll() lấy 1 (gốc), đưa phần tử cuối lên gốc rồi "sift down" �
 
 **Sequenced Collections (Java 21).** `List`, `Deque`, `LinkedHashSet` có chung bộ method cho hai đầu: `getFirst()`, `getLast()`, `reversed()`. Với `LinkedHashMap` là `firstEntry()`, `lastEntry()`, `reversed()`. Không cần `list.get(list.size() - 1)` nữa.
 
-**Cây đỏ-đen chỉ xuất hiện khi đủ hai điều kiện:** bucket có từ 8 node **và** bảng có từ 64 bucket. Bảng nhỏ hơn thì HashMap resize trước.
+**Cây đỏ-đen chỉ xuất hiện khi đủ hai điều kiện:** bucket đã có 8 node và thêm node thứ 9, **và** bảng có từ 64 bucket. Bảng nhỏ hơn thì HashMap resize trước.
 
 **`List.of()` bất biến nông.** Không thêm, xoá, thay được phần tử, nhưng bản thân phần tử nếu mutable thì vẫn đổi được. Nó cũng không nhận `null`.

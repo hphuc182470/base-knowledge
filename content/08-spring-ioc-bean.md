@@ -325,10 +325,10 @@ inject PaymentGateway ?
 **Spring Boot 4 và Spring Framework 7 (11/2025)**, những điểm hay được hỏi khi nâng cấp:
 
 - **Jackson 3** là mặc định: package đổi từ `com.fasterxml.jackson` sang `tools.jackson` (riêng annotation giữ chỗ cũ).
-- Có sẵn `@Retryable` và `@ConcurrencyLimit` trong lõi Spring, không bắt buộc thêm Spring Retry.
-- Hỗ trợ **API versioning** cho Spring MVC/WebFlux qua `spring.mvc.apiversion.*`.
+- Có sẵn `@Retryable` và `@ConcurrencyLimit` trong lõi Spring, không bắt buộc thêm Spring Retry. Phải bật bằng `@EnableResilientMethods` trên class `@Configuration`, quên là annotation không có tác dụng.
+- Hỗ trợ **API versioning** qua `spring.mvc.apiversion.*` (MVC) hoặc `spring.webflux.apiversion.*` (WebFlux).
 - **HTTP Service Clients**: khai báo interface, Spring tự tạo client.
-- `RestTemplate` bị **deprecated** từ Spring Framework 7; code mới dùng `RestClient`.
+- `RestTemplate` bị đánh dấu **deprecated** từ Spring Framework **7.1** và dự kiến gỡ ở 8.0; code mới dùng `RestClient`.
 
 **Thứ tự callback khi khởi tạo:** `@PostConstruct` → `afterPropertiesSet()` → `initMethod`.
 

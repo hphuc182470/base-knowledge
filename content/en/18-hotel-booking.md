@@ -59,7 +59,7 @@ sources:
 **Option A (room-night):** `room_inventory(room_id, date, status, version)`, with **1 row** per (room, date).
 
 - **Seed the next 365 days** when a room is created + a daily **rolling horizon job** that adds the day `today+366`.
-- Scale: 500 hotels × 200 rooms × 365 ≈ **36.5M rows** → feasible with an index on `(hotel_id, room_id, date)` and **archiving** of past dates.
+- Scale: 500 hotels × 200 rooms × 365 ≈ **36.5M rows** → feasible with a primary key on `(room_id, date)` and **archiving** of past dates.
 - ✅ Matches Redis per date; fits when guests choose **an exact room number**.
 - ⚠️ **Cannot express overbooking:** each (room, night) has only one row, so you can never sell more than 100%.
 
@@ -107,7 +107,7 @@ WHERE hotel_id=:h AND room_type_id=:t AND date >= :check_in AND date < :check_ou
  Room 101  │   ■ A      ■ A            ■ A       ·               ■ = held (A books 101 from night 10 → 12, 3 nights)
  Room 102  │   ·        ■ B            ■ B       ■ B
  Room 103  │   ·        ·              ·         ·               · = free
- Guest C wants room 101 on night 11→12    ──▶ nights 11 and 12 taken by ─────▶ REJECT THE WHOLE BOOKING (all-or-nothing by date)
+ Guest C wants room 101 on night 11→12    ──▶ nights 11 and 12 taken by A ───▶ REJECT THE WHOLE BOOKING (all-or-nothing by date)
  Redis: unavailable_rooms:{hotel}:{date} = Set of held room_ids;                   Lua checks and SADDs all the nights at once.
 ```
 

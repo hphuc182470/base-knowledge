@@ -188,7 +188,7 @@ a = "changed";               // does NOT modify "abc"; a simply points somewhere
 | | String | StringBuilder | StringBuffer |
 | --- | --- | --- | --- |
 | Mutable | ❌ immutable | ✅ | ✅ |
-| Thread-safe | ✅ (do immutable) | ❌ | ✅ (synchronized) |
+| Thread-safe | ✅ (because immutable) | ❌ | ✅ (synchronized) |
 | Concatenation speed | slow (a new object each time) | **fastest** | slower than StringBuilder |
 
 ✅ **Use `StringBuilder` by default when concatenating many times in a loop.** `StringBuffer` is rarely needed.
@@ -284,7 +284,10 @@ public final class Money {                         // 1. final class (no subclas
     public Money(long amount, String currency) {   // 3. assigned in the constructor
         this.amount = amount; this.currency = Objects.requireNonNull(currency);
     }
-    public Money add(Money o) { return new Money(amount + o.amount, currency); }  // 4. "modify" = create a new one
+    public Money add(Money o) {                    // 4. "modify" = create a new one
+        if (!currency.equals(o.currency)) throw new IllegalArgumentException("currency mismatch");
+        return new Money(Math.addExact(amount, o.amount), currency);
+    }
     // 5. no setters; for mutable fields (List) → defensive copies on the way in and out
 }
 // Java 16+: record Money(long amount, String currency) {}  (much shorter)

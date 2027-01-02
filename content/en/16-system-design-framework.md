@@ -55,8 +55,8 @@ Many companies want to hear **plenty about the high level**, the **API for each 
 
 ### 16.3 A bad → good chain (example)
 
-1. **Bad:** reads & writes on **the same Postgres cluster** → they wait for each other and choke at peak.
-2. **Split into Aurora writer/reader:** reads are not blocked by write locks and use separate CPU. Downsides: the reader still has a **limited connection pool**, and SQL is not strong at **complex search**.
+1. **Bad:** reads & writes on **the same Postgres cluster** → they **compete for CPU, RAM, I/O and connections** and choke at peak. (Not for locks: thanks to MVCC, writes do not block a plain `SELECT`.)
+2. **Split into Aurora writer/reader:** reads get their own CPU, RAM and connections. Downsides: the reader lags slightly behind (**replica lag**); the reader still has a **limited connection pool**, and SQL is not strong at **complex search**.
 3. **Debezium → Kafka → Consumer → Elasticsearch:** fully separate from Postgres, with **fast, flexible** queries/filters; in exchange you run one more system and results are **near real time**.
 4. **Race conditions → add Redis.**
    🎤 Say it precisely: *"If every request went straight to the DB, even with locks, heavy load would pile up on the connection pool/CPU. Redis is an atomic buffer in front; the DB lock remains the final source of truth."*
@@ -76,7 +76,7 @@ Each question should lead to **a design decision**:
 
 ✅ If the interviewer's **answer is vague**: **state a concrete assumption yourself** + say you will adjust if it is wrong, then **move on** (do not stand still).
 
-### 16.5 📊 How to spend 45 minutes
+### 16.5 📊 How to spend 45–50 minutes
 
 ```
 min   0         7       10        18        28       33         38          50

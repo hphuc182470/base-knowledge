@@ -39,6 +39,10 @@ corrections:
   title: Không nên tái sử dụng mọi object
   why: Theo giả thuyết thế hệ ở mục 2.1, object chết trẻ gần như miễn phí. Object pool cho object nhỏ thường làm chậm hơn.
   source: https://docs.oracle.com/en/java/javase/25/gctuning/generations.html
+- chapter: 2
+  title: 'Đừng cố định NewRatio khi dùng G1'
+  why: 'Bản cũ khuyên chỉnh `-XX:NewRatio` cho mọi GC. Tài liệu G1 nói nên tránh, vì nó vô hiệu hoá việc giữ mục tiêu pause.'
+  source: https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-garbage-collector-tuning.html
 - chapter: 3
   title: Tomcat không theo parent delegation
   why: Bản cũ vẽ cây loader của Tomcat ngay sau phần parent delegation mà không nói webapp loader tìm cục bộ trước. Đây là câu hỏi phỏng vấn kinh điển.
@@ -55,6 +59,10 @@ corrections:
   title: Bổ sung Java 22 → 27
   why: Bản cũ dừng ở Java 21. Java 25 là LTS mới nhất (9/2025); LTS kế tiếp là Java 29 (9/2027).
   source: https://www.oracle.com/java/technologies/java-se-support-roadmap.html
+- chapter: 4
+  title: 'Chờ class khởi tạo không còn ghim từ JDK 26'
+  why: 'Bản cũ nói các trường hợp ghim còn lại giống nhau ở mọi bản. JDK 26 đã xử lý trường hợp chờ thread khác khởi tạo class.'
+  source: https://www.oracle.com/java/technologies/javase/26-relnote-issues.html
 - chapter: 5
   title: new HashMap<>(n) không đủ chỗ cho n phần tử
   why: Tham số là initial capacity; resize xảy ra khi vượt capacity × 0.75. Javadoc khuyên dùng `newHashMap(int numMappings)` khi biết số phần tử.
@@ -67,6 +75,10 @@ corrections:
   title: PriorityQueue.remove(Object) là O(n)
   why: Chỉ `poll()` là O(log n). Xoá một phần tử bất kỳ phải tìm tuyến tính trước.
   source: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/PriorityQueue.html
+- chapter: 5
+  title: 'Bucket thành cây ở node thứ 9'
+  why: 'Mục 5.14 ghi "từ 8 node", trái với mục 5.2. Đã chạy thử trên JDK: 8 node vẫn là list, node thứ 9 mới thành cây.'
+  source: https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/util/HashMap.java
 - chapter: 6
   title: PagingAndSortingRepository không còn kế thừa CrudRepository
   why: Từ Spring Data 3.0, nó kế thừa trực tiếp `Repository`. Nhờ vậy đây mới là ví dụ đúng của Interface Segregation.
@@ -103,6 +115,14 @@ corrections:
   title: postHandle chạy sau khi JSON đã được ghi
   why: Với `@ResponseBody`/`ResponseEntity`, response được ghi và commit trong HandlerAdapter trước khi `postHandle` chạy, nên không thêm header ở đó được. Muốn sửa response thì dùng `ResponseBodyAdvice`.
   source: https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/handlermapping-interceptor.html
+- chapter: 8
+  title: '`RestTemplate` deprecated từ 7.1, không phải 7.0'
+  why: 'Javadoc ghi `@Deprecated(since="7.1", forRemoval=true)`; bản 7.0 chưa đánh dấu.'
+  source: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/client/RestTemplate.html
+- chapter: 8
+  title: '`@Retryable` cần `@EnableResilientMethods`'
+  why: 'Bản cũ không nhắc bước bật. Thiếu nó thì annotation không có tác dụng.'
+  source: https://docs.spring.io/spring-framework/reference/core/resilience.html
 - chapter: 9
   title: NESTED không chạy mặc định với JPA
   why: '`nestedTransactionAllowed` mặc định là false với JpaTransactionManager. NESTED hợp với JDBC thuần (`JdbcTransactionManager`).'
@@ -311,10 +331,46 @@ corrections:
   title: "Kernel ghi dirty page sau vài giây trở lên"
   why: "Bản cũ ghi \"vài trăm ms\". Mặc định của Linux là 5 giây dậy một lần và 30 giây thì trang bị coi là cũ."
   source: https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html
+- chapter: 14
+  title: '`@Cacheable` là cache-aside, không phải read-through'
+  why: 'Trong read-through, chính cache tự nạp từ DB. Với `@Cacheable`, Spring hỏi cache, miss thì gọi method rồi ghi vào cache.'
+  source: https://docs.spring.io/spring-framework/reference/integration/cache/annotations.html
+- chapter: 14
+  title: 'Sơ đồ RDB và AOF vẽ sai vị trí'
+  why: 'Sơ đồ cũ đặt snapshot #2 sau w9 nhưng lại nói mất w7..w8. Đã vẽ lại với điểm crash rõ ràng.'
+  source: https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
 - chapter: 15
   title: "`before` của event update thường là null"
   why: "Bản cũ ghi `before` có khóa chính khi để `REPLICA IDENTITY DEFAULT`. Với update, chỉ có khi chính khóa chính bị đổi."
   source: https://debezium.io/documentation/reference/stable/connectors/postgresql.html
+- chapter: 16
+  title: 'Đọc và ghi không chờ lock của nhau'
+  why: 'Bản cũ nói tách reader để đọc khỏi bị write lock chặn. PostgreSQL dùng MVCC nên ghi không chặn đọc; lý do thật là CPU, RAM, I/O và connection.'
+  source: https://www.postgresql.org/docs/current/mvcc-intro.html
+- chapter: 17
+  title: 'Luồng tạo booking thiếu bước trừ ghế trong DB'
+  why: 'Ý chính nói câu `UPDATE … WHERE available >= n` là lớp chặn cuối, nhưng bước 5 và sơ đồ chỉ INSERT booking. Nếu Redis lệch thì vẫn bán trùng.'
+  source: https://www.postgresql.org/docs/current/transaction-iso.html
+- chapter: 17
+  title: 'Ghi nhận webhook và xử lý phải cùng transaction'
+  why: 'Nếu lưu `event_id` xong mới crash trước khi xử lý, lần gửi lại sẽ bị bỏ qua và mất sự kiện.'
+  source: https://docs.stripe.com/webhooks
+- chapter: 19
+  title: 'Thử spot khác phải dùng transaction mới'
+  why: 'Sau lỗi vi phạm constraint, PostgreSQL từ chối mọi lệnh tiếp theo trong transaction đó.'
+  source: https://www.postgresql.org/docs/current/tutorial-transactions.html
+- chapter: 24
+  title: 'Cách sort cho đáp án sai khi có số âm'
+  why: 'Với `[-3,2]`, "bản đúng cuối" trả 3 thay vì 1. Chạy thử 300.000 mảng ngẫu nhiên: bản cũ sai 95.026, bản mới không sai mảng nào.'
+  source: https://leetcode.com/problems/first-missing-positive/
+- chapter: 33
+  title: 'Đưa DB vào readiness cũng phải cân nhắc'
+  why: 'Bản cũ nói readiness là nơi nên kiểm tra phụ thuộc. Nếu DB dùng chung bị chậm, mọi pod rời Service cùng lúc.'
+  source: https://docs.spring.io/spring-boot/reference/actuator/endpoints.html
+- chapter: 35
+  title: '`PostgreSQLContainer` không còn `<?>`'
+  why: 'Testcontainers 2 bỏ kiểu generic. Ví dụ cũ chỉ đúng với bản 1.x.'
+  source: https://java.testcontainers.org/modules/databases/postgres/
 removed:
 - chapter: 13
   title: Bản nháp đầu của mục 13.24

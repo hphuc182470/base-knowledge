@@ -60,9 +60,9 @@ sources:
 ### 32.2 📊 The structure of a JWT
 
 ```
- eyJhbGciOiJSUzI1NiJ9 . eyJzdWIiOiI0MiIsInJvbGVzIjpbIkFETUlOIl0sImV4cCI6MTcwMDAwMDAwMH0 . MEUCIQ...
+ eyJhbGciOiJSUzI1NiJ9 . eyJzdWIiOiI0MiIsInJvbGVzIjpbIkFETUlOIl0sImV4cCI6MTcwMDAwMDAwMH0 . Xk3vQw...
  └──── HEADER ────────┘ └────────────────────── PAYLOAD (claims) ──────────────────────┘ └ SIGNATURE ┘
- {"alg":"RS256"}         {"sub":"42","roles":["ADMIN"],"exp":1700000000,"iss":"https://kc/realm"}
+ {"alg":"RS256"}         {"sub":"42","roles":["ADMIN"],"exp":1700000000}
  Signature = (Header.Payload) signed with the Authorization Server's PRIVATE KEY.
  The Resource Server verifies with the PUBLIC KEY (from the JWKS), with no call back to the token server.
 ```

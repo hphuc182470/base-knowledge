@@ -32,15 +32,16 @@ sources:
 | **Trùng ở đầu** bị coi là có gap | `[1,1,2,3,4,6]` | **5** |
 | **Mảng không bắt đầu từ 1** | `[2,3,4]`, `[3,5]`, `[5,6,7]` | **1** |
 | **Toàn âm / 0** | `[-1,-3]`, `[0,2,3]` | **1** |
+| **Nhảy từ số âm qua số 1** (chỉ xét `a[0] > 1` là sót) | `[-3,2]`, `[-1,2,4]` | **1** |
 | **Không có gap** | `[1,2,3]` | **4** |
 | **Gap tạo bởi số âm** (khoảng cách giá trị thô ≠ thiếu số dương) | `[-1,1,2]` | **3** |
 | Đáp án là `a[i]+1`, không phải `a[i+1]-1` | `[1,2,7]` | **3** |
 
 **Bản đúng cuối:**
 
-1. Nếu `a[0] > 1` → trả **1**.
-2. Trong gap dùng `a[i] + 1` (điều kiện `a[i]+1 > 0`).
-3. Fallback cuối: `a[last] > 0 ? a[last]+1 : 1`.
+1. Bỏ qua mọi số ≤ 0. Không còn số nào, hoặc số dương đầu tiên ≠ 1 → trả **1**.
+2. Từ vị trí đó, gặp `a[i+1] - a[i] > 1` → trả `a[i] + 1`.
+3. Không có gap → trả `a[last] + 1`.
 
 **Gợi ý đúng thứ tự khi nghĩ:** tìm **phần tử dương đầu tiên** → nếu ≠ 1 thì trả 1 → rồi tìm **gap** → **fallback cuối**.
 

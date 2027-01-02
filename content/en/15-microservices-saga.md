@@ -243,7 +243,7 @@ public BookingResponse create(String idempotencyKey, CreateBooking req) {
         return idempotencyRepo.findResponse(idempotencyKey, hash(req)); // return the old result, start no new saga
     }
     Order order = orderRepo.save(Order.pending(req));
-    outbox.add(new StartSaga(order.getId()));                // xem Case 4
+    outbox.add(new StartSaga(order.getId()));                // see Case 4
     idempotencyRepo.saveResponse(idempotencyKey, response(order));
     return response(order);
 }

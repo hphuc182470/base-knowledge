@@ -77,7 +77,7 @@ sources:
         └────────────────────────────────────────────────────────────────────────────────────────┘
  Spring Boot: /actuator/health/liveness and /actuator/health/readiness.
  ⚠️ Do not make liveness depend on DB/Redis: a slow DB ⇒ mass pod restarts ⇒ even worse.
-    Readiness is where dependencies belong.
+    Think twice about readiness too: a slow SHARED DB ⇒ ALL pods leave the Service at once. Spring Boot leaves the DB out by default.
 ```
 
 - **Graceful shutdown:** receive `SIGTERM` → stop accepting new requests → finish those in progress → exit (`server.shutdown=graceful`, **the default since Spring Boot 3.4**, with `terminationGracePeriodSeconds`). Avoids losing requests during a deploy.

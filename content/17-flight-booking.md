@@ -154,7 +154,7 @@ return 1
 2. Lua Redis (multi-leg).
 3. Nếu `-1`/Redis lỗi → **DB fallback** `FOR UPDATE`.
 4. `SET booking:pending` TTL 5'.
-5. `INSERT bookings PENDING_PAYMENT` (**transaction ngắn, đóng ngay**).
+5. Trong **một transaction ngắn, đóng ngay**: `UPDATE seat_inventory … WHERE available_seats >= n` cho từng chặng + `INSERT bookings PENDING_PAYMENT`. Có chặng nào ra 0 row → rollback, trả ghế lại Redis, báo hết ghế. **Đây mới là lớp chặn bán trùng**; Redis chỉ che tải.
 6. Trả `{bookingId, expiresAt}`.
 
 **F2 – Initiate Payment** — Booking **đọc thẳng DB** (không qua cache: quan trọng cần đúng, tần suất thấp):
@@ -299,7 +299,7 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
    │         │           │◀──── 1 (OK) / 0 (hết) / -1 (cache thiếu) ───────│
    │         │           │ [-1 hoặc Redis lỗi] ─▶ DB fallback: SELECT … FOR UPDATE ─▶│
    │         │           │ SET booking:pending TTL 5' ▶│                   │
-   │         │           │ INSERT bookings(PENDING_PAYMENT) ──────────────▶│ (transaction NGẮN, đóng ngay)
+   │         │           │ UPDATE ghế (available >= n) + INSERT bookings ─▶│ (1 transaction NGẮN; 0 row ⇒ rollback)
    │◀────────│◀──────────│ 201 {bookingId, expiresAt}                      │
  Hết ghế (0) ─▶ trả 409 Conflict ngay, không tạo booking.
 ```
@@ -382,7 +382,7 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
                          ▼
    ① Đọc RAW BODY (chưa parse JSON)       ④ So khớp CONSTANT-TIME(S, expected)
    ② |now − T| ≤ 5 phút? (chống replay)   ⑤ INSERT processed_webhooks(event_id) (chống trùng)
-   ③ expected = HMAC_SHA256(secret, T + "." + rawBody)       ⑥ Xử lý nghiệp vụ → 200 OK
+   ③ expected = HMAC_SHA256(secret, T + "." + rawBody)       ⑥ Xử lý nghiệp vụ (CÙNG transaction với ⑤) → 200 OK
  Sai bất kỳ bước nào ① – ④ ─▶ 401, không xử lý.
 ```
 

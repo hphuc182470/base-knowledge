@@ -112,4 +112,4 @@ Order o = Order.builder().userId(1).items(items).coupon("SALE").build();   // cl
 | A **fixed** set of types, with new **operations** added often | `sealed interface` + pattern `switch`: add a type and the compiler shows what is missing |
 | A fixed set of operations, with new **types** added often | Strategy: add a class, leave old code alone |
 
-**`RestTemplate` is the classic Template Method example** in older material, but it has been deprecated since Spring Framework 7. New code uses `RestClient`.
+**`RestTemplate` is the classic Template Method example** in older material, but it has been deprecated since Spring Framework 7.1. New code uses `RestClient`.

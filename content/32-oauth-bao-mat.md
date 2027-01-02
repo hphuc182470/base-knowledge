@@ -56,9 +56,9 @@ sources:
 ### 32.2 📊 Cấu trúc JWT
 
 ```
- eyJhbGciOiJSUzI1NiJ9 . eyJzdWIiOiI0MiIsInJvbGVzIjpbIkFETUlOIl0sImV4cCI6MTcwMDAwMDAwMH0 . MEUCIQ...
+ eyJhbGciOiJSUzI1NiJ9 . eyJzdWIiOiI0MiIsInJvbGVzIjpbIkFETUlOIl0sImV4cCI6MTcwMDAwMDAwMH0 . Xk3vQw...
  └──── HEADER ────────┘ └────────────────────── PAYLOAD (claims) ──────────────────────┘ └ SIGNATURE ┘
- {"alg":"RS256"}         {"sub":"42","roles":["ADMIN"],"exp":1700000000,"iss":"https://kc/realm"}
+ {"alg":"RS256"}         {"sub":"42","roles":["ADMIN"],"exp":1700000000}
  Signature = ký (Header.Payload) bằng KHOÁ RIÊNG của Authorization Server.
  Resource Server verify bằng KHOÁ CÔNG KHAI (lấy từ JWKS) — không cần gọi lại server cấp token.
 ```

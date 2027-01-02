@@ -205,7 +205,7 @@ class SumTask extends RecursiveTask<Long> {
 
 ### 4.5 Java 21 (LTS)
 
-- **Virtual Threads** (JEP 444) — xem 4.6.
+- **Virtual Threads** (JEP 444) — see 4.6.
 - **Pattern matching for `switch`** and **record patterns**.
 - **Sequenced Collections:** add `getFirst()`, `getLast()`, `reversed()` to List/Deque/LinkedHashSet…
 - **Structured Concurrency** (preview): manages a group of tasks as one unit. As of Java 27 it is **still a preview** (the seventh), so do not use it in production yet.
@@ -241,7 +241,7 @@ try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
 
 - **JDK 21–23:** a virtual thread that **blocks** inside a `synchronized` block is **pinned** to its carrier, which cannot run other threads → the benefit is lost. To avoid it, use `ReentrantLock` around blocking I/O and upgrade drivers/libraries to fixed versions.
 - **JDK 24 and later (including Java 25 LTS):** JEP 491 lets a virtual thread **release its carrier even inside `synchronized`**. Switching to `ReentrantLock` for this reason is no longer necessary.
-- Still pinned in every version: blocking with a **native frame** on the stack (native code calling back into Java, class loading, or running a static initializer).
+- Still pinned in every version: blocking with a **native frame** on the stack (native code calling back into Java, class loading, or running a static initializer). Merely **waiting for another thread** to initialise a class mostly no longer pins since JDK 26.
 - Detect it with the JFR event `jdk.VirtualThreadPinned`.
 
 ✅ **The lesson:** add your own concurrency limit in front of the downstream:

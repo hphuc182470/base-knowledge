@@ -112,4 +112,4 @@ Order o = Order.builder().userId(1).items(items).coupon("SALE").build();   // r�
 | Tập loại **cố định**, hay thêm **thao tác** mới | `sealed interface` + pattern `switch`: thêm loại mới thì compiler báo chỗ thiếu |
 | Tập thao tác cố định, hay thêm **loại** mới | Strategy: thêm một class, không sửa code cũ |
 
-**`RestTemplate` là ví dụ kinh điển của Template Method** trong tài liệu cũ, nhưng nó đã deprecated từ Spring Framework 7. Code mới dùng `RestClient`.
+**`RestTemplate` là ví dụ kinh điển của Template Method** trong tài liệu cũ, nhưng nó đã deprecated từ Spring Framework 7.1. Code mới dùng `RestClient`.
