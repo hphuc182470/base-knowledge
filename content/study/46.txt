@@ -1,0 +1,41 @@
+@sketch Save first, deliver second: a lost delivery can be repeated, a lost message cannot ~ Lưu trước, giao sau: giao hụt thì giao lại được, mất message thì không
+lanes: phone:An | server:Chat | db:Store ~ Kho | phone:Bo
+1>2 "Hi", my id = x1 ~ "Chào", id của tôi = x1
+2>3 save as number 121 ~ lưu thành số 121
+2>1 ok, 121 ✓
+2>4 121: "Hi" ~ 121: "Chào"
+4>2 read up to 121 ✓✓ ~ đã đọc tới 121 ✓✓
+@1-2 no answer? send x1 again, it is stored once ~ không trả lời? gửi lại x1, chỉ lưu một lần {y}
+cols
+[ Bo was offline ~ Bo mất mạng {b}
+phone:"I have up to 118" ~ "Tôi có tới 118" -> list:119, 120, 121 {g}
+]
+[ Unread ~ Chưa đọc {g}
+hash:121 − 118 / one number per person ~ 121 − 118 / mỗi người một con số -> bell:3 {r}
+]
+[ Which server holds Bo? ~ Bo đang nối vào server nào? {y}
+map:Redis list: Bo → gateway 7 ~ Sổ Redis: Bo → gateway 7 {y} -> plug:Send it there ~ Gửi tới đó
+]
+end
+@story
+Bo goes into a tunnel. An sends three messages. When Bo comes out, the phone does not ask "what is new?", it says "I have up to number 118". The server sends 119, 120 and 121, in order. This one question solves everything at once: being offline, a lost delivery, and a second phone that was switched off all night. ~ Bo đi vào đường hầm. An gửi ba tin. Khi Bo ra ngoài, điện thoại không hỏi "có gì mới?", mà nói "tôi có tới số 118". Server gửi 119, 120 và 121, đúng thứ tự. Một câu này giải quyết tất cả: mất mạng, giao hụt, và cả chiếc điện thoại thứ hai tắt suốt đêm.
+@say
+Core ~ Cốt lõi :: ==Save first, then deliver.== Delivery may repeat; a message must not be lost. ~ ==Lưu trước, giao sau.== Giao có thể lặp; message thì không được mất.
+Order ~ Thứ tự :: The server gives each conversation an ==increasing number==. I never order by the phone's clock. ~ Server cho mỗi cuộc trò chuyện ==một số tăng dần==. Tôi không bao giờ xếp theo đồng hồ điện thoại.
+Duplicates ~ Trùng :: The client makes an ==id for each message==, and a unique constraint stores it once. ~ Client tạo ==id cho mỗi tin==, và ràng buộc unique chỉ lưu một lần.
+Offline ~ Mất mạng :: The phone sends ==its last number== and gets everything after it. ~ Điện thoại gửi ==số cuối nó có== và nhận mọi thứ sau đó.
+Routing ~ Tìm đường :: A ==registry in Redis== says which gateway holds the connection. ~ Một ==sổ trong Redis== cho biết gateway nào đang giữ kết nối.
+Notifications ~ Thông báo :: ==One queue per channel==, user settings, and no duplicates. ~ ==Mỗi kênh một queue==, theo cài đặt người dùng, và không trùng.
+@hook
+Save, number, deliver, catch up. ~ Lưu, đánh số, giao, bắt kịp.
+@trap
+"WebSocket guarantees delivery." The connection can drop at any moment; the number and the catch-up request are the guarantee. ~ "WebSocket đảm bảo giao tới." Kết nối có thể rớt bất kỳ lúc nào; con số và request bắt kịp mới là bảo đảm.
+@keys
+46.1 Ask about groups, devices and history before you draw. ~ Hỏi về nhóm, số thiết bị và lịch sử trước khi vẽ.
+46.2 Gateways only hold connections; the chat service does the thinking. ~ Gateway chỉ giữ kết nối; chat service lo phần xử lý.
+46.3 Same client id, same message, stored once. ~ Cùng id từ client là cùng một tin, chỉ lưu một lần.
+46.4 "Give me everything after my last number." ~ "Cho tôi mọi thứ sau số cuối của tôi."
+46.5 Small group: push the message. Huge channel: push only "something new". ~ Nhóm nhỏ: đẩy cả tin. Kênh khổng lồ: chỉ đẩy "có tin mới".
+46.6 Unread = latest number minus the last one you read. ~ Chưa đọc = số mới nhất trừ số cuối bạn đã đọc.
+46.7 One queue per channel, so slow SMS does not delay push. ~ Mỗi kênh một queue, để SMS chậm không làm trễ push.
+46.8 Lose the registry, and clients just connect again; the messages are safe. ~ Mất sổ đăng ký thì client nối lại; tin nhắn vẫn an toàn.

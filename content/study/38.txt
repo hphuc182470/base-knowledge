@@ -1,0 +1,27 @@
+@sketch Pairs that sound alike and are not ~ Những cặp nghe giống nhau mà khác nhau
+cols
+[ 401 or 403? ~ 401 hay 403? {r}
+user:401 / I do not know you ~ tôi không biết bạn
+stop:403 / I know you: no ~ biết bạn rồi: không được
+]
+[ Process or thread? ~ Process hay thread? {b}
+house:Process / a house ~ một căn nhà
+users:Thread / people inside, sharing it ~ người bên trong, dùng chung nhà
+]
+[ Concurrent or parallel? ~ Concurrent hay parallel? {g}
+refresh:Concurrent / one cook, two dishes in turn ~ một đầu bếp, hai món xen kẽ
+users:Parallel / two cooks, two dishes ~ hai đầu bếp, hai món
+]
+[ Partition or shard? ~ Partition hay shard? {p}
+stack:Partition / drawers in one cabinet ~ các ngăn trong một tủ
+server:Shard / several cabinets ~ nhiều cái tủ
+]
+[ Replica or backup? ~ Replica hay backup? {y}
+eye:Replica / copies mistakes at once ~ chép luôn cả lỗi, ngay lập tức
+clock:Backup / goes back in time ~ quay về quá khứ được
+]
+[ Encrypt or hash? ~ Mã hoá hay băm? {n}
+unlock:Encrypt / can be opened with a key ~ mở lại được bằng khoá
+hash:Hash / never comes back ~ không quay lại được
+]
+end

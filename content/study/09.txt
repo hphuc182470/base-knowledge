@@ -1,0 +1,49 @@
+@sketch A proxy is a doorman: walk past the door and there is no transaction ~ Proxy là người gác cửa: không đi qua cửa thì không có transaction
+[ Through the door: it works ~ Đi qua cửa: có tác dụng {g}
+user:Controller ->(calls pay ~ gọi pay) shield:Proxy / BEGIN {y} -> server:Real pay() / your SQL ~ pay() thật / SQL của bạn -> shield:Proxy / COMMIT or ROLLBACK ~ COMMIT hoặc ROLLBACK {y}
+]
+[ Already inside: the doorman never sees you ~ Đang ở trong: người gác cửa không thấy bạn {r}
+server:order() ->(this.pay()) server:pay() / @Transactional is ignored ~ @Transactional bị bỏ qua {r}
+note Fix: move `pay()` to another bean. ~ Cách chữa: chuyển `pay()` sang bean khác.
+]
+cols
+[ Rollback or commit? ~ Rollback hay commit? {y}
+bug:RuntimeException, Error -> cross:Rollback {r}
+doc:Checked exception / IOException -> check:Commit! / add rollbackFor ~ nhớ thêm rollbackFor {y}
+]
+[ A transaction exists already ~ Đã có sẵn transaction {b}
+link:REQUIRED / join it ~ nhập chung {g}
+box:REQUIRES_NEW / a separate one, 2 connections ~ cái riêng, tốn 2 connection
+]
+[ What do I see of others? ~ Tôi thấy gì của người khác? {p}
+eye:READ COMMITTED / only committed data ~ chỉ dữ liệu đã commit
+eye:REPEATABLE READ / the same row stays the same ~ đọc lại vẫn như cũ
+]
+end
+@story
+A payment method saves the order, calls the bank over HTTP (3 seconds), then saves the result, all in one `@Transactional`. In a sale, 20 customers pay at once: all 20 database connections are held while waiting for the bank, and the whole site stops, even pages that have nothing to do with payment. The fix: save "PENDING" in one short transaction, call the bank outside, then save the result in another short transaction. ~ Một method thanh toán lưu đơn, gọi ngân hàng qua HTTP (3 giây), rồi lưu kết quả, tất cả trong một `@Transactional`. Ngày sale, 20 khách trả tiền cùng lúc: cả 20 connection bị giữ trong lúc chờ ngân hàng, và cả trang web đứng, kể cả trang không liên quan tới thanh toán. Cách chữa: lưu "PENDING" trong một transaction ngắn, gọi ngân hàng ở ngoài, rồi lưu kết quả trong một transaction ngắn khác.
+@say
+How it works ~ Cách hoạt động :: Spring wraps the bean in a ==proxy== that opens the transaction before my method and commits or rolls back after it. ~ Spring bọc bean bằng một ==proxy==, proxy mở transaction trước method của tôi và commit hoặc rollback sau đó.
+Self-invocation ~ Tự gọi mình :: A call through ==`this` does not pass the proxy==, so the annotation does nothing. I move the method to another bean. ~ Gọi qua ==`this` không đi qua proxy==, nên annotation vô dụng. Tôi chuyển method sang bean khác.
+Rollback rule ~ Luật rollback :: Only ==RuntimeException and Error== roll back by default. For checked exceptions I add `rollbackFor`. ~ Mặc định chỉ ==RuntimeException và Error== mới rollback. Với checked exception tôi thêm `rollbackFor`.
+Propagation and isolation ~ Propagation và isolation :: Propagation asks ==what if a transaction already exists==. Isolation asks ==what I can see of other transactions==. ~ Propagation hỏi ==nếu đã có transaction thì sao==. Isolation hỏi ==tôi thấy gì của transaction khác==.
+Keep it short ~ Giữ cho ngắn :: I make ==no HTTP calls inside a transaction==, because it holds a connection all that time. ~ Tôi ==không gọi HTTP trong transaction==, vì nó giữ connection suốt thời gian đó.
+@hook
+No door, no doorman, no transaction. ~ Không qua cửa, không có người gác, không có transaction.
+@trap
+"I caught the exception, so it will roll back." If you swallow it, the proxy sees success and commits. ~ "Tôi đã catch exception nên nó sẽ rollback." Nuốt lỗi thì proxy tưởng thành công và commit.
+@keys
+9.1 The annotation works only when the call passes through the proxy. ~ Annotation chỉ có tác dụng khi lời gọi đi qua proxy.
+9.2 Pointcut says where, advice says what, aspect is both together. ~ Pointcut nói ở đâu, advice nói làm gì, aspect là cả hai.
+9.3 The transaction lives in the database; Spring only marks where it starts and ends. ~ Transaction sống trong database; Spring chỉ đánh dấu đầu và cuối.
+9.4 REQUIRED joins; REQUIRES_NEW opens a second one and needs a second connection. ~ REQUIRED nhập chung; REQUIRES_NEW mở cái thứ hai và cần thêm một connection.
+9.5 The TransactionManager does begin, commit and rollback for the proxy. ~ TransactionManager làm begin, commit, rollback thay cho proxy.
+9.6 One database: JPA is enough. Several resources at once: JTA, slow and rarely worth it. ~ Một database: JPA là đủ. Nhiều tài nguyên cùng lúc: JTA, chậm và hiếm khi đáng.
+9.7 Dirty = not committed. Non-repeatable = the row changed. Phantom = new rows appeared. ~ Dirty = chưa commit. Non-repeatable = dòng bị đổi. Phantom = có dòng mới.
+9.8 Calling `this.method()` walks past the doorman. ~ Gọi `this.method()` là đi vòng qua người gác cửa.
+9.9 Begin, run your SQL on one connection, commit, give the connection back. ~ Mở, chạy SQL trên một connection, commit, trả connection.
+9.10 Use REQUIRES_NEW for things that must stay even if the main work fails, such as an audit log. ~ Dùng REQUIRES_NEW cho thứ phải còn lại dù việc chính hỏng, như nhật ký.
+9.11 Put two transactions on one timeline and each anomaly is easy to see. ~ Đặt hai transaction lên một trục thời gian là thấy ngay từng lỗi.
+9.12 2PC: ask everyone "ready?", then tell everyone "commit". ~ 2PC: hỏi mọi người "sẵn sàng chưa?", rồi bảo mọi người "commit".
+9.13 The three classic traps: self-call, checked exception, swallowed exception. ~ Ba bẫy kinh điển: tự gọi mình, checked exception, nuốt exception.
+9.14 Lost update: two people read 100 and both write 90. ~ Lost update: hai người cùng đọc 100 và cùng ghi 90.

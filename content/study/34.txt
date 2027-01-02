@@ -1,0 +1,54 @@
+@sketch Every trip over the network costs time, so make fewer trips ~ Mỗi chuyến qua mạng đều tốn thời gian, nên hãy đi ít chuyến
+[ You type shop.vn ~ Bạn gõ shop.vn {y}
+search:DNS / what is the address? ~ địa chỉ là gì? -> plug:TCP / hello: 1 round trip ~ chào hỏi: 1 RTT -> lock:TLS / secret line: 1 round trip ~ đường kín: 1 RTT -> web:HTTP / question: 1 round trip ~ câu hỏi: 1 RTT {y} -> server:Answer ~ Trả lời {g}
+note Singapore is about 50 ms away and back. Three trips = 150 ms before the first byte. Keep the connection open and next time it is 50. ~ Đi về Singapore khoảng 50 ms. Ba chuyến = 150 ms trước byte đầu tiên. Giữ kết nối mở thì lần sau chỉ 50.
+]
+cols
+[ HTTP/1.1 {n}
+list:One at a time / per connection ~ Từng cái một / mỗi kết nối
+]
+[ HTTP/2 {b}
+stack:Many on one line / a lost packet stops all ~ Nhiều cái chung một dây / mất gói là tất cả chờ
+]
+[ HTTP/3 {g}
+rocket:Over QUIC (UDP) / only one stream waits ~ Chạy trên QUIC (UDP) / chỉ một luồng chờ
+]
+end
+cols
+[ The server wants to speak first ~ Server muốn nói trước {p}
+refresh:Polling / ask again and again ~ hỏi đi hỏi lại
+bell:SSE / server to client only ~ chỉ server tới client {y}
+chat:WebSocket / both ways ~ hai chiều {g}
+]
+[ Which API? ~ API nào? {b}
+globe:REST / public ~ công khai
+bolt:gRPC / between services ~ giữa các service
+phone:GraphQL / client picks the fields ~ client tự chọn trường
+]
+[ 5xx: who failed? ~ 5xx: ai hỏng? {r}
+cross:502 / bad answer from behind ~ phía sau trả lời sai
+stop:503 / cannot serve now ~ giờ không phục vụ được
+clock:504 / waited too long ~ chờ quá lâu
+]
+end
+@story
+A page loads 30 small things from a server 50 ms away. Opening a new connection for each costs three trips, 150 ms every time. Reuse one connection and each thing costs one trip; with HTTP/2 all 30 questions go out together and come back in about one trip. Nobody bought a faster server. They only stopped saying hello 30 times. ~ Một trang nạp 30 thứ nhỏ từ server cách 50 ms. Mỗi thứ mở một kết nối mới là ba chuyến, 150 ms mỗi lần. Dùng lại một kết nối thì mỗi thứ một chuyến; với HTTP/2, cả 30 câu hỏi đi cùng lúc và về trong khoảng một chuyến. Không ai mua server nhanh hơn. Họ chỉ thôi chào hỏi 30 lần.
+@say
+Typing a URL ~ Gõ một URL :: ==DNS, TCP, TLS, HTTP==: find the address, connect, make it secret, ask. ~ ==DNS, TCP, TLS, HTTP==: tìm địa chỉ, kết nối, mã hoá, hỏi.
+TCP and UDP ~ TCP và UDP :: ==TCP is reliable and ordered==; UDP is fast and promises nothing. ~ ==TCP tin cậy và đúng thứ tự==; UDP nhanh và không hứa gì.
+HTTP versions ~ Các bản HTTP :: HTTP/2 sends ==many requests on one connection==. HTTP/3 uses QUIC, so ==a lost packet delays only one stream==. ~ HTTP/2 gửi ==nhiều request trên một kết nối==. HTTP/3 dùng QUIC nên ==mất gói chỉ làm chậm một luồng==.
+Which API ~ Chọn API :: ==REST== for the public, ==gRPC== between services, ==GraphQL== when clients need different fields. ~ ==REST== cho bên ngoài, ==gRPC== giữa các service, ==GraphQL== khi client cần các trường khác nhau.
+Real time ~ Thời gian thực :: ==SSE== if only the server speaks, ==WebSocket== if both speak. ~ ==SSE== nếu chỉ server nói, ==WebSocket== nếu cả hai cùng nói.
+@hook
+DNS → TCP → TLS → HTTP. Address, hello, secret, question. ~ DNS → TCP → TLS → HTTP. Địa chỉ, chào, mã hoá, hỏi.
+@trap
+"HTTP/2 has no head-of-line blocking." It is gone in HTTP, but not in TCP: one lost packet stops all streams. ~ "HTTP/2 hết head-of-line blocking." Hết ở tầng HTTP, chưa hết ở TCP: mất một gói là mọi luồng chờ.
+@keys
+34.1 DNS, TCP, TLS, HTTP, then the server works, then the page is drawn. ~ DNS, TCP, TLS, HTTP, rồi server xử lý, rồi trang được vẽ.
+34.2 SYN, SYN-ACK, ACK: three messages, one round trip before you can send. ~ SYN, SYN-ACK, ACK: ba tin, một vòng đi về là gửi được.
+34.3 TLS 1.3 needs one round trip to agree on a secret key. ~ TLS 1.3 cần một vòng đi về để thống nhất khoá bí mật.
+34.4 1.1: one by one. 2: many on one TCP line. 3: many on QUIC, no shared waiting. ~ 1.1: từng cái. 2: nhiều cái trên một dây TCP. 3: nhiều cái trên QUIC, không chờ chung.
+34.5 REST for everyone, gRPC inside, GraphQL for flexible screens. ~ REST cho mọi người, gRPC bên trong, GraphQL cho màn hình linh hoạt.
+34.6 Only the server speaks: SSE. Both speak: WebSocket. ~ Chỉ server nói: SSE. Cả hai nói: WebSocket.
+34.7 4xx: the caller is wrong. 5xx: the server side is wrong. ~ 4xx: bên gọi sai. 5xx: phía server sai.
+34.8 Java's own HttpClient speaks HTTP/3 since Java 26, if you ask for it. ~ HttpClient có sẵn của Java hỗ trợ HTTP/3 từ Java 26, nếu bạn yêu cầu.

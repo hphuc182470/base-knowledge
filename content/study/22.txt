@@ -1,0 +1,31 @@
+@sketch A bucket of tokens: no token, no entry ~ Một xô token: hết token thì không vào
+clock:5 tokens a second drop in ~ Mỗi giây rơi vào 5 token -> bucket:Bucket / holds at most 10 ~ Xô / chứa tối đa 10 {y} -> check:Token left: pass ~ Còn token: cho qua {g} + stop:Empty: 429 ~ Hết: 429 {r}
+note Saved tokens allow a short burst of 10. After that, 5 a second. ~ Token dành dụm cho phép dồn 10 request một lúc. Sau đó 5 cái mỗi giây.
+[ The trap of the fixed window: limit 100 a minute ~ Cái bẫy của cửa sổ cố định: giới hạn 100 mỗi phút {r}
+cells: Window 10:00 ~ Cửa sổ 10:00 | quiet ~ vắng | 100 at :59 ~ 100 lúc :59 {r} |  |  
+cells: Window 10:01 ~ Cửa sổ 10:01 |  |  | 100 at :00 ~ 100 lúc :00 {r} | quiet ~ vắng
+note 200 requests in 2 seconds, and both windows say "fine". ~ 200 request trong 2 giây, mà cả hai cửa sổ đều nói "ổn".
+]
+[ Many gateways, one counter ~ Nhiều gateway, một bộ đếm {b}
+user:User ~ Người dùng -> server:Gateway 1 + server:Gateway 2 -> bolt:Redis / one Lua script: read, count, write ~ một Lua script: đọc, đếm, ghi {y}
+]
+@story
+A nightclub holds 100 people a minute. The guard starts a new count every full minute. At 21:00:59 a bus with 100 people arrives and goes in. One second later a second bus brings 100 more: new minute, new count, welcome. 200 people in two seconds, and the floor shakes. A bucket of tokens has no "new minute": tokens drop in slowly, and when they are gone, you wait. ~ Một hộp đêm nhận 100 người mỗi phút. Bảo vệ đếm lại từ đầu mỗi khi sang phút mới. 21:00:59 một xe buýt chở 100 người tới và vào hết. Một giây sau xe thứ hai chở thêm 100: phút mới, đếm mới, mời vào. 200 người trong hai giây, sàn nhà rung lên. Xô token không có "phút mới": token rơi vào từ từ, hết thì chờ.
+@say
+Purpose ~ Mục đích :: It protects the system from ==overload and abuse==, and it sits at the ==gateway==. ~ Nó bảo vệ hệ thống khỏi ==quá tải và lạm dụng==, và đặt ở ==gateway==.
+Algorithm ~ Thuật toán :: My default is the ==token bucket==: a steady rate with small bursts allowed. ~ Mặc định tôi chọn ==token bucket==: tốc độ đều, cho phép dồn nhỏ.
+Fixed window ~ Cửa sổ cố định :: Simple, but it lets ==twice the limit== through at the border of two windows. ~ Đơn giản, nhưng cho lọt ==gấp đôi giới hạn== ở ranh giới hai cửa sổ.
+Many servers ~ Nhiều server :: One counter in ==Redis, changed by one Lua script==, so nothing comes between the read and the write. ~ Một bộ đếm trong ==Redis, đổi bằng một Lua script==, để không gì chen giữa đọc và ghi.
+Answer ~ Trả lời :: ==429 with `Retry-After`==. If Redis is down, I decide before: let traffic pass, or block it. ~ ==429 kèm `Retry-After`==. Nếu Redis sập, tôi quyết trước: cho qua hay chặn.
+@hook
+Token bucket: tokens drop in slowly, requests take them out. ~ Token bucket: token rơi vào từ từ, request lấy ra.
+@trap
+"I limit by IP." A whole office shares one IP. Use the user or the API key when you can. ~ "Tôi giới hạn theo IP." Cả văn phòng dùng chung một IP. Có thể thì dùng user hoặc API key.
+@keys
+22.1 Ask: limit whom, how strictly, and where? ~ Hỏi: giới hạn ai, chặt tới đâu, và đặt ở đâu?
+22.2 Token bucket allows bursts; leaky bucket smooths them; fixed window leaks at the border. ~ Token bucket cho phép dồn; leaky bucket làm đều; cửa sổ cố định lọt ở ranh giới.
+22.3 Several gateways need one shared counter. ~ Nhiều gateway cần một bộ đếm chung.
+22.4 Same limit, four algorithms, four different answers for the same traffic. ~ Cùng giới hạn, bốn thuật toán, bốn kết quả khác nhau cho cùng traffic.
+22.5 Every gateway asks the same Redis. ~ Mọi gateway hỏi cùng một Redis.
+22.6 Refill, check, take: three steps in one script. ~ Nạp thêm, kiểm tra, lấy ra: ba bước trong một script.
+22.7 The interface is one call: `allow(key)` returns yes or no, and when to retry. ~ Giao diện là một lời gọi: `allow(key)` trả có hoặc không, và khi nào thử lại.

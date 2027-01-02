@@ -1,0 +1,40 @@
+@sketch Ask, count, draw the simplest thing, then repair it where the numbers hurt ~ Hỏi, tính, vẽ thứ đơn giản nhất, rồi sửa ở chỗ con số báo đau
+chat:1 Ask / 5–7 min ~ 1 Hỏi / 5–7 phút {y} -> chart:2 Count / 3–5 min ~ 2 Tính / 3–5 phút {y} -> doc:3 API, data ~ 3 API, dữ liệu -> map:4 Simple picture ~ 4 Hình đơn giản {b} -> search:5 Go deep ~ 5 Đào sâu {g}
+[ Each question must lead to a decision ~ Mỗi câu hỏi phải dẫn tới một quyết định {b}
+cols
+[ How many users? ~ Bao nhiêu người dùng? {n}
+chart:12 QPS or 12,000 QPS? ~ 12 QPS hay 12.000 QPS? -> db:One database, or cache and replicas ~ Một database, hay thêm cache và bản sao {b}
+]
+[ What must never happen? ~ Điều gì không bao giờ được xảy ra? {n}
+warn:Same seat sold twice ~ Bán một ghế hai lần -> lock:Lock or atomic update ~ Khoá hoặc update nguyên tử {y}
+]
+[ May data be old? ~ Dữ liệu được phép cũ không? {n}
+clock:Yes, a few seconds ~ Được, vài giây -> bolt:Cache it ~ Cho vào cache {g}
+]
+end
+]
+bars: 1 million/day ~ 1 triệu/ngày=8 (12 QPS) {g} | 100 million/day ~ 100 triệu/ngày=40 (1,200 QPS ~ 1.200 QPS) {y} | 1 billion/day ~ 1 tỷ/ngày=68 (12,000 QPS ~ 12.000 QPS) {r}
+@story
+Interviewer: "Design a ticket site." Candidate A draws Kafka, Redis and ten services in two minutes. Candidate B asks: "How many tickets a day? Can a seat ever be sold twice?" and hears "one million page views a day, never". B says: "That is about 12 requests a second, so one database is enough for reading. The hard part is the last seat, so let me show you that." B used fewer boxes and gets the job. ~ Người phỏng vấn: "Thiết kế trang bán vé." Ứng viên A vẽ Kafka, Redis và mười service trong hai phút. Ứng viên B hỏi: "Một ngày bao nhiêu lượt? Có bao giờ được bán một ghế hai lần không?" và nghe "một triệu lượt xem mỗi ngày, không bao giờ". B nói: "Vậy khoảng 12 request mỗi giây, một database là đủ để đọc. Phần khó là ghế cuối cùng, tôi xin trình bày phần đó." B vẽ ít ô hơn và được nhận.
+@say
+Opening ~ Mở đầu :: "Let me ==repeat the problem and ask a few questions== before I draw." ~ "Cho tôi ==nhắc lại đề và hỏi vài câu== trước khi vẽ."
+Numbers ~ Con số :: "One million a day is ==about 12 per second==; the peak may be 3 to 10 times that." ~ "Một triệu mỗi ngày là ==khoảng 12 mỗi giây==; lúc cao điểm gấp 3 đến 10 lần."
+Invariant ~ Điều bất biến :: "The thing that ==must never go wrong== is … so I design around it." ~ "Điều ==không bao giờ được sai== là … nên tôi thiết kế quanh nó."
+Simple first ~ Đơn giản trước :: "I start with ==the simplest version that works==, and add a part only when a number asks for it." ~ "Tôi bắt đầu với ==bản đơn giản nhất chạy được==, và chỉ thêm khi con số đòi hỏi."
+Trade-off ~ Đánh đổi :: "I choose X ==because== …, and the price is …" ~ "Tôi chọn X ==vì== …, và cái giá là …"
+Not sure ~ Không chắc :: "I am ==not sure== about this part. From what I know … and I would check it by …" ~ "Phần này tôi ==chưa chắc==. Theo những gì tôi biết … và tôi sẽ kiểm tra bằng cách …"
+@hook
+Ask → count → API → data → picture → deep. One day is about 100,000 seconds. ~ Hỏi → tính → API → dữ liệu → hình → sâu. Một ngày khoảng 100.000 giây.
+@trap
+Starting to draw at once, or adding Kafka because it looks professional. ~ Vẽ ngay lập tức, hoặc thêm Kafka cho có vẻ chuyên nghiệp.
+@keys
+16.1 They grade how you decide, not how many boxes you draw. ~ Họ chấm cách bạn quyết định, không chấm số ô bạn vẽ.
+16.2 Ask, estimate, API, data, big picture, deep dive, wrap up. ~ Hỏi, ước lượng, API, dữ liệu, tổng thể, đào sâu, chốt lại.
+16.3 Show a simple version, say where it breaks, then repair it. ~ Đưa bản đơn giản, nói nó gãy ở đâu, rồi sửa.
+16.4 Ask only questions whose answer changes the design. ~ Chỉ hỏi những câu mà câu trả lời làm thay đổi thiết kế.
+16.5 Keep at least half of the time for the deep part. ~ Để ít nhất nửa thời gian cho phần đào sâu.
+16.6 A requirement becomes a number, and a number becomes a component. ~ Yêu cầu thành con số, con số thành thành phần.
+16.7 1 million a day ≈ 12 per second; the peak is a few times more. ~ 1 triệu mỗi ngày ≈ 12 mỗi giây; cao điểm gấp vài lần.
+16.8 First try one conditional UPDATE; reach for more only when it is not enough. ~ Thử một câu UPDATE có điều kiện trước; không đủ mới dùng thứ khác.
+16.9 Repeat, ask, count, API, tables, picture, risks, trade-offs. ~ Nhắc lại, hỏi, tính, API, bảng, hình, rủi ro, đánh đổi.
+16.10 Round hard: a day is 100,000 seconds. ~ Làm tròn mạnh tay: một ngày là 100.000 giây.

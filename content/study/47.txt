@@ -1,0 +1,33 @@
+@sketch Work when someone posts, or work when someone reads? ~ Làm việc lúc có người đăng, hay lúc có người đọc?
+cols
+[ PUSH: when posting ~ PUSH: lúc đăng {g}
+pen:An posts / 200 followers ~ An đăng / 200 người theo dõi -> users:Put the id into 200 feeds ~ Bỏ id vào 200 bảng tin {g} -> bolt:Reading is instant ~ Đọc là có ngay
+]
+[ PULL: when reading ~ PULL: lúc đọc {b}
+pen:A star posts / 50 million followers ~ Ngôi sao đăng / 50 triệu người theo dõi -> doc:Save once ~ Lưu một lần {b} -> search:Each reader fetches it ~ Ai đọc thì tự lấy
+]
+end
+[ Real systems do both ~ Hệ thống thật dùng cả hai {y}
+bolt:My ready feed / friends ~ Bảng tin có sẵn / bạn bè {g} + eye:Newest posts of stars ~ Bài mới của ngôi sao {b} ->(merge ~ trộn) phone:What you see ~ Thứ bạn thấy {y}
+]
+note The feed stores only post ids. Edit or delete a post once, and every feed is right. ~ Bảng tin chỉ lưu id bài viết. Sửa hay xoá một lần là mọi bảng tin đều đúng.
+@story
+An ordinary person is like a friend who sends 200 postcards: a little work once, and everybody finds the card at home. A football star cannot send 50 million postcards after every match. So the star puts one poster on the town square, and people look at it when they pass. Your feed is both: the cards from your letterbox, plus a look at the posters of the few stars you follow. ~ Người thường giống một người bạn gửi 200 tấm bưu thiếp: tốn công một lần, và ai cũng thấy thiệp ở nhà. Ngôi sao bóng đá không thể gửi 50 triệu tấm sau mỗi trận. Nên ngôi sao dán một tấm áp phích ở quảng trường, ai đi qua thì xem. Bảng tin của bạn là cả hai: thiệp trong hòm thư, cộng với liếc qua áp phích của vài ngôi sao bạn theo dõi.
+@say
+Main choice ~ Lựa chọn chính :: ==Push== when posting makes reading fast. ==Pull== when reading makes posting cheap. ~ ==Push== lúc đăng làm việc đọc nhanh. ==Pull== lúc đọc làm việc đăng rẻ.
+My answer ~ Câu trả lời :: ==A mix==: push for ordinary people, pull for accounts with very many followers, and merge when reading. ~ ==Kết hợp==: push cho người thường, pull cho tài khoản rất nhiều người theo dõi, và trộn khi đọc.
+Storage ~ Lưu trữ :: The feed is a ==list of post ids== in Redis. The database stays the truth, so a lost feed can be rebuilt. ~ Bảng tin là ==danh sách id bài viết== trong Redis. Database vẫn là nguồn sự thật, nên mất bảng tin thì dựng lại được.
+Paging ~ Phân trang :: A ==cursor==: "posts older than this one". Page numbers repeat items when new posts arrive. ~ Dùng ==cursor==: "bài cũ hơn bài này". Số trang sẽ bị lặp khi có bài mới.
+Likes ~ Lượt thích :: One row per ==(post, user)== stops double likes; counters are collected and written in batches. ~ Mỗi ==(bài, người)== một dòng để không thích hai lần; bộ đếm gom lại rồi ghi theo lô.
+@hook
+Friends: postcards. Stars: a poster. Feed: merge both. ~ Bạn bè: bưu thiếp. Ngôi sao: áp phích. Bảng tin: trộn cả hai.
+@trap
+"Always push." One star with 50 million followers means 50 million writes for one post. ~ "Lúc nào cũng push." Một ngôi sao 50 triệu người theo dõi là 50 triệu lần ghi cho một bài.
+@keys
+47.1 People read far more than they post, so prepare the feed early. ~ Người ta đọc nhiều hơn đăng rất nhiều, nên chuẩn bị bảng tin trước.
+47.2 Push pays when posting; pull pays when reading. ~ Push trả giá lúc đăng; pull trả giá lúc đọc.
+47.3 Push for most, pull for celebrities, merge at read time. ~ Push cho số đông, pull cho người nổi tiếng, trộn khi đọc.
+47.4 The Redis feed is a copy; the database can rebuild it. ~ Bảng tin trong Redis là bản sao; database dựng lại được.
+47.5 Who liked is exact; the number shown may be a few seconds late. ~ Ai đã thích thì chính xác; con số hiển thị có thể trễ vài giây.
+47.6 Start with time order; add ranking only when it is asked for. ~ Bắt đầu theo thời gian; chỉ thêm xếp hạng khi được yêu cầu.
+47.7 After you post, show your own post from the client or from the primary. ~ Vừa đăng xong, hiện bài của chính mình từ client hoặc từ máy chính.

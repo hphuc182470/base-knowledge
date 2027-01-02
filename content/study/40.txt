@@ -1,0 +1,51 @@
+@sketch Five question shapes cover most SQL interviews ~ Năm dạng câu hỏi phủ gần hết phỏng vấn SQL
+cols
+[ 1. Latest in each group ~ 1. Mới nhất mỗi nhóm {y}
+list:ROW_NUMBER() / PARTITION BY customer ~ ROW_NUMBER() / PARTITION BY khách
+cells: An | 3 {g} | 2 | 1
+note keep number 1 ~ giữ số 1
+]
+[ 2. Running total ~ 2. Tổng cộng dồn {b}
+chart:SUM() OVER (ORDER BY)
+cells: day ~ ngày | 10 | 20 | 5
+cells: total ~ tổng | 10 {b} | 30 {b} | 35 {b}
+]
+[ 3. What is missing ~ 3. Cái đang thiếu {r}
+search:NOT EXISTS {g}
+cross:NOT IN + one NULL / returns nothing ~ NOT IN + một NULL / không trả gì {r}
+]
+[ 4. Duplicates ~ 4. Trùng lặp {p}
+users:Keep the smallest id ~ Giữ id nhỏ nhất -> lock:UNIQUE index / never again ~ không bao giờ nữa {g}
+]
+[ 5. A tree ~ 5. Cây {g}
+tree:WITH RECURSIVE / boss → team → … ~ sếp → nhóm → …
+]
+end
+[ Change a live table in three steps ~ Đổi bảng đang chạy trong ba bước {y}
+plug:Expand / add the new column ~ Mở rộng / thêm cột mới {g} -> refresh:Migrate / write both, copy old rows ~ Chuyển / ghi cả hai, chép dòng cũ {y} -> trash:Contract / drop the old one ~ Thu gọn / bỏ cột cũ {r}
+]
+@story
+The boss asks: "Which customers never ordered?" You write `NOT IN (SELECT customer_id FROM orders)` and get zero rows. "Great, everybody has ordered!" It is not true: one test order has `customer_id = NULL`. SQL then cannot be sure that anybody is "not in" the list, so it returns nobody. `NOT EXISTS` gives the right answer: 1,204 customers. ~ Sếp hỏi: "Khách nào chưa từng đặt hàng?" Bạn viết `NOT IN (SELECT customer_id FROM orders)` và nhận về không dòng nào. "Tuyệt, ai cũng đã đặt!" Sai rồi: có một đơn test với `customer_id = NULL`. SQL không thể chắc ai "không nằm trong" danh sách, nên không trả ai cả. `NOT EXISTS` cho câu trả lời đúng: 1.204 khách.
+@say
+Top of each group ~ Đầu mỗi nhóm :: ==`ROW_NUMBER()` with `PARTITION BY`==, then keep number 1. ~ ==`ROW_NUMBER()` với `PARTITION BY`==, rồi giữ số 1.
+Missing rows ~ Dòng thiếu :: ==`NOT EXISTS`==, because `NOT IN` returns nothing if the list has a NULL. ~ ==`NOT EXISTS`==, vì `NOT IN` không trả gì nếu danh sách có NULL.
+Slow query ~ Query chậm :: I read `EXPLAIN (ANALYZE, BUFFERS)` and compare ==estimated rows with actual rows== first. ~ Tôi đọc `EXPLAIN (ANALYZE, BUFFERS)` và so ==số dòng ước tính với số dòng thật== trước tiên.
+Index not used ~ Index không được dùng :: Usually a ==function around the column==, a type cast, or a condition that matches most of the table. ~ Thường do ==hàm bọc quanh cột==, ép kiểu, hoặc điều kiện khớp phần lớn bảng.
+Live change ~ Đổi khi đang chạy :: ==Expand, migrate, contract==, so old and new code both work during the deploy. ~ ==Mở rộng, chuyển, thu gọn==, để code cũ và mới đều chạy trong lúc deploy.
+@hook
+Number, sum, missing, double, tree. ~ Đánh số, cộng dồn, thiếu, trùng, cây.
+@trap
+"I can filter with `WHERE rn = 1` in the same SELECT." WHERE runs before window functions, so wrap it in a subquery. ~ "Tôi lọc `WHERE rn = 1` ngay trong SELECT đó." WHERE chạy trước window function, nên phải bọc thành subquery.
+@keys
+40.1 Try each question yourself before you read the answer. ~ Tự làm từng câu trước khi đọc lời giải.
+40.2 Number the rows inside each group, keep number 1. ~ Đánh số dòng trong mỗi nhóm, giữ số 1.
+40.3 A window function adds a column and keeps every row. ~ Window function thêm một cột và giữ nguyên mọi dòng.
+40.4 Use NOT EXISTS; one NULL breaks NOT IN. ~ Dùng NOT EXISTS; một NULL là NOT IN hỏng.
+40.5 Count several things in one pass with `FILTER` or `CASE`. ~ Đếm nhiều thứ trong một lượt bằng `FILTER` hoặc `CASE`.
+40.6 Delete the copies, then add a unique index. ~ Xoá bản trùng, rồi thêm unique index.
+40.7 A recursive CTE: a start, then a step that repeats until nothing is new. ~ CTE đệ quy: điểm bắt đầu, rồi một bước lặp tới khi không còn gì mới.
+40.8 First look: are the estimated rows close to the real rows? ~ Nhìn đầu tiên: số dòng ước tính có gần số thật không?
+40.9 Do not wrap the indexed column in a function. ~ Đừng bọc cột có index trong một hàm.
+40.10 Money: numeric. Moment: timestamptz. ~ Tiền: numeric. Thời điểm: timestamptz.
+40.11 Expand, migrate, contract: never rename in one step. ~ Mở rộng, chuyển, thu gọn: không bao giờ đổi tên trong một bước.
+40.12 One forgotten open transaction stops the cleaning of the whole database. ~ Một transaction bị quên không đóng làm cả database không dọn được.

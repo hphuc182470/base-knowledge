@@ -1,0 +1,37 @@
+@sketch The ClassLoader brings the code in, the JIT makes it fast ~ ClassLoader đưa code vào, JIT làm nó nhanh
+[ 1. Loading: ask your parent first ~ 1. Nạp class: hỏi cha trước {b}
+user:Your app / needs class X ~ App của bạn / cần class X -> box:Application loader / your classes ~ class của bạn {y} ->(ask up ~ hỏi lên) box:Platform loader ->(ask up ~ hỏi lên) shield:Bootstrap loader / java.lang.* {g}
+note The top looks first. Only when nobody above has it does the lower one load it, so nobody can fake `java.lang.String`. ~ Tầng trên cùng tìm trước. Chỉ khi phía trên không ai có thì tầng dưới mới nạp, nên không ai giả được `java.lang.String`.
+]
+v the class is ready to run ~ class đã sẵn sàng chạy
+[ 2. Running: the more it runs, the faster it gets ~ 2. Chạy: càng chạy nhiều càng nhanh {y}
+play:Interpreter / starts at once, slow ~ chạy ngay, chậm ->(runs often ~ chạy nhiều) gear:C1 / quick compile ~ biên dịch nhanh ->(very hot ~ rất nóng) rocket:C2 / best machine code ~ mã máy tốt nhất {g}
+]
+cols
+[ ClassNotFoundException {r}
+search:You looked it up by name / it is not there ~ Bạn tìm theo tên / không thấy class đó
+]
+[ NoClassDefFoundError {r}
+warn:It was there when compiling / missing now ~ Lúc biên dịch thì có / giờ thì thiếu
+]
+end
+@story
+You restart a service and the first requests take 800 ms; five minutes later the same request takes 40 ms. Nothing was fixed. At first the interpreter reads the bytecode line by line. After thousands of calls the JIT has compiled the hot methods to machine code. This is why you send warm-up traffic to a new pod before giving it real users. ~ Bạn khởi động lại một service, những request đầu mất 800 ms; năm phút sau cũng request đó chỉ 40 ms. Không ai sửa gì cả. Lúc đầu interpreter đọc bytecode từng dòng. Sau hàng nghìn lần gọi, JIT đã biên dịch các method nóng thành mã máy. Vì vậy người ta cho pod mới chạy làm nóng trước khi nhận khách thật.
+@say
+ClassLoader :: There are three built-in loaders: ==Bootstrap, Platform and Application==. They load classes only when they are needed. ~ Có ba loader sẵn có: ==Bootstrap, Platform và Application==. Chúng chỉ nạp class khi cần.
+Parent delegation :: A loader ==asks its parent first==, so core classes always come from the JDK and cannot be replaced. ~ Một loader ==hỏi cha trước==, nên class lõi luôn đến từ JDK và không thể bị thay thế.
+Class identity ~ Danh tính class :: A class is its ==full name plus its loader==. That is how Tomcat runs two apps with two versions of one library. ~ Một class được xác định bằng ==tên đầy đủ cộng với loader==. Nhờ vậy Tomcat chạy hai app với hai phiên bản của cùng thư viện.
+JIT :: Code starts in the interpreter; ==hot methods== are compiled by C1, then optimised by C2. ~ Code bắt đầu bằng interpreter; ==method chạy nhiều== được C1 biên dịch, rồi C2 tối ưu.
+So what ~ Rút ra :: A Java app is ==slow right after startup==, so I warm it up before measuring or sending traffic. ~ App Java ==chậm ngay sau khi khởi động==, nên tôi làm nóng trước khi đo hoặc cho nhận traffic.
+@hook
+Ask father first. Cold is slow, hot is fast. ~ Hỏi cha trước. Nguội thì chậm, nóng thì nhanh.
+@trap
+"ClassNotFoundException and NoClassDefFoundError are the same." The first is a failed lookup by name; the second was present at compile time but is missing or broken at run time. ~ "ClassNotFoundException và NoClassDefFoundError giống nhau." Cái đầu là tìm theo tên không thấy; cái sau có lúc biên dịch nhưng lúc chạy thì thiếu hoặc khởi tạo lỗi.
+@keys
+3.1 A loader asks its parent before it loads anything itself. ~ Một loader hỏi cha trước khi tự nạp bất cứ thứ gì.
+3.2 Only hot code is compiled: C1 is quick, C2 is thorough. ~ Chỉ code nóng mới được biên dịch: C1 nhanh, C2 kỹ.
+3.3 The question goes up, the answer comes down. ~ Câu hỏi đi lên, câu trả lời đi xuống.
+3.4 Load, link, initialise: static blocks run only at first real use. ~ Nạp, liên kết, khởi tạo: khối static chỉ chạy ở lần dùng thật đầu tiên.
+3.5 Tomcat reverses the rule: each web app looks in its own WEB-INF first. ~ Tomcat đảo luật: mỗi web app tìm trong WEB-INF của mình trước.
+3.6 Interpreter, then C1, then C2; a wrong guess sends the code back to the start. ~ Interpreter, rồi C1, rồi C2; đoán sai thì code quay về đầu.
+3.7 An AOT cache saves class loading work from a trial run, so the next start is quicker. ~ AOT cache lưu công việc nạp class của lần chạy thử, nên lần khởi động sau nhanh hơn.

@@ -1,0 +1,61 @@
+@sketch Kafka is a row of notebooks: you only write at the end, and each reader keeps a bookmark ~ Kafka là một dãy cuốn sổ: chỉ viết vào cuối, và mỗi người đọc giữ một thẻ đánh dấu
+server:Producer ->(key "order 7" ~ key "đơn 7") hash:hash(key) % 3 / same key, same partition ~ cùng key, cùng partition {y} -> list:Partition 1 {b}
+cells: Partition 0 | 0 | 1 | 2 | 3 | …
+cells: Partition 1 | 0: created ~ 0: tạo {g} | 1: paid ~ 1: trả tiền {g} | 2: shipped ~ 2: giao {g} | …
+cells: Partition 2 | 0 | 1 | …
+note Order is promised only inside one partition. So use the order id as the key. ~ Thứ tự chỉ được đảm bảo trong một partition. Vì vậy dùng mã đơn làm key.
+cols
+[ One group: share the work ~ Một group: chia việc {g}
+users:3 partitions, 3 consumers ~ 3 partition, 3 consumer -> check:Each reads one ~ Mỗi người đọc một {g}
+user:A 4th consumer / sits idle ~ Consumer thứ 4 / ngồi không {r}
+]
+[ Two groups: both read all ~ Hai group: cả hai đọc hết {b}
+bell:Email group / bookmark 120 ~ Nhóm Email / thẻ ở 120
+chart:Report group / bookmark 87 ~ Nhóm Báo cáo / thẻ ở 87
+]
+end
+[ Never lose a message ~ Không mất message {y}
+server:acks=all / producer -> stack:3 copies, at least 2 in sync / RF=3, min.insync=2 ~ 3 bản, ít nhất 2 bản kịp / RF=3, min.insync=2 {b} -> gear:Process ~ Xử lý -> flag:Then commit the offset ~ Rồi mới commit offset {g}
+]
+note This gives at-least-once: a message may come twice. Make the consumer idempotent. ~ Cách này cho at-least-once: một message có thể đến hai lần. Hãy làm consumer idempotent.
+@story
+Order 7 sends three events: created, paid, shipped. Without a key they land in three partitions, and the warehouse may read "shipped" before "created". With key = 7 they all sit in partition 1, in order. Later a consumer charges the card and dies before committing its offset. After the restart it reads "paid" again. Because it first checks "have I already handled event 981?", the customer is not charged twice. ~ Đơn 7 gửi ba sự kiện: tạo, trả tiền, giao. Không có key thì chúng rơi vào ba partition, và kho có thể đọc "giao" trước "tạo". Với key = 7, cả ba nằm trong partition 1, đúng thứ tự. Sau đó một consumer trừ tiền thẻ rồi chết trước khi commit offset. Khởi động lại, nó đọc "trả tiền" lần nữa. Nhờ kiểm tra trước "sự kiện 981 mình xử lý chưa?", khách không bị trừ tiền hai lần.
+@say
+What it is ~ Là gì :: Kafka is an ==append-only log split into partitions==. Messages stay after they are read, so many groups can read and replay them. ~ Kafka là ==một log chỉ ghi thêm, chia thành partition==. Message vẫn còn sau khi đọc, nên nhiều group đọc và đọc lại được.
+Order ~ Thứ tự :: Only ==inside one partition==. The ==key== chooses the partition, so I use the order id as the key. ~ Chỉ ==trong một partition==. ==Key== chọn partition, nên tôi dùng mã đơn làm key.
+Scaling ~ Mở rộng :: One partition is read by ==one consumer per group==, so the number of partitions is the limit. ~ Một partition chỉ được ==một consumer trong mỗi group== đọc, nên số partition là giới hạn.
+No loss ~ Không mất :: ==acks=all, three replicas, min.insync.replicas=2==, and commit the offset ==after== processing. ~ ==acks=all, ba bản sao, min.insync.replicas=2==, và commit offset ==sau== khi xử lý xong.
+Duplicates ~ Trùng lặp :: Delivery is at-least-once, so my consumer is ==idempotent==: it stores the event id and skips repeats. ~ Giao ít nhất một lần, nên consumer của tôi ==idempotent==: lưu id sự kiện và bỏ qua lần lặp.
+Bad message ~ Message hỏng :: I retry a few times, then move it to a ==dead letter topic== so the partition can go on. ~ Tôi thử lại vài lần rồi chuyển nó sang ==dead letter topic== để partition chạy tiếp.
+@hook
+Key → partition → order. Process, then commit. Expect duplicates. ~ Key → partition → thứ tự. Xử lý rồi mới commit. Luôn phòng trùng.
+@trap
+"Kafka guarantees order." Only within one partition. And "exactly-once" covers Kafka to Kafka, not your database or the bank. ~ "Kafka đảm bảo thứ tự." Chỉ trong một partition. Còn "exactly-once" chỉ tính từ Kafka sang Kafka, không tính database hay ngân hàng.
+@keys
+13.1 Topic → partitions → offsets; the key decides the partition. ~ Topic → partition → offset; key quyết định partition.
+13.2 Kafka is fast because it only appends and lets the OS send the bytes. ~ Kafka nhanh vì chỉ ghi nối đuôi và để hệ điều hành gửi byte đi.
+13.3 Followers pull from the leader; the ones that keep up form the ISR. ~ Follower tự kéo từ leader; bản nào theo kịp thì thuộc ISR.
+13.4 One controller manages the cluster; KRaft replaced ZooKeeper. ~ Một controller quản lý cluster; KRaft đã thay ZooKeeper.
+13.5 Ask any broker for the map, then talk directly to the right leader. ~ Hỏi broker nào cũng được bản đồ, rồi nói chuyện thẳng với đúng leader.
+13.6 One partition, one consumer in a group; extra consumers wait. ~ Một partition, một consumer trong group; consumer dư thì ngồi chờ.
+13.7 Three layers: prove who you are, encrypt the line, limit who may read what. ~ Ba lớp: chứng minh bạn là ai, mã hoá đường truyền, giới hạn ai đọc gì.
+13.8 Leaders are spread over the brokers, so losing one broker stops nothing. ~ Leader được rải trên các broker, nên mất một broker không làm gì dừng lại.
+13.9 Same key, same partition, same order. ~ Cùng key, cùng partition, đúng thứ tự.
+13.10 Two groups are two independent readers, each with its own bookmark. ~ Hai group là hai người đọc độc lập, mỗi người một thẻ đánh dấu.
+13.11 Consumers see only what all in-sync replicas already have: the High Watermark. ~ Consumer chỉ thấy phần mọi bản trong ISR đã có: High Watermark.
+13.12 Eager stops everyone; cooperative moves only the partitions that must move. ~ Eager bắt mọi người dừng; cooperative chỉ chuyển partition cần chuyển.
+13.13 Kafka 4 keeps its metadata in Kafka itself; ZooKeeper is gone. ~ Kafka 4 tự giữ metadata trong Kafka; không còn ZooKeeper.
+13.14 Retention deletes by age or size; compaction keeps the last value of each key. ~ Retention xoá theo tuổi hoặc dung lượng; compaction giữ giá trị cuối của mỗi key.
+13.15 `acks=all` with idempotence on is the safe start, and the default today. ~ `acks=all` cùng idempotence là khởi đầu an toàn, và là mặc định hiện nay.
+13.16 Retry a few times, then park the message in a dead letter topic. ~ Thử lại vài lần, rồi để message sang dead letter topic.
+13.17 Exactly-once works for Kafka in, Kafka out, in one transaction. ~ Exactly-once dùng được khi vào Kafka, ra Kafka, trong một transaction.
+13.18 Lag that keeps growing means the consumer is too slow. ~ Lag cứ tăng nghĩa là consumer quá chậm.
+13.19 Kafka keeps a history; RabbitMQ and SQS hand out work and then forget. ~ Kafka giữ lịch sử; RabbitMQ và SQS giao việc rồi quên.
+13.20 Kafka trusts the page cache and its replicas, not a disk flush for every write. ~ Kafka dựa vào page cache và bản sao, không ép ghi đĩa cho từng lần ghi.
+13.21 Kafka only moves bytes; both sides must agree on the format. ~ Kafka chỉ chuyển byte; hai bên phải thống nhất định dạng.
+13.22 The message carries a schema id; the registry stops a change that breaks readers. ~ Message mang id của schema; registry chặn thay đổi làm hỏng người đọc.
+13.23 Duplicates appear at three places: sending, inside Kafka, and processing. Guard each one. ~ Trùng xảy ra ở ba chỗ: lúc gửi, trong Kafka, và lúc xử lý. Chặn từng chỗ.
+13.24 One bad message blocks its whole partition until you step past it. ~ Một message hỏng chặn cả partition cho tới khi bạn bước qua nó.
+13.25 Kafka 4: KRaft only, a new rebalance protocol, and share groups that work like a queue. ~ Kafka 4: chỉ còn KRaft, giao thức rebalance mới, và share group dùng như hàng đợi.
+13.26 Kafka Streams is a library in your app that reads topics, computes, and writes topics. ~ Kafka Streams là thư viện trong app: đọc topic, tính, rồi ghi topic.
+13.27 In RabbitMQ an exchange routes to queues, and an ack deletes the message. ~ Trong RabbitMQ, exchange chia message vào queue, và ack thì xoá message.

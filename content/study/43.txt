@@ -1,0 +1,43 @@
+@sketch Three small things that cause big bugs ~ Ba thứ nhỏ gây ra bug lớn
+cols
+[ Money ~ Tiền {y}
+money:0.1 + 0.2 as double ~ 0.1 cộng 0.2 kiểu double x> cross:0.3000…0004 {r}
+v
+check:BigDecimal("0.1") / built from a string ~ tạo từ chuỗi {g}
+]
+[ Time ~ Thời gian {b}
+globe:Something that happened ~ Việc đã xảy ra -> clock:Instant {g}
+house:A birthday ~ Ngày sinh -> doc:LocalDate {g}
+plane:A flight next May ~ Chuyến bay tháng 5 tới -> map:ZonedDateTime / with its zone ~ kèm múi giờ {g}
+]
+[ Files ~ File {p}
+doc:A 10 GB file ~ File 10 GB x> cross:readAllLines / out of memory ~ hết bộ nhớ {r}
+v
+list:Files.lines / one line at a time ~ từng dòng một {g}
+]
+end
+[ Let the compiler check for you ~ Để compiler kiểm tra giúp {g}
+card:PaymentResult / sealed -> check:Paid {g} + clock:Pending {y} + cross:Failed {r}
+note Add a fourth result and every `switch` that forgot it stops compiling. ~ Thêm kết quả thứ tư thì mọi `switch` quên nó sẽ không biên dịch được.
+]
+@story
+An online shop splits 100,000 VND between three sellers. With `double`, totals are off by a few VND after a month and accounting cannot close the books. With `BigDecimal`, each seller gets 33,333 (rounded down) and the remaining 1 VND goes to the first seller. 33,334 + 33,333 + 33,333 = 100,000, every time. ~ Một shop chia 100.000 đ cho ba người bán. Dùng `double`, sau một tháng tổng lệch vài đồng và kế toán không khoá sổ được. Dùng `BigDecimal`, mỗi người nhận 33.333 (làm tròn xuống) và 1 đ còn lại đưa cho người đầu. 33.334 + 33.333 + 33.333 = 100.000, lần nào cũng đúng.
+@say
+Money ~ Tiền :: I use ==BigDecimal created from a string==, compare with ==compareTo==, and always give a rounding mode. ~ Tôi dùng ==BigDecimal tạo từ chuỗi==, so sánh bằng ==compareTo==, và luôn ghi rõ cách làm tròn.
+Time ~ Thời gian :: ==Instant== for something that happened, ==LocalDate== for a calendar day, and a ==zone== for a future appointment. ~ ==Instant== cho việc đã xảy ra, ==LocalDate== cho một ngày trên lịch, và kèm ==múi giờ== cho cuộc hẹn tương lai.
+Integer :: I compare `Integer` with ==equals==. Comparing references only seems to work for values from -128 to 127, because they are cached. ~ Tôi so sánh `Integer` bằng ==equals==. So sánh tham chiếu chỉ có vẻ đúng với giá trị -128 đến 127, vì chúng được cache.
+Big files ~ File lớn :: I read them ==line by line== with `Files.lines` in try-with-resources. ~ Tôi đọc ==từng dòng== bằng `Files.lines` trong try-with-resources.
+Modelling ~ Mô hình hoá :: A ==sealed interface with records== makes the compiler check that every case is handled. ~ ==Sealed interface cùng record== khiến compiler kiểm tra mọi trường hợp đã được xử lý.
+@hook
+Money: string. Moment: Instant. Big file: line by line. ~ Tiền: chuỗi. Thời điểm: Instant. File lớn: từng dòng.
+@trap
+"I store appointments in LocalDateTime." Without a zone it does not say which moment it is. ~ "Tôi lưu lịch hẹn bằng LocalDateTime." Không có múi giờ thì không biết đó là thời điểm nào.
+@keys
+43.1 Build BigDecimal from a string, compare with `compareTo`, say how to round. ~ Tạo BigDecimal từ chuỗi, so sánh bằng `compareTo`, ghi rõ cách làm tròn.
+43.2 `int` overflows silently; `Math.addExact` throws instead. ~ `int` tràn mà không báo; `Math.addExact` thì ném lỗi.
+43.3 Past event: Instant. Day: LocalDate. Future meeting: time plus zone. ~ Việc đã qua: Instant. Ngày: LocalDate. Cuộc hẹn tương lai: giờ kèm múi giờ.
+43.4 Give `toMap` a merge function, or a duplicate key throws. ~ Cho `toMap` một hàm gộp, nếu không key trùng sẽ ném lỗi.
+43.5 Optional is a return type, not a field or a parameter. ~ Optional là kiểu trả về, không phải field hay tham số.
+43.6 Read big files line by line, and always close them. ~ Đọc file lớn từng dòng, và luôn đóng lại.
+43.7 Sealed plus records: forget a case and the code does not compile. ~ Sealed cộng record: quên một trường hợp là code không biên dịch được.
+43.8 An annotation does nothing by itself; something has to read it. ~ Annotation tự nó không làm gì; phải có thứ đọc nó.

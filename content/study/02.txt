@@ -1,0 +1,50 @@
+@sketch The GC keeps what it can reach from the roots, and sweeps away the rest ~ GC giữ những gì đi tới được từ gốc, còn lại thì quét đi
+pin:GC Roots / running threads, static fields ~ thread đang chạy, biến static {y} ->(can reach ~ đi tới được) check:Object A / alive, kept ~ còn sống, giữ lại {g} -> check:Object B / alive, kept ~ còn sống, giữ lại {g}
+trash:Objects X and Y / point at each other, but no root reaches them: garbage ~ Object X và Y / trỏ vào nhau, nhưng không gốc nào tới được: là rác {r}
+v a new object's life ~ cuộc đời một object mới
+[ The heap: young at the front, old at the back ~ Heap: trẻ ở trước, già ở sau {b}
+bulb:Eden / every new object starts here ~ object mới nào cũng bắt đầu ở đây {y} ->(survives a small GC ~ sống qua GC nhỏ) refresh:Survivor S0, S1 / age + 1 each time ~ mỗi lần tuổi + 1 ->(old enough ~ đủ già) house:Old / long-lived objects ~ object sống lâu {p}
+]
+cols
+[ Minor GC ~ GC nhỏ {g}
+trash:Cleans Young / often and fast ~ Dọn Young / thường xuyên, nhanh
+]
+[ Major / Full GC ~ GC lớn {r}
+stop:Cleans Old / rare and slow ~ Dọn Old / hiếm, chậm
+]
+end
+cols
+[ Parallel
+rocket:Most work done / longer pauses ~ Năng suất cao nhất / dừng lâu hơn
+]
+[ G1 (default) ~ G1 (mặc định) {y}
+scale:Balanced / aims at about 200 ms ~ Cân bằng / nhắm khoảng 200 ms
+]
+[ ZGC
+bolt:Pauses under 1 ms / more CPU and RAM ~ Dừng dưới 1 ms / tốn CPU và RAM hơn
+]
+end
+@story
+Think of a restaurant. Most plates are used once and leave within minutes (Young), so a waiter clears tables all the time, quickly. A few things, like the piano, stay for years (Old), and moving them means closing the room. A memory leak is a customer who left but whose name is still on the reserved list: nobody sits there, yet nobody may clear the table. In Java that list is often a static `Map` that only grows. ~ Hãy nghĩ tới một nhà hàng. Phần lớn đĩa dùng một lần rồi đi trong vài phút (Young), nên người phục vụ dọn liên tục và rất nhanh. Vài thứ như cây đàn piano ở lại nhiều năm (Old), dọn chúng thì phải đóng cửa phòng. Memory leak là vị khách đã về nhưng tên vẫn còn trong danh sách giữ chỗ: không ai ngồi mà cũng không ai được dọn. Trong Java, danh sách đó thường là một `Map` static chỉ có thêm vào.
+@say
+How it decides ~ Cách quyết định :: The GC starts from the ==GC Roots== and keeps everything it can reach. It does not count references, so a cycle with no root is still garbage. ~ GC bắt đầu từ ==GC Roots== và giữ mọi thứ nó đi tới được. Nó không đếm tham chiếu, nên một vòng tròn không có gốc vẫn là rác.
+Young and Old ~ Young và Old :: ==Most objects die young==, so the heap has a Young part that is cleaned often and cheaply, and an Old part that is cleaned rarely. ~ ==Phần lớn object chết trẻ==, nên heap có phần Young dọn thường xuyên với giá rẻ, và phần Old hiếm khi dọn.
+Which GC ~ Chọn GC nào :: ==G1== is the balanced default. I choose ==ZGC== when pauses must be under a millisecond, and ==Parallel== for batch jobs. ~ ==G1== là lựa chọn cân bằng, mặc định. Tôi chọn ==ZGC== khi cần dừng dưới một mili giây, và ==Parallel== cho việc chạy batch.
+Leak or pressure ~ Leak hay áp lực :: If memory after a Full GC ==keeps rising==, it is a leak. If it drops but the GC runs all the time, we ==allocate too much==. ~ Nếu bộ nhớ sau Full GC ==cứ tăng dần== thì là leak. Nếu nó giảm mà GC chạy liên tục thì là ==cấp phát quá nhiều==.
+What I do ~ Tôi làm gì :: I read the ==GC log first==, take a heap dump for a leak, and change flags last. ~ Tôi đọc ==GC log trước==, lấy heap dump nếu nghi leak, và sửa cờ sau cùng.
+@hook
+Reachable = alive. Young = cleaned often. Old = cleaned rarely. ~ Tới được = còn sống. Young = dọn thường xuyên. Old = hiếm khi dọn.
+@trap
+"Java has a GC, so it cannot leak." It can: anything a static field still points to is never cleaned. ~ "Java có GC nên không thể leak." Có thể: thứ gì biến static còn trỏ tới thì không bao giờ bị dọn.
+@keys
+2.1 Born in Eden, copied between survivors, moved to Old when it is old enough. ~ Sinh ở Eden, chép qua lại giữa hai Survivor, đủ già thì sang Old.
+2.2 G1 for balance, ZGC for tiny pauses, Parallel for the most work done. ~ G1 để cân bằng, ZGC để dừng cực ngắn, Parallel để làm được nhiều việc nhất.
+2.3 Leak: memory never comes back. Pressure: it comes back, but the GC never rests. ~ Leak: bộ nhớ không trả lại. Áp lực: có trả lại, nhưng GC không được nghỉ.
+2.4 One survivor space is always empty, ready to receive the living. ~ Luôn có một Survivor trống, sẵn sàng đón object còn sống.
+2.5 G1 cuts the heap into regions and cleans the ones with the most garbage first. ~ G1 cắt heap thành nhiều vùng và dọn vùng nhiều rác nhất trước.
+2.6 Look at the bottom of the saw-tooth: if it climbs, you have a leak. ~ Nhìn đáy răng cưa: đáy đi lên là leak.
+2.7 No path from a GC Root means dead, even if two objects point at each other. ~ Không có đường từ GC Root thì là chết, dù hai object trỏ vào nhau.
+2.8 Strong is never collected, Soft when RAM is low, Weak at the next GC. ~ Strong không bao giờ bị thu, Soft khi thiếu RAM, Weak ở lần GC kế tiếp.
+2.9 In a log line, read `before->after(total)` and the pause time. ~ Trong một dòng log, đọc `trước->sau(tổng)` và thời gian dừng.
+2.10 Start with G1; move only when a measurement says so. ~ Bắt đầu với G1; chỉ đổi khi số đo bảo đổi.
+2.11 Since Java 27, G1 is the default everywhere, even in tiny containers. ~ Từ Java 27, G1 là mặc định ở mọi nơi, kể cả container nhỏ.

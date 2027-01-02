@@ -62,14 +62,14 @@ if (shared && location.hash.startsWith("#marks=")) {
 
 const T = {
   vi: {
-    done: "Đánh dấu đã học", undo: "Đã học. Bấm để học lại từ đầu", bar: "Đã đọc chương này", full: "Đã học xong", resume: "Đọc tiếp: ", learned: (n, m) => `. Bạn đã học ${n}/${m} chương.`,
+    hide: "Che câu trả lời", unhide: "Hiện câu trả lời", peek: "Bấm để xem", done: "Đánh dấu đã học", undo: "Đã học. Bấm để học lại từ đầu", bar: "Đã đọc chương này", full: "Đã học xong", resume: "Đọc tiếp: ", learned: (n, m) => `. Bạn đã học ${n}/${m} chương.`,
     copy: "Chép", copied: "Đã chép", copyFail: "Không chép được", hash: "Link tới mục này",
     noIndex: "Không tải được dữ liệu tìm kiếm. Tải lại trang rồi thử lại.", topic: n => `Chủ đề: xem cả ${n} mục`, noHit: "Không có mục nào khớp. Thử từ ngắn hơn hoặc tên tiếng Anh.",
     left: n => `Còn ${n} thẻ cần ôn hôm nay`, none: "Hết thẻ cần ôn hôm nay", later: "Chọn phần khác ở trên, hoặc quay lại vào ngày mai.",
     show: "Hiện đáp án", yes: "Nhớ rồi", no: "Chưa nhớ",
   },
   en: {
-    done: "Mark as learned", undo: "Learned. Click to start again", bar: "Read in this chapter", full: "Learned", resume: "Continue reading: ", learned: (n, m) => `. You have learned ${n} of ${m} chapters.`,
+    hide: "Hide the answers", unhide: "Show the answers", peek: "Click to check", done: "Mark as learned", undo: "Learned. Click to start again", bar: "Read in this chapter", full: "Learned", resume: "Continue reading: ", learned: (n, m) => `. You have learned ${n} of ${m} chapters.`,
     copy: "Copy", copied: "Copied", copyFail: "Could not copy", hash: "Link to this section",
     noIndex: "The search data did not load. Reload the page and try again.", topic: n => `Topic: see all ${n} ${n === 1 ? "entry" : "entries"}`, noHit: "Nothing matches. Try a shorter word.",
     left: n => `${n} ${n === 1 ? "card" : "cards"} to review today`, none: "No more cards today", later: "Choose another part above, or come back tomorrow.",
@@ -100,7 +100,7 @@ menu.onclick = () => setMenu(!document.body.classList.contains("nav-open"));
 $("#nav [aria-current]")?.scrollIntoView({ block: "center" });
 
 // ---------- tiến độ học ----------
-const tocLinks = new Map($$(".toc a").map(a => [a.hash.slice(1), a]));
+const tocLinks = new Map($$(".toc ol a").map(a => [a.hash.slice(1), a]));
 // read = { số chương: { u: [mục đã đọc], p: phần trăm } }. Mã mục giống nhau ở hai ngôn ngữ nên tiến độ dùng chung.
 const done = new Set(store.get("done", [])), read = store.get("read", {});
 const paintDone = () => $$("a[data-ch]").forEach(a => {
@@ -117,7 +117,7 @@ if (button) {
   };
   button.onclick = () => {
     const id = button.dataset.ch;
-    if (done.has(id)) { done.delete(id); restart(); } else done.add(id);
+    if (done.has(id)) { done.delete(id); restart(); jump(); scrollTo({ top: 0 }); } else done.add(id);   // học lại thì quay về đầu chương
     store.set("done", [...done]);
     paint(); paintDone(); paintBar();
   };
@@ -187,6 +187,25 @@ if (resume && last) {
   resume.append(T.resume, a, T.learned(done.size, all.length));
   resume.hidden = false;
 }
+
+// ---------- kịch bản phỏng vấn: che câu trả lời, bấm từng dòng để kiểm tra ----------
+$$(".script").forEach(box => {
+  const b = $(".hide", box), rows = $$("li", box);
+  const set = (li, hidden) => {
+    li.classList.toggle("covered", hidden);
+    const s = $("span", li);
+    if (hidden) { s.tabIndex = 0; s.role = "button"; s.ariaLabel = T.peek; } else { s.removeAttribute("tabindex"); s.removeAttribute("role"); s.removeAttribute("aria-label"); }
+  };
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    b.textContent = on ? T.unhide : T.hide;
+    rows.forEach(li => set(li, on));
+  };
+  const peek = e => { const li = e.target.closest("li.covered"); if (li && (e.type === "click" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); set(li, false); } };
+  box.addEventListener("click", peek);
+  box.addEventListener("keydown", peek);
+});
 
 // ---------- chép code, link tới mục, mục đang đọc ----------
 $$(".code").forEach(box => {

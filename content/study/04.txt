@@ -1,0 +1,40 @@
+@sketch Four jumps of Java: shorter code, clearer data, cheaper threads ~ Bốn bước nhảy của Java: code ngắn hơn, dữ liệu rõ hơn, thread rẻ hơn
+bulb:Java 8 / lambda, Stream, CompletableFuture -> doc:Java 17 / record, sealed, pattern matching {b} -> rocket:Java 21 / virtual threads {y} -> flag:Java 25 / newest LTS ~ LTS mới nhất {g}
+cols
+[ Stream: a conveyor belt ~ Stream: băng chuyền {b}
+list:List -> funnel:filter / keep some ~ giữ lại một số -> gear:map / change each ~ đổi từng cái -> box:toList / now it really runs ~ giờ mới thật sự chạy {y}
+]
+[ CompletableFuture: work side by side ~ CompletableFuture: làm song song {g}
+clock:Price 200 ms ~ Giá 200 ms + clock:Stock 300 ms ~ Kho 300 ms -> check:allOf / 300 ms in total, not 500 ~ tổng 300 ms, không phải 500 {g}
+]
+end
+[ Virtual threads: many guests, few waiters ~ Virtual thread: nhiều khách, ít người phục vụ {y}
+users:100,000 virtual threads / one per request ~ 100.000 virtual thread / mỗi request một cái ->(sit on ~ ngồi lên) cpu:About 8 real threads / one per core ~ Khoảng 8 thread thật / mỗi core một cái {y} ->(while waiting for I/O, they step off ~ khi chờ I/O thì bước xuống) db:DB, network ~ DB, mạng
+note Good for waiting (I/O). No help for calculating (CPU). The DB pool is the next bottleneck, so limit it with a `Semaphore`. ~ Tốt cho việc chờ (I/O). Không giúp gì cho việc tính toán (CPU). DB pool sẽ là nút thắt kế tiếp, nên giới hạn bằng `Semaphore`.
+]
+@story
+A product page needs price (200 ms), stock (300 ms) and reviews (250 ms). One after another: 750 ms. With `CompletableFuture` all three start together and the page is ready in about 300 ms, the time of the slowest. If each request runs on a virtual thread, 10,000 people waiting at once cost little memory, because a waiting virtual thread gives its real thread back. ~ Trang sản phẩm cần giá (200 ms), tồn kho (300 ms) và đánh giá (250 ms). Làm lần lượt: 750 ms. Với `CompletableFuture`, cả ba cùng bắt đầu và trang xong sau khoảng 300 ms, bằng cái chậm nhất. Nếu mỗi request chạy trên một virtual thread, 10.000 người cùng chờ cũng tốn ít bộ nhớ, vì virtual thread khi chờ sẽ trả thread thật lại.
+@say
+Java 8 :: It brought lambdas, ==Streams== and ==CompletableFuture==. Streams are lazy: nothing runs until a terminal operation such as `toList`. ~ Mang tới lambda, ==Stream== và ==CompletableFuture==. Stream lười: chưa có thao tác kết thúc như `toList` thì chưa gì chạy.
+Java 17 :: ==Records, sealed types and pattern matching== describe data in few lines, and the compiler finds cases I forgot. ~ ==Record, sealed và pattern matching== mô tả dữ liệu trong vài dòng, và compiler tìm ra trường hợp tôi quên.
+Java 21 :: ==Virtual threads== are very cheap threads for waiting work. I write simple blocking code and still serve many requests. ~ ==Virtual thread== là thread rất rẻ dành cho việc phải chờ. Tôi viết code tuần tự đơn giản mà vẫn phục vụ nhiều request.
+Limits ~ Giới hạn :: They ==do not make CPU work faster==, I do not pool them, and I protect the database with a Semaphore. ~ Chúng ==không làm việc CPU nhanh hơn==, tôi không pool chúng, và bảo vệ database bằng Semaphore.
+Java 25 :: It is the ==latest LTS==; most projects I would start today use 21 or 25. ~ Là bản ==LTS mới nhất==; dự án mới hôm nay tôi sẽ dùng 21 hoặc 25.
+@hook
+8 = lambda. 17 = record. 21 = virtual threads. 25 = newest LTS. ~ 8 = lambda. 17 = record. 21 = virtual thread. 25 = LTS mới nhất.
+@trap
+"Virtual threads make everything faster." They only let more I/O tasks wait at the same time. ~ "Virtual thread làm mọi thứ nhanh hơn." Chúng chỉ cho nhiều việc I/O cùng chờ một lúc hơn.
+@keys
+4.1 Streams transform data; CompletableFuture joins asynchronous work. ~ Stream biến đổi dữ liệu; CompletableFuture ghép việc bất đồng bộ.
+4.2 In a Stream the JVM runs the loop, so the stack trace is full of its frames. ~ Trong Stream, JVM tự chạy vòng lặp, nên stack trace đầy frame của nó.
+4.3 ForkJoin splits CPU work; CompletableFuture waits for I/O with your own executor. ~ ForkJoin chia việc CPU; CompletableFuture chờ I/O với executor riêng của bạn.
+4.4 Java 17: records, sealed types and `instanceof` with a pattern. ~ Java 17: record, sealed và `instanceof` kèm pattern.
+4.5 Java 21: virtual threads and pattern matching for `switch`. ~ Java 21: virtual thread và pattern matching cho `switch`.
+4.6 One virtual thread per task, never pooled, only for work that waits. ~ Mỗi việc một virtual thread, không pool, chỉ cho việc phải chờ.
+4.7 No terminal operation, no work done. ~ Không có thao tác kết thúc thì không có gì chạy.
+4.8 `thenApply` changes a value; `thenCompose` chains another async call. ~ `thenApply` đổi giá trị; `thenCompose` nối thêm một lời gọi async.
+4.9 An idle worker steals from the tail of a busy worker's queue. ~ Worker rảnh lấy việc ở đuôi hàng đợi của worker bận.
+4.10 On I/O the virtual thread steps off its carrier and the carrier serves another. ~ Khi gặp I/O, virtual thread bước khỏi carrier và carrier phục vụ cái khác.
+4.11 Threads are no longer the limit; the database connections are. ~ Thread không còn là giới hạn; kết nối database mới là.
+4.12 Know one or two headline features per LTS: 8, 11, 17, 21, 25. ~ Nhớ một hai tính năng chính của mỗi bản LTS: 8, 11, 17, 21, 25.
+4.13 Java 25 is the current LTS; scoped values replace many uses of ThreadLocal. ~ Java 25 là LTS hiện tại; scoped value thay nhiều chỗ dùng ThreadLocal.

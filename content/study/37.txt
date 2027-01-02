@@ -1,0 +1,15 @@
+@sketch All the words belong to one journey ~ Mọi thuật ngữ nằm trên một hành trình
+user:Request -> globe:DNS, TLS -> shield:Gateway / rate limit, JWT {y} -> server:Service / bean, thread, GC {g}
+v asks for data, tells others ~ hỏi dữ liệu, báo tin cho nơi khác
+cols
+[ Remember fast ~ Nhớ nhanh {y}
+bolt:Cache / TTL, eviction
+]
+[ Remember long ~ Nhớ lâu {b}
+db:Database / index, MVCC, WAL
+]
+[ Tell others ~ Báo tin {g}
+queue:Kafka / offset, ISR, lag
+]
+end
+note Meet a word you do not know? Find where it stands on this road first, then read its line below. ~ Gặp từ lạ? Trước tiên tìm xem nó đứng ở đâu trên con đường này, rồi đọc dòng của nó bên dưới.

@@ -1,0 +1,38 @@
+@sketch A hotel sells nights: every night of the stay, or none ~ Khách sạn bán từng đêm: đủ mọi đêm, hoặc không đêm nào
+cells: Night ~ Đêm | 10 | 11 | 12 | 13
+cells: Double rooms left ~ Phòng đôi còn | 3 {g} | 1 {y} | 5 {g} | 0 {r}
+cells: Guest 10 → 12 ~ Khách 10 → 12 | take ~ lấy {g} | take ~ lấy {g} | leaves ~ trả phòng | –
+note 10 to 12 June is two nights: the 10th and the 11th. The day you leave is free for the next guest. ~ 10 đến 12/6 là hai đêm: 10 và 11. Ngày trả phòng dành cho khách sau.
+[ One transaction for all the nights ~ Một transaction cho mọi đêm {y}
+pen:UPDATE 2 nights ~ UPDATE 2 đêm {y} -> eye:How many rows changed? ~ Mấy dòng đã đổi? -> check:2: booked ~ 2: đặt được {g} + cross:1: roll back ~ 1: rollback {r}
+]
+cols
+[ Sell by room TYPE ~ Bán theo LOẠI phòng {g}
+bed:"1 double room" / the desk picks the room later ~ "1 phòng đôi" / lễ tân chọn phòng sau {g}
+]
+[ Sell by room NUMBER ~ Bán theo SỐ phòng {n}
+key:"Room 101" / exact, but less flexible ~ "Phòng 101" / chính xác, ít linh hoạt
+]
+[ Overbooking {r}
+scale:Sell 105 of 100 / some will not come ~ Bán 105 trên 100 / sẽ có người không tới {y} -> bed:Too many came: "walk" to another hotel ~ Tới đủ cả: chuyển sang khách sạn khác {r}
+]
+end
+@story
+Lan books a double room from 10 to 13 June: nights 10, 11 and 12. Nights 10 and 12 are free, but night 11 is sold out. If the system takes the nights one by one, Lan gets two nights and a street for the third. So it updates all three rows in one transaction and counts: only 2 rows changed, not 3. Roll back, and say "not available". A booking is a chain, and the chain needs every link. ~ Lan đặt phòng đôi từ 10 đến 13/6: đêm 10, 11 và 12. Đêm 10 và 12 còn phòng, nhưng đêm 11 đã hết. Nếu hệ thống lấy từng đêm một, Lan có hai đêm và đêm thứ ba ngủ ngoài đường. Vì vậy nó cập nhật cả ba dòng trong một transaction rồi đếm: chỉ 2 dòng đổi, không phải 3. Rollback và báo "hết phòng". Một lần đặt là một sợi xích, thiếu một mắt là hỏng.
+@say
+Unit ~ Đơn vị :: A hotel sells ==room-nights==. One booking needs ==every night or none==. ~ Khách sạn bán ==phòng theo đêm==. Một lần đặt cần ==đủ mọi đêm hoặc không đêm nào==.
+Dates ~ Ngày :: The range is ==half-open==: the check-out day does not count, so the next guest can arrive that day. ~ Khoảng ngày ==nửa mở==: ngày trả phòng không tính, nên khách sau vào được ngay hôm đó.
+Model ~ Mô hình :: I keep a count by ==room type and date==. It has fewer rows and allows controlled overbooking. ~ Tôi giữ số lượng theo ==loại phòng và ngày==. Ít dòng hơn và cho phép bán vượt có kiểm soát.
+Booking ~ Đặt :: ==One transaction==, and the number of changed rows ==must equal the number of nights==. ~ ==Một transaction==, và số dòng thay đổi ==phải bằng số đêm==.
+Overbooking :: It is a ==business decision== with a limit, and a plan for guests who arrive when there is no room. ~ Là ==quyết định kinh doanh== có giới hạn, và có phương án cho khách tới mà hết phòng.
+@hook
+Nights, not days. All links or no chain. ~ Đếm đêm, không đếm ngày. Đủ mắt xích hoặc không có xích.
+@trap
+"10 to 12 June is three days, so I take three rows." It is two nights. ~ "10 đến 12/6 là ba ngày nên trừ ba dòng." Chỉ có hai đêm.
+@keys
+18.1 The unit is one room for one night, and a stay needs all of them. ~ Đơn vị là một phòng trong một đêm, và một kỳ nghỉ cần đủ tất cả.
+18.2 One set per date, and a flag to tell "empty" from "lost". ~ Mỗi ngày một tập, và một cờ để phân biệt "trống" với "mất cache".
+18.3 The rows must exist before anyone can book: create a year ahead, every day. ~ Dòng phải có sẵn thì mới đặt được: mỗi ngày tạo trước một năm.
+18.4 Prevent with a limit, warn early, and have a plan for the guest without a room. ~ Ngăn bằng giới hạn, cảnh báo sớm, và có phương án cho khách không có phòng.
+18.5 A grid of rooms and dates: a stay is a row of neighbouring cells. ~ Lưới phòng và ngày: một kỳ nghỉ là các ô liền nhau.
+18.6 Walk = move the guest to another hotel, and you pay for it. ~ Walk = chuyển khách sang khách sạn khác, và bạn trả tiền.

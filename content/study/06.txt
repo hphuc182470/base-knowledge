@@ -1,0 +1,57 @@
+@sketch Good design: when one thing changes, one place changes ~ Thiết kế tốt: một thứ đổi thì chỉ một chỗ phải sửa
+cols
+[ Hard to change ~ Khó sửa {r}
+gear:OrderService ->(new) card:VnPayClient / new payment: edit the service ~ thanh toán mới: phải sửa service {r}
+]
+[ Easy to change ~ Dễ sửa {g}
+gear:OrderService ->(knows only ~ chỉ biết) plug:PaymentGateway / an interface ~ một interface {y} <-(implement) card:VnPay, Momo, … / plug in another ~ cắm cái khác vào {g}
+]
+end
+[ SOLID in five small pictures ~ SOLID trong năm hình nhỏ {b}
+cols
+pen:S / one class, one reason to change ~ một class, một lý do để sửa
+plug:O / add new code, do not edit old ~ thêm code mới, không sửa code cũ
+check:L / a child can stand in for its parent ~ con thay được cha
+list:I / small interfaces ~ interface nhỏ
+link:D / depend on the interface ~ phụ thuộc vào interface {y}
+end
+]
+cols
+[ Inheritance: "is a" ~ Kế thừa: "là một" {n}
+tree:Dog is an Animal / one parent only ~ Chó là Động vật / chỉ một cha
+]
+[ Composition: "has a" ~ Ghép: "có một" {g}
+box:Car has an Engine / swap it any time ~ Xe có Động cơ / thay lúc nào cũng được {g}
+]
+[ Errors ~ Lỗi {y}
+warn:Checked / the caller can fix it ~ bên gọi xử lý được
+bug:Unchecked / a bug ~ lỗi lập trình
+]
+end
+@story
+A shop pays through VNPay, and `OrderService` creates the VNPay client itself. The boss adds Momo, then a test account: each time you open `OrderService` and risk breaking orders. After the change it only knows `PaymentGateway`. Adding Momo is one new class; the order code is not touched, and tests plug in a fake gateway. That is O and D of SOLID at work. ~ Một shop thanh toán qua VNPay, và `OrderService` tự tạo client VNPay. Sếp thêm Momo, rồi thêm tài khoản test: mỗi lần lại mở `OrderService` ra sửa và có thể làm hỏng phần đặt hàng. Sau khi sửa, nó chỉ biết `PaymentGateway`. Thêm Momo là thêm một class mới; code đặt hàng không bị đụng, và test thì cắm một cổng giả vào. Đó là chữ O và chữ D của SOLID.
+@say
+Abstract class or interface ~ Abstract class hay interface :: An interface is a ==contract==, and a class can have many. An abstract class shares ==state and code==, and a class can extend only one. ~ Interface là ==hợp đồng==, một class có thể có nhiều. Abstract class chia sẻ ==trạng thái và code==, một class chỉ kế thừa được một.
+Composition :: I prefer ==has-a over is-a==. Inheritance ties me to the parent's details; composition lets me swap a part. ~ Tôi ưu tiên ==có-một hơn là-một==. Kế thừa buộc tôi vào chi tiết của cha; ghép thì tôi thay được từng phần.
+SOLID :: The two I use most: ==one reason to change== per class, and ==depend on an interface==, which also makes testing easy. ~ Hai cái tôi dùng nhiều nhất: mỗi class ==một lý do để sửa==, và ==phụ thuộc vào interface==, nhờ đó test cũng dễ.
+Exceptions ~ Exception :: ==Checked== when the caller can recover; ==unchecked== for bugs and infrastructure errors. I never swallow an exception. ~ ==Checked== khi bên gọi xử lý được; ==unchecked== cho bug và lỗi hạ tầng. Tôi không bao giờ nuốt exception.
+Generics and String ~ Generics và String :: Generics are checked at ==compile time and then erased==. String is ==immutable==, so it is safe to share and to use as a key. ~ Generics được kiểm tra lúc ==biên dịch rồi bị xoá==. String ==bất biến== nên chia sẻ và làm key đều an toàn.
+@hook
+S-O-L-I-D: Single, Open, Liskov, Interface, Dependency. PECS: Producer Extends, Consumer Super. ~ S-O-L-I-D: Single, Open, Liskov, Interface, Dependency. PECS: lấy ra thì extends, bỏ vào thì super.
+@trap
+"I make an interface for every class." An interface with only one possible implementation is extra work, not SOLID. ~ "Class nào tôi cũng tạo interface." Interface chỉ có một cách làm duy nhất là việc thừa, không phải SOLID.
+@keys
+6.1 Interface = what it can do. Abstract class = shared skeleton with state. ~ Interface = làm được gì. Abstract class = bộ khung chung có trạng thái.
+6.2 Prefer "has a" to "is a": parts can be swapped, parents cannot. ~ Ưu tiên "có một" hơn "là một": bộ phận thì thay được, cha thì không.
+6.3 SOLID has one aim: a change touches few places. ~ SOLID có một mục tiêu: một thay đổi chỉ chạm vài chỗ.
+6.4 Checked: the caller can recover. Unchecked: a bug. Never swallow either. ~ Checked: bên gọi cứu được. Unchecked: bug. Đừng nuốt cái nào.
+6.5 Generic types are checked when compiling and gone when running. ~ Kiểu generic được kiểm tra lúc biên dịch và biến mất lúc chạy.
+6.6 String never changes, so it can be shared, cached and used as a key. ~ String không bao giờ đổi, nên chia sẻ, cache và làm key đều được.
+6.7 Both sides depend on the interface, not on each other. ~ Hai bên đều phụ thuộc vào interface, không phụ thuộc nhau.
+6.8 Inheritance fixes behaviour at compile time; composition lets you change it later. ~ Kế thừa chốt hành vi lúc biên dịch; ghép thì đổi được về sau.
+6.9 Error is for the JVM, RuntimeException for bugs, other Exceptions must be handled. ~ Error là của JVM, RuntimeException là bug, các Exception khác bắt buộc xử lý.
+6.10 Compare Strings with `equals`, never with the double equals sign. ~ So sánh String bằng `equals`, không bao giờ bằng hai dấu bằng.
+6.11 After compiling, `List<String>` and `List<Integer>` are both just `List`. ~ Sau khi biên dịch, `List<String>` và `List<Integer>` đều chỉ là `List`.
+6.12 Immutable class: final class, private final fields, no setters, copy what is mutable. ~ Class bất biến: class final, field private final, không setter, chép lại thứ có thể đổi.
+6.13 Equal objects must have equal hash codes. ~ Hai object bằng nhau thì hashCode phải bằng nhau.
+6.14 Liskov is about behaviour: a child must not promise less than its parent. ~ Liskov nói về hành vi: con không được hứa ít hơn cha.

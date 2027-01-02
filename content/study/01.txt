@@ -1,0 +1,53 @@
+@sketch A Java process is a house: the heap is only the biggest room ~ Một process Java là một căn nhà: heap chỉ là căn phòng lớn nhất
+doc:Hello.java / you write it ~ bạn viết -> gear:javac / compiler ~ trình biên dịch -> doc:Hello.class / bytecode -> cpu:JVM / runs it ~ chạy nó {y}
+v inside the running process ~ bên trong process đang chạy
+[ All the RAM of one Java process (the pod limit counts ALL of it) ~ Toàn bộ RAM của một process Java (giới hạn của pod tính HẾT) {b}
+cols
+[ Shared by all threads ~ Mọi thread dùng chung {y}
+box:Heap / objects made with new; the GC cleans here ~ object tạo bằng new; GC dọn ở đây {y}
+book:Metaspace / class information ~ thông tin class
+]
+[ One per thread ~ Mỗi thread một cái {g}
+stack:Stack / method calls, local variables ~ lời gọi hàm, biến cục bộ {g}
+pin:A reference lives here, its object lives in the heap ~ Tham chiếu nằm ở đây, object nằm trong heap {n}
+]
+[ Outside the heap, easy to forget ~ Ngoài heap, hay bị quên {r}
+bolt:Code cache / compiled code ~ code đã biên dịch
+plug:Direct buffers / network, files ~ mạng, file
+]
+end
+]
+cols
+[ The heap is full ~ Heap đầy {r}
+warn:OutOfMemoryError / the JVM tells you ~ JVM báo cho bạn
+]
+[ The whole house is full ~ Cả căn nhà đầy {r}
+stop:OOMKilled / Linux kills it, no Java error ~ Linux giết, không có lỗi Java
+]
+[ One stack is full ~ Một stack đầy {r}
+refresh:StackOverflowError / endless recursion ~ đệ quy không dừng
+]
+end
+@story
+A pod has a 1 GB limit and someone sets `-Xmx1g`. The heap graph never passes 700 MB, yet the pod dies every evening. Why? 200 threads, metaspace and network buffers take another 400 MB. 700 + 400 is more than 1 GB, so Linux kills the process. Setting the heap to 70% of the container fixes it. ~ Một pod giới hạn 1 GB và ai đó đặt `-Xmx1g`. Biểu đồ heap chưa bao giờ vượt 700 MB, vậy mà tối nào pod cũng chết. Vì sao? 200 thread, metaspace và buffer mạng chiếm thêm 400 MB. 700 + 400 lớn hơn 1 GB nên Linux giết process. Đặt heap bằng 70% container là xong.
+@say
+JDK, JRE, JVM :: The ==JDK== is for writing code, the ==JRE== is for running it, and the ==JVM== is the engine inside that runs bytecode. ~ ==JDK== để viết code, ==JRE== để chạy, còn ==JVM== là động cơ bên trong thực thi bytecode.
+Heap and stack ~ Heap và stack :: Objects live on the ==heap==, which all threads share. Each thread has its own ==stack== for method calls and local variables. ~ Object nằm trên ==heap==, mọi thread dùng chung. Mỗi thread có ==stack== riêng cho lời gọi hàm và biến cục bộ.
+Outside the heap ~ Ngoài heap :: The process also needs metaspace, thread stacks, direct buffers and the code cache, so ==total RAM is always more than `-Xmx`==. ~ Process còn cần metaspace, stack của thread, direct buffer và code cache, nên ==tổng RAM luôn lớn hơn `-Xmx`==.
+OOMKilled :: If a pod is OOMKilled with no Java error, the heap was not full: the ==whole process passed the container limit==. I lower the heap share or look for native memory growth. ~ Nếu pod bị OOMKilled mà không có lỗi Java thì heap chưa đầy: ==cả process vượt giới hạn container==. Tôi giảm phần heap hoặc tìm phần native memory đang tăng.
+In a container ~ Trong container :: I set `-XX:MaxRAMPercentage` to about ==70%== and turn on a heap dump when memory runs out. ~ Tôi đặt `-XX:MaxRAMPercentage` khoảng ==70%== và bật tự ghi heap dump khi hết bộ nhớ.
+@hook
+Heap = shared warehouse. Stack = each worker's own desk. The pod limit counts the whole building. ~ Heap = kho chung. Stack = bàn riêng của từng người. Giới hạn pod tính cả toà nhà.
+@trap
+"Out of memory, so I raise -Xmx." First read which area is full: with "unable to create native thread", a bigger heap makes it worse. ~ "Hết bộ nhớ thì tăng -Xmx." Hãy đọc xem vùng nào đầy trước: với "unable to create native thread", tăng heap còn làm tệ hơn.
+@keys
+1.1 JDK contains the JRE, and the JRE contains the JVM. ~ JDK chứa JRE, JRE chứa JVM.
+1.2 Heap is shared by all threads; each thread has its own stack. ~ Heap dùng chung cho mọi thread; mỗi thread có stack riêng.
+1.3 A platform thread is one OS thread, so thousands of them are expensive. ~ Một platform thread là một thread của hệ điều hành, nên hàng nghìn cái thì rất tốn.
+1.4 `-Xms` is the starting size and the floor; `-Xmx` is the ceiling. ~ `-Xms` là cỡ lúc khởi động và là sàn; `-Xmx` là trần.
+1.5 javac makes bytecode; the JVM loads it, runs it and compiles the hot parts. ~ javac tạo bytecode; JVM nạp, chạy và biên dịch phần chạy nhiều.
+1.6 One method call = one frame on the stack; endless recursion fills it. ~ Một lời gọi hàm = một frame trên stack; đệ quy vô tận làm nó đầy.
+1.7 The container limit covers heap plus everything outside it, so give the heap about 70%. ~ Giới hạn container tính heap cộng mọi thứ ngoài heap, nên cho heap khoảng 70%.
+1.8 Remember three: `-Xmx`, `MaxRAMPercentage`, `HeapDumpOnOutOfMemoryError`. ~ Nhớ ba cờ: `-Xmx`, `MaxRAMPercentage`, `HeapDumpOnOutOfMemoryError`.
+1.9 Read the words after OutOfMemoryError: they name the area that is full. ~ Đọc chữ đứng sau OutOfMemoryError: nó gọi tên vùng bị đầy.
+1.10 With no setting, the JVM takes only 25% of the container's RAM for the heap. ~ Không đặt gì thì JVM chỉ lấy 25% RAM của container làm heap.

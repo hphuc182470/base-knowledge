@@ -1,0 +1,41 @@
+@sketch One real story, two minutes, and most of it is what YOU did ~ Một câu chuyện thật, hai phút, và phần lớn là việc BẠN đã làm
+bars: Situation + Task ~ Bối cảnh + Nhiệm vụ=17 (20 s ~ 20 giây) {b} | Action: what I did ~ Hành động: tôi làm gì=56 (60–70 s ~ 60–70 giây) {y} | Result ~ Kết quả=17 (20 s ~ 20 giây) {g}
+[ Weak and strong ~ Yếu và mạnh {y}
+cols
+[ Weak ~ Yếu {r}
+cross:"We optimised it and it got better" ~ "Bọn em tối ưu và nó tốt hơn"
+]
+[ Strong ~ Mạnh {g}
+check:"I read the slow query log and added one index: 3 s became 0.2 s" ~ "Em đọc slow query log và thêm một index: 3 giây còn 0,2 giây" {g}
+]
+end
+]
+[ Eight stories answer almost every question ~ Tám câu chuyện trả lời gần như mọi câu hỏi {p}
+cols
+bug:Hardest problem ~ Vấn đề khó nhất
+warn:My mistake ~ Lỗi của tôi
+chat:A disagreement ~ Một lần bất đồng
+clock:A tight deadline ~ Hạn rất gấp
+end
+note Choose them from your own work and write down the numbers. ~ Chọn từ việc thật của bạn và ghi lại con số.
+]
+@story
+"Tell me about a mistake." Weak: "I work too hard." Strong: "I ran a migration at noon without testing it on a copy. It locked the orders table for four minutes. I stopped it, told support at once, and ran it again at night in small steps. Since then every migration runs on a copy of production first, and I wrote that into our checklist." A real mistake, repaired, with a lesson that stayed. This one is an example: use your own. ~ "Kể về một sai lầm." Yếu: "Em làm việc quá chăm." Mạnh: "Em chạy migration lúc giữa trưa mà chưa thử trên bản sao. Nó khoá bảng đơn hàng bốn phút. Em dừng nó, báo ngay cho bộ phận hỗ trợ, và chạy lại ban đêm theo từng bước nhỏ. Từ đó migration nào cũng chạy trên bản sao của production trước, và em ghi điều đó vào checklist." Sai thật, đã sửa, và bài học còn lại. Đây là ví dụ: hãy dùng chuyện của bạn.
+@say
+Opening ~ Mở đầu :: "Now I …, before that I …, and I am here because …" ==Ninety seconds: now, before, next.== ~ "Hiện tại tôi …, trước đó tôi …, và tôi ở đây vì …" ==Chín mươi giây: hiện tại, trước đây, sắp tới.==
+A story ~ Một câu chuyện :: "The situation was … My task was … ==I did three things==: … The result: ==from … to …==" ~ "Bối cảnh là … Việc của tôi là … ==Tôi làm ba việc==: … Kết quả: ==từ … xuống …=="
+Conflict ~ Bất đồng :: "We disagreed about … ==I asked why, we measured both==, and we chose …" ~ "Chúng tôi bất đồng về … ==Tôi hỏi lý do, hai bên cùng đo==, và chọn …"
+Weakness ~ Điểm yếu :: "I used to … ==Now I …==, and it helps because …" ~ "Trước đây tôi hay … ==Giờ tôi …==, và nó giúp vì …"
+Your question ~ Câu hỏi của bạn :: "==What should the new person have done after three months?==" ~ "==Sau ba tháng, người mới nên làm xong điều gì?=="
+@hook
+S-T-A-R: and the A is the biggest. ~ S-T-A-R: và chữ A là lớn nhất.
+@trap
+Inventing a story. Two follow-up questions are enough to find it. ~ Bịa chuyện. Hai câu hỏi thêm là lộ.
+@keys
+53.1 Situation, Task, Action, Result: and most of the time goes to Action. ~ Bối cảnh, Nhiệm vụ, Hành động, Kết quả: và phần lớn thời gian dành cho Hành động.
+53.2 Eight prepared stories cover nearly every question. ~ Tám câu chuyện chuẩn bị sẵn phủ gần hết mọi câu hỏi.
+53.3 Now, before, next: ninety seconds. ~ Hiện tại, trước đây, sắp tới: chín mươi giây.
+53.4 Say what you are looking for, never what was bad. ~ Nói điều bạn tìm kiếm, đừng nói điều tồi tệ cũ.
+53.5 Always have three questions ready for them. ~ Luôn có sẵn ba câu hỏi dành cho họ.
+53.6 Know the range before they ask. ~ Biết khoảng lương trước khi họ hỏi.
+53.7 Say four stories aloud, then sleep. ~ Nói to bốn câu chuyện, rồi đi ngủ.

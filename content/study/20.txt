@@ -1,0 +1,42 @@
+@sketch A cloakroom for long links: give a link, get a short ticket, come back with the ticket ~ Quầy gửi đồ cho link dài: đưa link, nhận thẻ ngắn, quay lại bằng thẻ
+[ Write: 40 a second ~ Ghi: 40 mỗi giây {y}
+globe:A very long URL ~ Một URL rất dài -> hash:Counter 125 → base62 "21" ~ Bộ đếm 125 → base62 "21" {y} -> db:Save code → URL ~ Lưu mã → URL {b} -> tag:sho.rt/21 {g}
+]
+[ Read: 4,000 a second ~ Đọc: 4.000 mỗi giây {g}
+user:Click ~ Bấm -> bolt:Redis / almost always here ~ gần như luôn có ở đây {y} ->(rarely ~ hiếm khi) db:Database ->(302) globe:The long URL ~ URL dài {g}
+]
+cols
+[ 301 permanent ~ 301 vĩnh viễn {n}
+web:Browser remembers / less load, clicks are not counted ~ Trình duyệt nhớ / nhẹ tải, không đếm được lượt bấm
+]
+[ 302 temporary ~ 302 tạm thời {g}
+chart:Every click comes back / you can count ~ Lần nào cũng quay lại / đếm được {g}
+]
+[ Clicks ~ Lượt bấm {b}
+queue:Put in a queue / never slow the redirect ~ Đẩy vào queue / không làm chậm chuyển hướng
+]
+end
+note 62 signs (0–9, a–z, A–Z), 7 places: 62⁷ ≈ 3.5 trillion codes. ~ 62 ký tự (0–9, a–z, A–Z), 7 vị trí: 62⁷ ≈ 3,5 nghìn tỷ mã.
+@story
+At the cloakroom you give a big coat and get ticket number 21. The number is not made from the coat; it is simply the next number, so two coats never get the same one. Many people ask for the same popular coat, so the attendant keeps it at the front (the cache). One problem: with ticket 21 in your hand, you can guess that 22 exists. If that matters, mix the numbers up before you print them. ~ Ở quầy gửi đồ, bạn đưa áo khoác to và nhận thẻ số 21. Con số không làm ra từ cái áo; nó chỉ là số kế tiếp, nên hai cái áo không bao giờ trùng số. Nhiều người hỏi cùng một cái áo nổi tiếng, nên người giữ đồ để nó ngay phía trước (cache). Một vấn đề: cầm thẻ 21 thì đoán được có thẻ 22. Nếu điều đó quan trọng, hãy xáo số trước khi in.
+@say
+Shape ~ Dạng bài :: It is ==read-heavy==: about 100 reads for each write, and nobody fights for anything. So the cache is the heart. ~ Bài này ==đọc nhiều==: khoảng 100 lần đọc cho một lần ghi, và không ai tranh giành gì. Nên cache là trọng tâm.
+Codes ~ Mã :: ==A counter turned into base62.== It never clashes; each server takes a ==block of numbers== so they do not wait. ~ ==Bộ đếm đổi sang base62.== Không bao giờ trùng; mỗi server lấy ==một khối số== nên không phải chờ nhau.
+Size ~ Cỡ :: Seven characters give ==3.5 trillion codes==. ~ Bảy ký tự cho ==3,5 nghìn tỷ mã==.
+301 or 302 ~ 301 hay 302 :: ==302 if I need to count clicks==, 301 if I only want less load. ~ ==302 nếu cần đếm lượt bấm==, 301 nếu chỉ muốn nhẹ tải.
+Statistics ~ Thống kê :: A click goes into a ==queue==, so counting never slows the redirect. ~ Lượt bấm đi vào ==queue==, nên việc đếm không làm chậm chuyển hướng.
+@hook
+Counter → base62 → cache → 302. ~ Bộ đếm → base62 → cache → 302.
+@trap
+"Hash the URL and cut it to 7 characters." Cutting brings clashes, so you must check the database anyway. ~ "Băm URL rồi cắt 7 ký tự." Cắt thì dễ trùng, nên đằng nào cũng phải kiểm tra database.
+@keys
+20.1 Nobody fights for a resource here, so no locks and no Saga. ~ Không ai tranh tài nguyên, nên không cần khoá, không cần Saga.
+20.2 40 writes, 4,000 reads a second: a cache is a must. ~ 40 ghi, 4.000 đọc mỗi giây: bắt buộc có cache.
+20.3 A counter never clashes; random codes are hard to guess. ~ Bộ đếm không bao giờ trùng; mã ngẫu nhiên khó đoán.
+20.4 A few links take most of the clicks, so keep them in the cache. ~ Vài link chiếm phần lớn lượt bấm, nên giữ chúng trong cache.
+20.5 The write path and the read path are separate. ~ Đường ghi và đường đọc tách riêng.
+20.6 Each server takes a block of numbers and uses it alone. ~ Mỗi server lấy một khối số và dùng riêng.
+20.7 Divide by 62 again and again; the remainders are the characters. ~ Chia cho 62 liên tục; các số dư là các ký tự.
+20.8 301: the browser remembers. 302: it asks again every time. ~ 301: trình duyệt nhớ. 302: lần nào cũng hỏi lại.
+20.9 Expired link: 410 Gone. Alias taken: 409. ~ Link hết hạn: 410 Gone. Tên tự chọn đã có người dùng: 409.
+20.10 Accept only http and https, and check for dangerous links. ~ Chỉ nhận http và https, và kiểm tra link nguy hiểm.

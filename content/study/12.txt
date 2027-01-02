@@ -1,0 +1,46 @@
+@sketch An index is the index at the back of a book; a transaction is all or nothing ~ Index là mục lục cuối sách; transaction là được hết hoặc không gì cả
+cols
+[ No index ~ Không có index {r}
+search:Find "Mai" ~ Tìm "Mai" -> book:Read every page / 10 million rows ~ Đọc mọi trang / 10 triệu dòng {r}
+]
+[ B+Tree index {g}
+search:Find "Mai" ~ Tìm "Mai" -> tree:3–4 steps down / then jump to the row ~ đi xuống 3–4 bước / rồi nhảy tới dòng {g}
+]
+end
+cells: INDEX (city, age) ~ INDEX (city, age) | city {g} | city + age {g} | age alone ✗ ~ chỉ age ✗ {r}
+note Leftmost prefix: like a phone book sorted by family name, then first name. You cannot search it by first name only. ~ Tiền tố trái: như danh bạ xếp theo họ rồi tới tên. Chỉ biết tên thì không tra được.
+[ Saving safely: write the diary first ~ Lưu an toàn: ghi nhật ký trước {b}
+pen:COMMIT -> doc:WAL (log) / on disk at once ~ xuống đĩa ngay {y} -> check:"Saved" ~ "Đã lưu" {g} -> db:Tables later / after a crash, replay the log ~ Bảng ghi sau / sập thì đọc lại log
+]
+[ When one database is not enough: go in this order ~ Khi một database không đủ: đi theo thứ tự này {y}
+search:1 Fix queries ~ 1 Sửa query {g} -> bolt:2 Cache -> eye:3 Read replicas ~ 3 Bản sao để đọc -> stack:4 Partition -> globe:5 Shard / last, and hard to undo ~ cuối cùng, khó quay lại {r}
+]
+@story
+A customer page needs 2 seconds. `EXPLAIN` says "Seq Scan, 8 million rows": the database reads the whole table to find 12 orders. After `CREATE INDEX ON orders(user_id, created_at)` the same query reads about 15 pages and takes 2 ms. No new server, no cache: one line. But every INSERT now also writes to that index, so you do not add one for every column. ~ Trang khách hàng mất 2 giây. `EXPLAIN` báo "Seq Scan, 8 triệu dòng": database đọc cả bảng để tìm 12 đơn. Sau `CREATE INDEX ON orders(user_id, created_at)`, cũng câu đó chỉ đọc khoảng 15 trang và mất 2 ms. Không thêm server, không cache: một dòng lệnh. Nhưng từ đó mỗi INSERT cũng phải ghi vào index, nên không phải cột nào cũng thêm.
+@say
+Index :: It is a ==sorted B+Tree==, so a search takes 3 or 4 steps. It makes ==reads faster and writes slower==. ~ Là một ==B+Tree đã sắp thứ tự==, nên tìm chỉ mất 3 hoặc 4 bước. Nó làm ==đọc nhanh hơn và ghi chậm hơn==.
+Composite index ~ Index nhiều cột :: It works from the ==leftmost column==. Columns tested with equals go first, the range column last. ~ Nó dùng được từ ==cột trái nhất==. Cột so sánh bằng đứng trước, cột khoảng đứng sau.
+ACID :: All or nothing, rules stay true, transactions do not disturb each other, and ==committed data survives a crash thanks to the WAL==. ~ Được hết hoặc không gì cả, luật luôn đúng, các transaction không phá nhau, và ==dữ liệu đã commit sống sót qua sự cố nhờ WAL==.
+MVCC :: ==Readers do not block writers==, and writers do not block readers, because each transaction sees a snapshot. ~ ==Đọc không chặn ghi==, ghi không chặn đọc, vì mỗi transaction nhìn một bản chụp.
+Scaling ~ Mở rộng :: Queries first, then cache, read replicas, partitions, and ==sharding last==. ~ Sửa query trước, rồi cache, bản sao để đọc, partition, và ==sharding sau cùng==.
+@hook
+Phone book: family name first. Scaling: fix, cache, copy, cut, spread. ~ Danh bạ: họ đứng trước. Mở rộng: sửa, cache, chép, cắt, rải.
+@trap
+"The query is slow, so I add an index." Look at `EXPLAIN (ANALYZE, BUFFERS)` first; the index may already exist and not be used. ~ "Query chậm thì thêm index." Xem `EXPLAIN (ANALYZE, BUFFERS)` trước đã; có khi index đã có mà không được dùng.
+@keys
+12.1 ACID: all or nothing, rules kept, no interference, survives a crash. ~ ACID: hết hoặc không, giữ đúng luật, không phá nhau, sống qua sự cố.
+12.2 An index is a sorted copy of some columns with pointers to the rows. ~ Index là bản chép đã sắp thứ tự của vài cột, kèm con trỏ tới dòng.
+12.3 Partitioning cuts one table into pieces on the same server. ~ Partition cắt một bảng thành nhiều mảnh trên cùng server.
+12.4 Aurora: one writer, many readers, one shared storage, a small delay. ~ Aurora: một máy ghi, nhiều máy đọc, chung một kho, trễ một chút.
+12.5 Three or four levels are enough for millions of rows. ~ Ba bốn tầng là đủ cho hàng triệu dòng.
+12.6 (A, B, C) serves A, A+B and A+B+C, but usually not B alone. ~ (A, B, C) phục vụ A, A+B và A+B+C, nhưng thường không phục vụ riêng B.
+12.7 Log first, tables later: that is why a commit survives a crash. ~ Log trước, bảng sau: vì vậy commit sống sót khi sập.
+12.8 An update writes a new version; old readers keep seeing the old one. ~ Update ghi một phiên bản mới; người đang đọc vẫn thấy bản cũ.
+12.9 A replica is a little late: after writing, read from the primary. ~ Bản sao trễ một chút: vừa ghi xong thì đọc từ máy chính.
+12.10 Pruning skips partitions; sharding sends the query to the right server. ~ Pruning bỏ qua partition không cần; sharding gửi query tới đúng server.
+12.11 FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT. ~ FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT.
+12.12 INNER keeps matches only; LEFT keeps every row of the left table. ~ INNER chỉ giữ dòng khớp; LEFT giữ mọi dòng của bảng trái.
+12.13 Row locks are small; an UPDATE without an index may lock far more than you think. ~ Khoá dòng thì nhỏ; UPDATE không có index có thể khoá nhiều hơn bạn nghĩ.
+12.14 Every non-key column depends on the key, the whole key, and nothing but the key. ~ Mọi cột không phải khoá phụ thuộc vào khoá, toàn bộ khoá, và chỉ khoá thôi.
+12.15 Choose NoSQL by how you read the data, not by fashion. ~ Chọn NoSQL theo cách bạn đọc dữ liệu, không theo mốt.
+12.16 An index with INCLUDE can answer a query without visiting the table. ~ Index có INCLUDE trả lời được query mà không cần vào bảng.

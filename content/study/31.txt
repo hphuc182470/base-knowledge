@@ -1,0 +1,39 @@
+@sketch Draw the walls around the business, not around the technology ~ Xây tường quanh nghiệp vụ, đừng xây quanh công nghệ
+web:REST ->(port) house:Business rules / knows no Spring, no SQL ~ Luật nghiệp vụ / không biết Spring, không biết SQL {y} ->(port) db:Postgres
+note Hexagonal: everything outside is a plug. Change the database, and the middle stays the same. ~ Hexagonal: mọi thứ bên ngoài là phích cắm. Đổi database thì phần giữa vẫn nguyên.
+cols
+[ CQRS: two paths ~ CQRS: hai đường {b}
+pen:Write model / strict rules ~ luật chặt {y}
+eye:Read model / ready to show ~ sẵn để hiển thị {b}
+]
+[ Event sourcing: keep the story ~ Event sourcing: giữ cả câu chuyện {p}
+list:+100, -30, +50 -> money:Balance 120 / computed from events ~ Số dư 120 / tính từ sự kiện {p}
+]
+[ Strangler fig: piece by piece ~ Strangler fig: thay từng phần {g}
+funnel:Proxy in front ~ Proxy phía trước -> box:New parts grow, the old one shrinks ~ Phần mới lớn dần, phần cũ nhỏ dần {g}
+]
+end
+[ Where to begin ~ Bắt đầu từ đâu {y}
+house:Modular monolith / one app, clear walls inside ~ một app, tường rõ bên trong {g} ->(a real reason ~ có lý do thật) stack:Microservices / own team, own load, own release ~ đội riêng, tải riêng, lịch ra bản riêng
+]
+@story
+A team of four starts with nine microservices "to be ready to scale". Each new field now means changing three services, three deployments, and one meeting. A year later they merge them into one application with clear modules and ship twice as fast. Two years after that, only the image module is split out, because it really needs different machines. Walls first, separate houses later. ~ Một nhóm bốn người bắt đầu với chín microservice "để sẵn sàng mở rộng". Giờ thêm một trường là sửa ba service, deploy ba lần và họp một buổi. Một năm sau họ gộp lại thành một ứng dụng có module rõ ràng và ra tính năng nhanh gấp đôi. Hai năm sau nữa, chỉ module xử lý ảnh được tách ra, vì nó thật sự cần máy khác. Xây tường trước, tách nhà sau.
+@say
+Where I start ~ Tôi bắt đầu từ đâu :: With a ==modular monolith==. I split a service only for a real reason: another team, another load, another release rhythm. ~ Với ==modular monolith==. Tôi chỉ tách service khi có lý do thật: đội khác, tải khác, nhịp ra bản khác.
+Hexagonal :: The ==business is in the middle== and talks to the outside through interfaces, so I can test it without a database. ~ ==Nghiệp vụ ở giữa== và nói với bên ngoài qua interface, nên tôi test được mà không cần database.
+CQRS :: ==Separate models for writing and reading.== It does not need two databases or event sourcing. ~ ==Tách model ghi và model đọc.== Không bắt buộc hai database hay event sourcing.
+Event sourcing :: I store ==what happened, not only the result==. Good for audit, but harder to change and query. ~ Lưu ==điều đã xảy ra, không chỉ kết quả==. Tốt cho kiểm toán, nhưng khó sửa và khó truy vấn hơn.
+Old system ~ Hệ thống cũ :: ==Strangler fig==: put a proxy in front and move one function at a time, instead of a big rewrite. ~ ==Strangler fig==: đặt proxy phía trước và chuyển từng chức năng, thay vì viết lại tất cả.
+@hook
+Walls first, houses later. ~ Xây tường trước, tách nhà sau.
+@trap
+"Microservices are the modern way, so we start there." Without a clear business and good automation you get a distributed monolith. ~ "Microservice là hiện đại nên bắt đầu từ đó." Chưa rõ nghiệp vụ và chưa tự động hoá tốt thì bạn nhận về một monolith phân tán.
+@keys
+31.1 Layered: business depends on the database. Hexagonal: the database depends on the business. ~ Layered: nghiệp vụ phụ thuộc database. Hexagonal: database phụ thuộc nghiệp vụ.
+31.2 One model for changing data, another for showing it. ~ Một model để sửa dữ liệu, một model để hiển thị.
+31.3 State is the sum of all events, like a bank statement. ~ Trạng thái là tổng của mọi sự kiện, như sao kê ngân hàng.
+31.4 Put a proxy in front, move one function, check, repeat. ~ Đặt proxy phía trước, chuyển một chức năng, kiểm tra, lặp lại.
+31.5 L4 looks at address and port; L7 reads the HTTP request. ~ L4 nhìn địa chỉ và cổng; L7 đọc request HTTP.
+31.6 The closer the cache is to the user, the faster, and the harder to clear. ~ Cache càng gần người dùng càng nhanh, và càng khó xoá.
+31.7 Reverse proxy forwards, gateway also checks, BFF prepares data for one kind of client. ~ Reverse proxy chuyển tiếp, gateway kiểm tra thêm, BFF chuẩn bị dữ liệu cho một loại client.
+31.8 If one feature needs three services deployed together, the walls are in the wrong place. ~ Nếu một tính năng cần deploy ba service cùng lúc thì tường đang đặt sai chỗ.

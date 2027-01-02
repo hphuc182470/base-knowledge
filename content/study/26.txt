@@ -1,0 +1,22 @@
+@sketch For each value decide: throw all away, or make the count right ~ Với mỗi giá trị hãy quyết định: bỏ hết, hay làm cho đủ số lần
+list:1, 1, 3, 4, 4, 4 -> hash:Count ~ Đếm {y} -> scale:Choose the cheaper ~ Chọn cách rẻ hơn -> flag:Add up ~ Cộng lại {g}
+cells: value X ~ giá trị X | 1 | 3 | 4
+cells: appears ~ xuất hiện | 2 | 1 | 3
+cells: remove ~ bớt | 1 {g} | 1 {g} | 3
+cells: add ~ thêm | – | 2 | 1 {g}
+cells: cost ~ chi phí | 1 {y} | 1 {y} | 1 {y}
+note Total 3 operations. Each value is independent, so the cheapest choices simply add up. ~ Tổng 3 thao tác. Mỗi giá trị độc lập, nên cứ cộng các lựa chọn rẻ nhất.
+@story
+The rule is: the number 4 must stand in the room with exactly four people wearing "4". There are three of them. Either one more joins (cost 1), or all three go home (cost 3). One more joins. The number 3 is alone: two more must join (cost 2) or this one goes home (cost 1). Go home. Nobody wearing 3 cares what the 4s do, so you decide for each number separately. ~ Luật là: số 4 phải có đúng bốn người mặc áo "4" trong phòng. Hiện có ba. Hoặc thêm một người (giá 1), hoặc cả ba về nhà (giá 3). Thêm một người. Số 3 chỉ có một mình: phải thêm hai người (giá 2) hoặc người này về (giá 1). Về nhà. Người mặc áo 3 không quan tâm nhóm áo 4 làm gì, nên quyết định riêng cho từng số.
+@say
+Ask first ~ Hỏi trước :: "May I ==add numbers, or only remove== them? Is an empty array fine?" ~ "Tôi được ==thêm số, hay chỉ được bớt==? Mảng rỗng có hợp lệ không?"
+Count ~ Đếm :: "I ==count each value== with a map, O(N)." ~ "Tôi ==đếm mỗi giá trị== bằng map, O(N)."
+Too few ~ Thiếu :: "If the count is smaller than X, the cost is the ==smaller of count and X − count==." ~ "Nếu số lần nhỏ hơn X, chi phí là ==số nhỏ hơn giữa số lần và X − số lần==."
+Too many ~ Thừa :: "If the count is larger, I ==remove count − X==." ~ "Nếu số lần lớn hơn, tôi ==bớt số lần − X==."
+Why it is right ~ Vì sao đúng :: "Values are ==independent==, so I can add the cheapest choices." ~ "Các giá trị ==độc lập==, nên cộng các lựa chọn rẻ nhất là được."
+@hook
+Count, compare, take the cheaper, add up. ~ Đếm, so, lấy cái rẻ, cộng lại.
+@trap
+Writing code before asking whether adding is allowed. ~ Viết code trước khi hỏi có được thêm số hay không.
+@keys
+26.1 1: remove one. 3: remove it. 4: add one. Total 3. ~ 1: bớt một. 3: bỏ đi. 4: thêm một. Tổng 3.

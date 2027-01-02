@@ -34,6 +34,10 @@ VI = {
     "rv_lead": "Thẻ nhớ được thì lâu mới hỏi lại, thẻ quên thì hỏi lại sớm. Tiến độ lưu ngay trên trình duyệt này.",
     "rv_part": "Ôn phần", "rv_all": "Tất cả", "rv_desc": "Thẻ ghi nhớ theo từng chương.",
     "rv_nojs": 'Trang ôn tập cần JavaScript. Mỗi chương cũng có mục "Tự kiểm tra" ở cuối.',
+    "sk": "Bức tranh lớn.", "story": "Ví dụ dễ nhớ", "script": "Kịch bản phỏng vấn", "script_hint": "Đọc thành tiếng hai lần. Rồi che câu trả lời, nhìn chữ gợi nhớ và tự nói lại.",
+    "hide": "Che câu trả lời", "hook": "Mẹo nhớ:", "trap": "Đừng nói:", "script_url": "phong-van.html", "nav_script": "Kịch bản phỏng vấn",
+    "sheet_open": "Mở cả chương", "sheet_lead": "Mọi kịch bản ở một chỗ, để ôn nhanh trước buổi phỏng vấn. Mở một chương, che câu trả lời rồi nói thành tiếng.",
+    "how": "Cách học để nhớ lâu", "how_steps": ["<b>Xem hình trước.</b> Hai phút nhìn bức tranh lớn và đọc ví dụ. Chưa cần hiểu hết.", "<b>Đọc dòng tô vàng.</b> Mỗi mục có đúng một câu cần nhớ. Chỗ nào chưa rõ thì đọc tiếp phần bên dưới.", "<b>Gấp lại và nói.</b> Cuối chương, che câu trả lời rồi tự nói. Tự nhớ lại giúp nhớ lâu hơn đọc lại.", "<b>Gặp lại sau vài ngày.</b> Mở trang Ôn tập hôm sau, ba ngày sau, một tuần sau."],
     "switch": "English", "switch_label": "Read this page in English",
 }
 EN = {
@@ -71,6 +75,10 @@ EN = {
     "rv_lead": "Cards you remember come back later; cards you forget come back soon. Your progress is saved in this browser.",
     "rv_part": "Review", "rv_all": "Everything", "rv_desc": "Flashcards for every chapter.",
     "rv_nojs": 'The review page needs JavaScript. Every chapter also has "Check yourself" at the end.',
+    "sk": "The big picture.", "story": "An example to remember", "script": "Interview script", "script_hint": "Read it aloud twice. Then hide the answers, look at the cue words, and say it yourself.",
+    "hide": "Hide the answers", "hook": "Memory hook:", "trap": "Do not say:", "script_url": "interview.html", "nav_script": "Interview script",
+    "sheet_open": "Open the full chapter", "sheet_lead": "Every script in one place, for a quick revision before the interview. Open a chapter, hide the answers, and say them aloud.",
+    "how": "How to study so it stays", "how_steps": ["<b>Look first.</b> Spend two minutes on the big picture and the example. You do not need to understand all of it yet.", "<b>Read the highlighted lines.</b> Each section has exactly one sentence to remember. Where it is unclear, read the details below it.", "<b>Close it and speak.</b> At the end of the chapter, hide the answers and say them yourself. Recalling makes it stay longer than re-reading.", "<b>Meet it again.</b> Open the Review page the next day, three days later, and a week later."],
     "switch": "Tiếng Việt", "switch_label": "Đọc trang này bằng tiếng Việt",
 }
 assert VI.keys() == EN.keys()

@@ -1,0 +1,52 @@
+@sketch OAuth2 is a hotel key card: you get a limited key, never the master key ~ OAuth2 là thẻ phòng khách sạn: bạn nhận chìa có giới hạn, không bao giờ nhận chìa tổng
+lanes: user:You ~ Bạn | phone:App | shield:Login server ~ Server đăng nhập | server:API
+1>2 Log in ~ Đăng nhập
+2>3 send to login + challenge ~ chuyển tới đăng nhập + challenge
+1>3 password (the app never sees it) ~ mật khẩu (app không hề thấy)
+3>2 a short code ~ một mã ngắn
+2>3 code + verifier (PKCE) ~ mã + verifier (PKCE)
+3>2 access token + ID token
+2>4 access token
+@4 checks the signature, then the owner ~ kiểm chữ ký, rồi kiểm chủ sở hữu {g}
+note A thief who steals the code cannot use it: only the real app knows the verifier. That is PKCE. ~ Kẻ trộm lấy được mã cũng không dùng được: chỉ app thật biết verifier. Đó là PKCE.
+cols
+[ Access token {y}
+key:For the API / what you may do ~ cho API / được làm gì
+]
+[ ID token {b}
+user:For the app / who you are ~ cho app / bạn là ai
+]
+[ Refresh token {p}
+refresh:Gets a new access token / guard it well ~ lấy access token mới / giữ thật kỹ
+]
+end
+cols
+[ Passwords ~ Mật khẩu {g}
+lock:Argon2id, bcrypt / slow on purpose ~ cố ý chậm
+]
+[ Secrets ~ Bí mật {g}
+shield:Secret store / never in Git ~ kho bí mật / không bao giờ trong Git
+]
+[ SQL {g}
+db:Parameters ? / never join strings ~ tham số ? / không nối chuỗi
+]
+end
+@story
+A photo-printing site wants your Google photos. In the old days you gave it your Google password: it could read your mail too, for ever. With OAuth2 you log in at Google, Google asks "allow this site to see your photos?", and the site gets a token for photos only, for one hour. You can take it back at any time, and your password was never shared. ~ Một trang in ảnh muốn lấy ảnh Google của bạn. Ngày xưa bạn đưa nó mật khẩu Google: nó đọc được cả mail, mãi mãi. Với OAuth2, bạn đăng nhập ở Google, Google hỏi "cho trang này xem ảnh không?", và trang đó nhận một token chỉ cho ảnh, trong một giờ. Bạn rút lại lúc nào cũng được, và mật khẩu chưa bao giờ bị chia sẻ.
+@say
+OAuth2 and OIDC ~ OAuth2 và OIDC :: ==OAuth2== gives an app permission to act for a user. ==OIDC== adds an ID token that says who the user is. ~ ==OAuth2== cho một app quyền làm thay người dùng. ==OIDC== thêm ID token cho biết người dùng là ai.
+Which flow ~ Chọn luồng nào :: With users: ==Authorization Code with PKCE==. Between services: ==Client Credentials==. ~ Có người dùng: ==Authorization Code kèm PKCE==. Giữa các service: ==Client Credentials==.
+JWT :: It is ==signed, not encrypted==, so I put no secrets in it. I check signature, expiry, issuer and audience. ~ Nó được ==ký, không được mã hoá==, nên tôi không để bí mật trong đó. Tôi kiểm tra chữ ký, hạn, issuer và audience.
+Top risk ~ Rủi ro số một :: ==Broken access control==: the API checks that you are logged in but not that the data is yours. ~ ==Broken access control==: API kiểm tra bạn đã đăng nhập nhưng không kiểm tra dữ liệu có phải của bạn.
+Passwords and secrets ~ Mật khẩu và bí mật :: I hash passwords with ==Argon2id or bcrypt== and keep secrets in a ==secret store==, never in Git. ~ Tôi băm mật khẩu bằng ==Argon2id hoặc bcrypt== và để bí mật trong ==kho bí mật==, không bao giờ trong Git.
+@hook
+Access token = the key. ID token = the name badge. Refresh token = the key machine. ~ Access token = chìa khoá. ID token = thẻ tên. Refresh token = máy làm chìa.
+@trap
+"The JWT is encrypted, so it is safe to put data in it." Anyone can read its contents; the signature only stops changes. ~ "JWT được mã hoá nên để dữ liệu trong đó an toàn." Ai cũng đọc được nội dung; chữ ký chỉ chặn việc sửa.
+@keys
+32.1 The code travels through the browser; the token does not. ~ Mã đi qua trình duyệt; token thì không.
+32.2 Three parts: header, data, signature. Readable by anyone, changeable by nobody. ~ Ba phần: header, dữ liệu, chữ ký. Ai cũng đọc được, không ai sửa được.
+32.3 In mTLS both sides show a certificate, not only the server. ~ Trong mTLS cả hai bên đều trình chứng chỉ, không chỉ server.
+32.4 Never mix user input into code: use parameters for SQL and escape output for HTML. ~ Đừng trộn dữ liệu người dùng vào code: SQL dùng tham số, HTML thì escape.
+32.5 No secret in code, Git or logs. ~ Không để bí mật trong code, Git hay log.
+32.6 The top risk is still broken access control: check the owner of every object. ~ Rủi ro đứng đầu vẫn là broken access control: kiểm tra chủ của từng đối tượng.

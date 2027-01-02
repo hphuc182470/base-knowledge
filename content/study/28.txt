@@ -1,0 +1,34 @@
+@sketch First evidence, then restart ~ Bằng chứng trước, khởi động lại sau
+warn:RAM keeps climbing ~ RAM cứ tăng {r} -> plug:Take the pod out of traffic ~ Rút pod khỏi traffic {y} -> flask:Collect evidence / heap dump, JFR ~ Lấy bằng chứng / heap dump, JFR {b} -> refresh:Restart ~ Khởi động lại -> search:Find who holds it ~ Tìm ai đang giữ {g}
+cols
+[ Heap dump: a photo ~ Heap dump: một tấm ảnh {b}
+eye:Who is in memory now? ~ Ai đang ở trong bộ nhớ?
+warn:Pauses the app; holds real user data ~ App bị dừng; có dữ liệu thật của user {n}
+]
+[ JFR: a video ~ JFR: một đoạn phim {g}
+play:What happened over time? / CPU, GC, locks ~ Chuyện gì đã xảy ra? / CPU, GC, khoá
+check:About 1% cost, leave it on ~ Tốn khoảng 1%, cứ bật luôn {n}
+]
+end
+[ Following the leak ~ Lần theo chỗ leak {y}
+eye:Dump 1 ->(30 minutes later ~ 30 phút sau) eye:Dump 2 -> chart:What grew? ~ Cái gì tăng? {y} -> tree:Dominator tree / who keeps it alive ~ ai giữ nó sống -> pin:GC Root / the guilty static Map ~ cái Map static có tội {r}
+]
+note Usual suspects: a cache with no limit, a ThreadLocal never removed, a listener never taken off. ~ Thủ phạm quen thuộc: cache không giới hạn, ThreadLocal không remove, listener không gỡ.
+@story
+Every three days a service runs out of memory and the team restarts it. The restart also deletes the evidence, so nobody learns why. This time they take one pod out of traffic and save two heap dumps 30 minutes apart. `UserSession` grew from 40,000 to 65,000 objects, and the dominator tree shows them all inside one static `HashMap` used as a cache. Adding a size limit and a TTL ends the problem. ~ Cứ ba ngày một service hết bộ nhớ và cả nhóm khởi động lại. Khởi động lại cũng xoá luôn bằng chứng, nên không ai biết vì sao. Lần này họ rút một pod khỏi traffic và lưu hai heap dump cách nhau 30 phút. `UserSession` tăng từ 40.000 lên 65.000 object, và dominator tree cho thấy tất cả nằm trong một `HashMap` static dùng làm cache. Thêm giới hạn kích thước và TTL là hết.
+@say
+First step ~ Bước đầu :: I ==collect evidence before restarting==: take the pod out of traffic, then a heap dump and a JFR recording. ~ Tôi ==lấy bằng chứng trước khi khởi động lại==: rút pod khỏi traffic, rồi lấy heap dump và bản ghi JFR.
+Leak or not ~ Có leak không :: If used memory ==after a Full GC keeps rising==, it is a leak. ~ Nếu bộ nhớ đã dùng ==sau Full GC cứ tăng dần== thì là leak.
+Finding it ~ Tìm ra nó :: I compare ==two heap dumps==, open the ==dominator tree== and follow the path to the GC Root. ~ Tôi so ==hai heap dump==, mở ==dominator tree== và lần đường tới GC Root.
+JFR :: It records CPU, GC, locks and I/O for about ==1% overhead==, so it can run in production all the time. ~ Nó ghi CPU, GC, khoá và I/O với chi phí khoảng ==1%==, nên có thể chạy suốt trên production.
+Care ~ Cẩn thận :: A heap dump ==pauses the app and contains user data==, so I store it in a protected place. ~ Heap dump ==làm app dừng và chứa dữ liệu người dùng==, nên tôi lưu ở nơi được bảo vệ.
+@hook
+Photo (heap dump) shows who is there. Video (JFR) shows what happened. ~ Ảnh (heap dump) cho biết ai ở đó. Phim (JFR) cho biết chuyện gì đã xảy ra.
+@trap
+"I just restart it." That hides the cause and the problem returns. ~ "Tôi chỉ việc khởi động lại." Làm vậy là giấu nguyên nhân, và lỗi sẽ quay lại.
+@keys
+28.1 JFR can start with the app or be attached with `jcmd`, with no restart. ~ JFR bật cùng app hoặc gắn vào bằng `jcmd`, không cần khởi động lại.
+28.2 An endpoint that starts JFR must be for administrators only. ~ Endpoint bật JFR chỉ được dành cho quản trị viên.
+28.3 Isolate the pod, dump, restart, then analyse. ~ Cô lập pod, lấy dump, khởi động lại, rồi phân tích.
+28.4 Write the file inside the pod, copy it out, then open it on your laptop. ~ Ghi file trong pod, chép ra ngoài, rồi mở trên máy bạn.
+28.5 Turn on the automatic heap dump before you need it. ~ Bật tự ghi heap dump trước khi bạn cần tới nó.

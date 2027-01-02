@@ -1,0 +1,48 @@
+@sketch An ORM writes the SQL for you, so always ask: how many queries? ~ ORM viết SQL thay bạn, nên luôn hỏi: bao nhiêu câu query?
+doc:Your objects ~ Object của bạn -> gear:Hibernate / makes the SQL ~ tạo SQL {y} -> plug:JDBC / sends it ~ gửi đi -> db:Database {b}
+cols
+[ N+1: one trip per order ~ N+1: mỗi đơn một chuyến {r}
+list:1 query: 100 orders ~ 1 query: 100 đơn -> users:100 more queries / the items of each order ~ 100 query nữa / món của từng đơn {r}
+bars: 101 trips ~ 101 chuyến=60 {r}
+]
+[ The fix: one trip for all ~ Cách chữa: một chuyến cho tất cả {g}
+box:LEFT JOIN FETCH / or a batch size ~ hoặc batch size {g} -> check:1 query
+bars: 1 trip ~ 1 chuyến=6 {g}
+]
+end
+[ Two people edit the same row ~ Hai người sửa cùng một dòng {y}
+cols
+[ Optimistic: check at the end ~ Lạc quan: kiểm tra ở cuối {b}
+eye:Read version 5 ~ Đọc version 5 -> pen:UPDATE … WHERE version is 5 ~ UPDATE … WHERE version là 5 -> warn:0 rows: someone was faster, retry ~ 0 dòng: có người nhanh hơn, thử lại {y}
+]
+[ Pessimistic: lock at the start ~ Bi quan: khoá từ đầu {p}
+lock:SELECT … FOR UPDATE -> clock:Others wait ~ Người khác chờ -> unlock:COMMIT frees it ~ COMMIT mở khoá
+]
+[ One conditional UPDATE ~ Một câu UPDATE có điều kiện {g}
+bolt:stock - 1 WHERE stock > 0 -> check:1 row: you got it / 0 rows: sold out ~ 1 dòng: mua được / 0 dòng: hết hàng {g}
+]
+end
+]
+@story
+An order list opens in 50 ms on your laptop with 5 orders and takes 4 seconds in production with 500. The log shows why: 1 query for the orders, then 500 small ones, one per customer name. Each takes 8 ms, and 500 × 8 ms = 4 seconds. One `LEFT JOIN FETCH` turns 501 queries into one. ~ Danh sách đơn mở trong 50 ms trên máy bạn với 5 đơn, và mất 4 giây trên production với 500 đơn. Log cho biết vì sao: 1 query lấy đơn, rồi 500 query nhỏ, mỗi cái lấy tên một khách. Mỗi cái 8 ms, và 500 × 8 ms = 4 giây. Một câu `LEFT JOIN FETCH` biến 501 query thành một.
+@say
+Layers ~ Các tầng :: JPA is the ==standard==, Hibernate is the ==implementation==, and JDBC sends the SQL. ~ JPA là ==chuẩn==, Hibernate là ==bản hiện thực==, và JDBC gửi SQL đi.
+N+1 :: One query for the list and ==one more for each row==. I fix it with a ==fetch join, an entity graph, a batch size or a DTO query==. ~ Một query lấy danh sách và ==thêm một query cho mỗi dòng==. Tôi chữa bằng ==fetch join, entity graph, batch size hoặc query ra DTO==.
+Which lock ~ Chọn khoá nào :: ==Optimistic== when conflicts are rare, ==pessimistic== when many people fight for the same row, and ==one conditional UPDATE== when the rule fits in the WHERE. ~ ==Lạc quan== khi hiếm khi đụng nhau, ==bi quan== khi nhiều người tranh một dòng, và ==một câu UPDATE có điều kiện== khi luật viết được trong WHERE.
+Loading ~ Cách nạp :: Everything ==LAZY== by default, then I fetch what each use case needs. ~ Mọi quan hệ để ==LAZY==, rồi mỗi chức năng tự lấy thứ nó cần.
+Pool size ~ Cỡ pool :: A ==small pool is usually faster==. I start at 10 to 20 connections and measure. ~ ==Pool nhỏ thường nhanh hơn==. Tôi bắt đầu với 10 đến 20 connection rồi đo.
+@hook
+Rare fight: version. Big fight: lock. Simple rule: one UPDATE. ~ Ít tranh: version. Tranh nhiều: khoá. Luật đơn giản: một câu UPDATE.
+@trap
+"EAGER fixes N+1." EAGER only decides when to load. `findAll()` can still send N extra queries. ~ "EAGER chữa được N+1." EAGER chỉ quyết định khi nào nạp. `findAll()` vẫn có thể bắn thêm N query.
+@keys
+10.1 JPA is the rule book, Hibernate plays the game, JDBC carries the ball. ~ JPA là luật chơi, Hibernate là người chơi, JDBC mang bóng.
+10.2 One query for the list plus one per row: count the queries in the log. ~ Một query cho danh sách cộng mỗi dòng một query: hãy đếm query trong log.
+10.3 Optimistic checks a version at the end; pessimistic locks at the start. ~ Lạc quan kiểm tra version ở cuối; bi quan khoá từ đầu.
+10.4 Your code talks to JPA; Hibernate and JDBC do the work below. ~ Code của bạn nói với JPA; Hibernate và JDBC làm việc bên dưới.
+10.5 Managed entities save themselves at commit; detached ones do not. ~ Entity đang managed tự lưu khi commit; đã detached thì không.
+10.6 A fetch join brings parents and children home in one trip. ~ Fetch join đưa cha và con về trong một chuyến.
+10.7 Optimistic: the slower one must retry. Pessimistic: the slower one must wait. ~ Lạc quan: người chậm phải thử lại. Bi quan: người chậm phải chờ.
+10.8 LazyInitializationException: you touched a lazy field after the session closed. ~ LazyInitializationException: bạn chạm vào field lazy sau khi session đã đóng.
+10.9 Start from cores × 2 + disks, then measure. ~ Bắt đầu từ số core × 2 + số đĩa, rồi đo.
+10.10 With paging, fetch the page of ids first, then the details. ~ Có phân trang thì lấy trang id trước, rồi lấy chi tiết.

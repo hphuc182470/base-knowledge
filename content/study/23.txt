@@ -1,0 +1,31 @@
+@sketch Same skeleton, different contested thing ~ Cùng bộ khung, khác thứ bị tranh giành
+list:Same bones ~ Khung chung -> clock:Hold + TTL ~ Giữ + TTL {y} + key:Idempotency {y} + queue:Outbox {y} + scale:Reconcile ~ Đối soát {y}
+cols
+[ Flight ~ Vé máy bay {b}
+plane:Seats of a class / a counter per flight ~ Số ghế của hạng / mỗi chuyến một bộ đếm {b}
+]
+[ Hotel ~ Khách sạn {g}
+bed:Room type and night / all nights or none ~ Loại phòng và đêm / đủ mọi đêm hoặc không {g}
+]
+[ Parking ~ Bãi xe {p}
+car:Spot and time range / ranges may not overlap ~ Chỗ và khoảng giờ / không được chồng nhau {p}
+]
+[ URL shortener ~ Rút gọn link {n}
+link:Nothing is contested / cache and codes ~ Không tranh gì / cache và mã
+]
+end
+chat:New problem ~ Đề mới -> search:1 What do people fight for? ~ 1 Người ta tranh thứ gì? {y} -> scale:2 May we oversell? ~ 2 Có được bán vượt? {y} -> gear:3 Swap one mechanism ~ 3 Thay một cơ chế {g}
+@story
+You prepared the flight problem and the interviewer says "design cinema booking". Do not start from zero. Ask: what do people fight for? A numbered seat for one show. May it be oversold? Never. So it is the flight problem with exact seats: a set of taken seats instead of a counter. Hold, pay, confirm, outbox and reconciliation stay the same. You reuse 80% and explain the 20% that changes. ~ Bạn ôn bài vé máy bay và người phỏng vấn nói "thiết kế đặt vé xem phim". Đừng bắt đầu từ số không. Hỏi: người ta tranh thứ gì? Một ghế có số trong một suất chiếu. Có được bán vượt không? Không bao giờ. Vậy đây là bài vé máy bay với ghế cụ thể: dùng tập ghế đã có người thay cho bộ đếm. Giữ chỗ, trả tiền, xác nhận, outbox, đối soát vẫn như cũ. Bạn dùng lại 80% và giải thích 20% thay đổi.
+@say
+First question ~ Câu đầu :: "==What is the contested unit==: a seat, a room-night, or a time range?" ~ "==Đơn vị bị tranh giành là gì==: một ghế, một đêm phòng, hay một khoảng giờ?"
+Second question ~ Câu hai :: "==Is overselling allowed==? That decides the data model." ~ "==Có được bán vượt không==? Điều đó quyết định mô hình dữ liệu."
+Reuse ~ Dùng lại :: "The rest I know: ==hold with expiry, idempotency, outbox, reconciliation==." ~ "Phần còn lại tôi đã biết: ==giữ chỗ có hạn, idempotency, outbox, đối soát=="
+Switch ~ Chuyển đề :: "This is ==like the flight problem==. The difference is …, so I replace … with …" ~ "Bài này ==giống bài vé máy bay==. Khác ở …, nên tôi thay … bằng …"
+@hook
+Who fights for what, and may we sell too many? ~ Ai tranh thứ gì, và có được bán lố không?
+@trap
+Repeating a prepared answer without saying what is different this time. ~ Đọc lại bài đã thuộc mà không nói lần này khác gì.
+@keys
+23.1 Two questions place any new problem: what is contested, and may it be oversold? ~ Hai câu hỏi định vị mọi đề mới: tranh thứ gì, và có được bán vượt không?
+23.2 "It is like …, the difference is …, so I replace …" ~ "Nó giống …, khác ở …, nên tôi thay …"

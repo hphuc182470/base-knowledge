@@ -1,0 +1,38 @@
+@sketch Parking sells a piece of time: two pieces may not overlap on the same spot ~ Bãi xe bán một khoảng thời gian: hai khoảng không được chồng nhau trên cùng một chỗ
+cells: Time ~ Giờ | 13 | 14 | 15 | 16 | 17
+cells: Spot A7, car 1 ~ Chỗ A7, xe 1 | ● {g} | ● {g} | – | – | –
+cells: Spot A7, car 2 ~ Chỗ A7, xe 2 | – | ✗ {r} | ✗ {r} | – | –
+cells: Spot A7, car 3 ~ Chỗ A7, xe 3 | – | – | ✓ {b} | ✓ {b} | –
+note Overlap test: start1 < end2 AND start2 < end1. Car 2 overlaps car 1 at 14:00, car 3 starts exactly when car 1 leaves. ~ Chồng nhau khi: start1 < end2 AND start2 < end1. Xe 2 chồng xe 1 lúc 14:00, xe 3 vào đúng lúc xe 1 ra.
+cols
+[ Look, then insert ~ Xem rồi mới thêm {r}
+eye:Both see "free" ~ Cả hai thấy "trống" -> car:Both insert ~ Cả hai thêm vào {r}
+]
+[ The database refuses ~ Database tự từ chối {g}
+shield:EXCLUDE constraint / UNIQUE for time ranges ~ EXCLUDE / như UNIQUE cho khoảng thời gian {g} -> cross:The second insert fails ~ Lần thêm thứ hai bị lỗi
+]
+[ Near me ~ Gần tôi {b}
+pin:PostGIS + GiST / search by distance ~ tìm theo khoảng cách {b}
+]
+end
+@story
+Spot A7 is taken from 13:00 to 15:00. Minh wants 14:30 to 16:00. The two times share half an hour, so the answer is no. Hoa wants 15:00 to 17:00: she arrives exactly when the first car leaves, and that is fine, because the end moment belongs to the next car. Two apps checking at the same second would both say "free" to Minh and Nam. The database rule does not get tired and does not look twice: the second insert is simply refused. ~ Chỗ A7 đã có xe từ 13:00 đến 15:00. Minh muốn 14:30 đến 16:00. Hai khoảng trùng nhau nửa giờ, nên không được. Hoa muốn 15:00 đến 17:00: Hoa tới đúng lúc xe đầu rời đi, và như vậy ổn, vì thời điểm kết thúc thuộc về xe sau. Hai app kiểm tra cùng một giây sẽ đều báo "trống" cho cả Minh và Nam. Luật trong database thì không mệt và không cần xem lại: lần thêm thứ hai bị từ chối.
+@say
+What is special ~ Điểm đặc biệt :: Time is ==continuous==. The question is whether ==two ranges overlap on one spot==. ~ Thời gian ==liên tục==. Câu hỏi là ==hai khoảng có chồng nhau trên một chỗ không==.
+The test ~ Điều kiện :: They overlap when ==start1 < end2 and start2 < end1==. ~ Chồng nhau khi ==start1 < end2 và start2 < end1==.
+The guard ~ Chốt chặn :: A PostgreSQL ==exclusion constraint==: like UNIQUE, but for ranges. It ignores cancelled bookings. ~ ==Exclusion constraint== của PostgreSQL: như UNIQUE nhưng cho khoảng. Nó bỏ qua đơn đã huỷ.
+Finding a spot ~ Tìm chỗ :: ==`FOR UPDATE SKIP LOCKED`== gives each customer a different free spot without waiting. ~ ==`FOR UPDATE SKIP LOCKED`== đưa mỗi khách một chỗ trống khác nhau mà không phải chờ.
+Near me ~ Gần tôi :: ==PostGIS with a GiST index== is enough; no extra search system. ~ ==PostGIS với index GiST== là đủ; không cần hệ thống tìm kiếm riêng.
+@hook
+One starts before the other ends, both ways: overlap. ~ Cái này bắt đầu trước khi cái kia kết thúc, đúng cả hai chiều: chồng nhau.
+@trap
+"I SELECT first, and INSERT if it is free." Two people can both see it free. ~ "Tôi SELECT trước, trống thì INSERT." Hai người có thể cùng thấy trống.
+@keys
+19.1 Hotel counts nights; parking cuts time anywhere. ~ Khách sạn đếm đêm; bãi xe cắt thời gian ở bất kỳ đâu.
+19.2 Hourly buckets are simple, but waste time at both ends. ~ Chia theo giờ thì đơn giản, nhưng phí thời gian ở hai đầu.
+19.3 The exclusion constraint is UNIQUE for time ranges. ~ Exclusion constraint là UNIQUE cho khoảng thời gian.
+19.4 Round the start down and the end up. ~ Làm tròn giờ vào xuống, giờ ra lên.
+19.5 Same spot and overlapping time: the database says no. ~ Cùng chỗ và chồng giờ: database từ chối.
+19.6 SKIP LOCKED: if somebody is looking at this spot, take the next one. ~ SKIP LOCKED: có người đang giữ chỗ này thì lấy chỗ kế.
+19.7 The query must use the same expression as the index. ~ Câu query phải dùng đúng biểu thức của index.
+19.8 PostgreSQL 18 has a shorter form, but it cannot skip cancelled bookings. ~ PostgreSQL 18 có cách viết ngắn hơn, nhưng không bỏ qua được đơn đã huỷ.

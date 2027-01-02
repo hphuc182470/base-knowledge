@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 site/
+draft/
 
 # Tiến độ học của riêng bạn (app.py)
 progress.json*

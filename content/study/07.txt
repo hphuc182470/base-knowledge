@@ -1,0 +1,44 @@
+@sketch Three ways threads hurt each other, and the tool for each ~ Ba kiểu thread làm hại nhau, và công cụ cho từng kiểu
+cols
+[ 1. They overwrite ~ 1. Ghi đè nhau {r}
+users:A and B read 5 ~ A và B cùng đọc 5 -> pen:Both write 6 ~ Cả hai ghi 6 -> cross:One +1 is lost ~ Mất một lần +1 {r}
+note Tool: `AtomicInteger`, `synchronized` ~ Công cụ: `AtomicInteger`, `synchronized`
+]
+[ 2. They do not see ~ 2. Không thấy nhau {r}
+user:A sets stop = true ~ A đặt stop = true -> eye:B still sees false ~ B vẫn thấy false -> refresh:B never stops ~ B không bao giờ dừng {r}
+note Tool: `volatile` ~ Công cụ: `volatile`
+]
+[ 3. They wait forever ~ 3. Chờ nhau mãi {r}
+lock:A holds 1, wants 2 ~ A giữ 1, cần 2 <-> lock:B holds 2, wants 1 ~ B giữ 2, cần 1 -> stop:Deadlock {r}
+note Tool: take locks in the same order ~ Công cụ: lấy khoá theo cùng thứ tự
+]
+end
+[ A thread pool is a restaurant ~ Thread pool là một nhà hàng {y}
+users:New task ~ Việc mới ->(1 free seat at core? ~ 1 còn chỗ core?) user:Core threads / 5 regular cooks ~ 5 đầu bếp chính {g} ->(2 all busy ~ 2 bận hết) queue:Queue / 100 wait ~ 100 chờ {y} ->(3 queue full ~ 3 hàng đầy) users:Up to max / 5 extra cooks ~ Tăng tới max / thêm 5 đầu bếp {b} ->(4 all full ~ 4 đầy hết) cross:Reject ~ Từ chối {r}
+]
+@story
+Two people withdraw from the same account of 100 at the same second. Both threads read 100, both subtract 80, both write 20. The bank gave out 160. The code is correct for one person and wrong for two. Make "read, check, subtract, write" one step (a lock, or one SQL `UPDATE … WHERE balance >= 80`), and the second person is refused. ~ Hai người cùng rút từ một tài khoản có 100 trong cùng một giây. Cả hai thread đọc 100, cùng trừ 80, cùng ghi 20. Ngân hàng đã đưa ra 160. Code đúng với một người và sai với hai người. Gom "đọc, kiểm tra, trừ, ghi" thành một bước (dùng khoá, hoặc một câu SQL `UPDATE … WHERE balance >= 80`), người thứ hai sẽ bị từ chối.
+@say
+Three problems ~ Ba vấn đề :: Concurrent code breaks because of ==atomicity, visibility and deadlock==. ~ Code đa luồng hỏng vì ==tính nguyên tử, tính nhìn thấy và deadlock==.
+volatile or synchronized ~ volatile hay synchronized :: ==volatile== only makes changes visible. ==synchronized== also lets one thread in at a time. So `volatile count++` is still wrong. ~ ==volatile== chỉ giúp thấy thay đổi. ==synchronized== còn chỉ cho một thread vào mỗi lúc. Vì vậy `volatile count++` vẫn sai.
+Thread pool :: ==Core, then queue, then max, then reject.== The pool grows past core only when the queue is full, so I always use a bounded queue. ~ ==Core, rồi queue, rồi max, rồi từ chối.== Pool chỉ vượt core khi queue đầy, nên tôi luôn dùng queue có giới hạn.
+Deadlock :: I prevent it by ==taking locks in the same order== everywhere, or with `tryLock` and a timeout. ~ Tôi tránh bằng cách ==lấy khoá theo cùng thứ tự== ở mọi nơi, hoặc `tryLock` có timeout.
+My first choice ~ Lựa chọn đầu tiên :: ==Share less==: immutable data, local variables, and a queue between threads. ~ ==Chia sẻ ít lại==: dữ liệu bất biến, biến cục bộ, và hàng đợi giữa các thread.
+@hook
+Core → Queue → Max → Reject. Same lock order, no deadlock. ~ Core → Queue → Max → Từ chối. Cùng thứ tự khoá thì hết deadlock.
+@trap
+"volatile makes my counter thread-safe." Adding one is three steps: read, add, write. Use AtomicInteger or LongAdder. ~ "volatile làm biến đếm an toàn." Cộng một là ba bước: đọc, cộng, ghi. Dùng AtomicInteger hoặc LongAdder.
+@keys
+7.1 Core, then queue, then max, then reject: in that order. ~ Core, rồi queue, rồi max, rồi từ chối: đúng thứ tự đó.
+7.2 `@Async` needs its own executor and a call from another bean. ~ `@Async` cần executor riêng và phải được gọi từ bean khác.
+7.3 `synchronized` gives one-at-a-time and visibility, if everyone uses the same lock. ~ `synchronized` cho từng người một và nhìn thấy nhau, nếu mọi người dùng chung khoá.
+7.4 ReentrantLock can give up waiting (`tryLock`); always unlock in `finally`. ~ ReentrantLock có thể thôi chờ (`tryLock`); luôn unlock trong `finally`.
+7.5 The pool grows past core only when the queue is full. ~ Pool chỉ vượt core khi queue đã đầy.
+7.6 BLOCKED waits for a lock; WAITING waits for a signal. ~ BLOCKED chờ khoá; WAITING chờ tín hiệu.
+7.7 If everyone takes lock 1 before lock 2, nobody can deadlock. ~ Nếu ai cũng lấy khoá 1 trước khoá 2 thì không ai deadlock.
+7.8 Without `volatile`, a thread may keep using an old copy. ~ Không có `volatile`, một thread có thể cứ dùng bản cũ.
+7.9 A bounded queue slows the producer down when the consumer is late. ~ Hàng đợi có giới hạn làm producer chậm lại khi consumer không kịp.
+7.10 Every object has one monitor; lock a private final object of your own. ~ Mỗi object có một monitor; hãy khoá trên một object private final của riêng bạn.
+7.11 Race: wrong result. Deadlock: stuck. Livelock: busy but no progress. Starvation: never gets a turn. ~ Race: kết quả sai. Deadlock: kẹt. Livelock: bận mà không tiến. Starvation: không bao giờ tới lượt.
+7.12 In a thread pool, always `remove()` a ThreadLocal when you finish. ~ Trong thread pool, xong việc thì luôn `remove()` ThreadLocal.
+7.13 Many waiting tasks: virtual threads. Heavy CPU: a fixed pool about as big as the core count. ~ Nhiều việc phải chờ: virtual thread. Nặng CPU: pool cố định cỡ bằng số core.

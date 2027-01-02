@@ -1,0 +1,34 @@
+@sketch Tests are a safety net: many small ones, few big ones ~ Test là lưới an toàn: nhiều cái nhỏ, ít cái lớn
+bars: End-to-end: few, slow ~ End-to-end: ít, chậm=14 {r} | Integration: real DB ~ Integration: DB thật=34 {y} | Unit: many, very fast ~ Unit: nhiều, rất nhanh=68 {g}
+[ One good test ~ Một test tốt {g}
+box:Given / 1 seat left ~ còn 1 ghế -> users:When / 2 people book ~ 2 người đặt -> check:Then / exactly 1 succeeds ~ đúng 1 người được {g}
+]
+cols
+[ What to fake ~ Giả cái gì {b}
+globe:Payment API / outside: fake it ~ API thanh toán / bên ngoài: giả
+db:Database / real, with Testcontainers ~ Database / thật, bằng Testcontainers {g}
+]
+[ Two services drift apart ~ Hai service lệch nhau {p}
+server:A expects "name" ~ A cần "name" -> doc:Contract test ~ Contract test {p} -> server:B must send "name" ~ B phải gửi "name"
+]
+end
+note Test what it does, not how it does it. Then you can rewrite the inside and the tests still pass. ~ Test xem nó làm gì, không phải làm thế nào. Như vậy bạn viết lại bên trong mà test vẫn xanh.
+@story
+All tests are green on H2. In production two people buy the last seat, because H2 does not lock rows the way PostgreSQL does. The team moves the test to a real PostgreSQL in Docker, starts 20 threads at the same moment for one seat, and asserts that exactly one succeeds. The test fails at once, shows the bug, and from then on guards it. ~ Mọi test đều xanh trên H2. Lên production, hai người mua được cùng ghế cuối, vì H2 không khoá dòng giống PostgreSQL. Nhóm chuyển test sang PostgreSQL thật trong Docker, cho 20 thread cùng giành một ghế và kiểm tra đúng một người thành công. Test đỏ ngay, chỉ ra lỗi, và từ đó canh giữ lỗi này.
+@say
+Pyramid ~ Kim tự tháp :: ==Many fast unit tests, some integration tests, very few end-to-end tests.== ~ ==Nhiều unit test nhanh, vừa đủ integration test, rất ít end-to-end.==
+Real database ~ Database thật :: I use ==Testcontainers with the real database==, because H2 has different SQL, locks and isolation. ~ Tôi dùng ==Testcontainers với database thật==, vì H2 khác về SQL, khoá và isolation.
+Mock or stub ~ Mock hay stub :: A ==stub returns prepared data==. A ==mock also checks the call==. I mock only what I do not control. ~ ==Stub trả dữ liệu chuẩn bị sẵn==. ==Mock còn kiểm tra lời gọi==. Tôi chỉ mock thứ mình không kiểm soát.
+Behaviour ~ Hành vi :: I test ==behaviour, not implementation==, so refactoring does not break tests. ~ Tôi test ==hành vi, không test cách viết==, nên refactor không làm vỡ test.
+Coverage :: It shows what is ==not== tested. It does not prove the rest is right. ~ Nó cho biết chỗ ==chưa== được test. Nó không chứng minh phần còn lại đúng.
+@hook
+Fake the outside, keep the database real. ~ Bên ngoài thì giả, database thì thật.
+@trap
+"We have 90% coverage, so it is safe." A test with no assertion also counts as coverage. ~ "Coverage 90% nên an toàn." Test không có assert cũng được tính vào coverage.
+@keys
+35.1 Wide at the bottom, narrow at the top: fast tests first. ~ Đáy rộng, đỉnh hẹp: test nhanh trước.
+35.2 Stub gives answers; mock checks questions. ~ Stub đưa câu trả lời; mock kiểm tra câu hỏi.
+35.3 Testcontainers starts a real database in Docker for your test. ~ Testcontainers bật một database thật trong Docker cho test.
+35.4 The consumer writes what it needs; the provider proves it still gives it. ~ Bên dùng ghi ra thứ mình cần; bên cung cấp chứng minh vẫn đưa đủ.
+35.5 Load: can it take it? Stress: where does it break? Soak: does it leak? ~ Load: chịu nổi không? Stress: gãy ở đâu? Soak: có rò không?
+35.6 `@ServiceConnection` connects Spring to the container for you. ~ `@ServiceConnection` tự nối Spring với container.

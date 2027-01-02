@@ -1,0 +1,49 @@
+@sketch You write down "3 copies, please", and Kubernetes keeps it true ~ Bạn ghi "cho tôi 3 bản", và Kubernetes giữ cho điều đó luôn đúng
+pen:Code -> box:Image / app + its environment ~ Image / app + môi trường {b} -> cloud:Registry -> ring:Kubernetes / compares wish and reality ~ so mong muốn với thực tế {y} -> check:3 pods {g}
+loop a pod dies: start a new one ~ một pod chết: tạo pod mới
+cols
+[ Startup {p}
+clock:Still starting? / be patient ~ Còn đang khởi động? / cứ chờ
+]
+[ Readiness {g}
+check:Ready for guests? / no: no traffic ~ Sẵn sàng đón khách? / chưa: không gửi traffic
+]
+[ Liveness {r}
+warn:Stuck? / yes: restart ~ Bị kẹt? / có: khởi động lại
+]
+end
+[ Three ways to bring in a new version ~ Ba cách đưa bản mới vào {y}
+cols
+[ Rolling {n}
+cells: v1 → v2 | 2 {g} | 1 | 1
+]
+[ Blue-green {n}
+cells: all ~ cả loạt | 1 | → | 2 {g}
+]
+[ Canary {n}
+cells: 5% first ~ 5% trước | 2 {y} | 1 | 1 | 1
+]
+end
+]
+note Java pod: memory request = limit, heap about 70% of it. Over the CPU limit: slowed down. Over the memory limit: killed. ~ Pod Java: memory request = limit, heap khoảng 70%. Vượt CPU limit: bị làm chậm. Vượt memory limit: bị giết.
+@story
+At 20:00 you deploy. With no readiness probe, Kubernetes sends customers to a pod that is still loading Spring, and for 30 seconds one customer in three sees an error. You add readiness: now a new pod gets traffic only after it says "I am ready". Then you put the database check into liveness by mistake. The database is slow for a minute, every pod "fails", and Kubernetes restarts all of them at once. Readiness protects the guests; liveness is only for a stuck app. ~ 20:00 bạn deploy. Không có readiness probe, Kubernetes đưa khách vào pod còn đang nạp Spring, và trong 30 giây cứ ba khách thì một người thấy lỗi. Bạn thêm readiness: giờ pod mới chỉ nhận traffic khi nó nói "tôi sẵn sàng". Rồi bạn lỡ đặt kiểm tra database vào liveness. Database chậm một phút, mọi pod đều "hỏng", và Kubernetes khởi động lại tất cả cùng lúc. Readiness bảo vệ khách; liveness chỉ dành cho app bị kẹt.
+@say
+Docker :: An image is ==the app plus its environment in layers==. I use a multi-stage build, a small JRE image and a normal user. ~ Image là ==app cộng môi trường, xếp thành lớp==. Tôi dùng multi-stage build, image JRE nhỏ và user thường.
+Kubernetes :: I declare the ==desired state==, and controllers keep the real state equal to it. ~ Tôi khai báo ==trạng thái mong muốn==, và các controller giữ thực tế khớp với nó.
+Probes ~ Probe :: ==Readiness: may I get traffic? Liveness: must I be restarted? Startup: am I still starting?== ~ ==Readiness: cho tôi nhận traffic chưa? Liveness: có phải khởi động lại tôi? Startup: tôi còn đang khởi động?==
+Resources ~ Tài nguyên :: Over the ==CPU== limit the pod is slowed; over the ==memory== limit it is killed. ~ Vượt giới hạn ==CPU== thì pod bị làm chậm; vượt giới hạn ==bộ nhớ== thì bị giết.
+Deploy with no errors ~ Deploy không lỗi :: ==Rolling update, readiness and graceful shutdown==, and database changes that work with both versions. ~ ==Rolling update, readiness và graceful shutdown==, và thay đổi database chạy được với cả hai phiên bản.
+@hook
+Ready = open the door. Live = still breathing. ~ Ready = mở cửa đón khách. Live = còn thở.
+@trap
+"The liveness probe checks the database." One slow database would restart all your pods. ~ "Liveness probe kiểm tra database." Một database chậm sẽ làm mọi pod khởi động lại.
+@keys
+33.1 Put what rarely changes in the lower layers, your code on top. ~ Thứ ít đổi để lớp dưới, code của bạn ở trên cùng.
+33.2 The control plane decides; the nodes run the pods. ~ Control plane quyết định; các node chạy pod.
+33.3 Deployment keeps the number, Service gives one address, Ingress opens the outside door. ~ Deployment giữ số lượng, Service cho một địa chỉ, Ingress mở cửa ra ngoài.
+33.4 Readiness fails: no traffic. Liveness fails: restart. ~ Readiness hỏng: không có traffic. Liveness hỏng: khởi động lại.
+33.5 Rolling is the default, blue-green switches all at once, canary tests on a few users. ~ Rolling là mặc định, blue-green đổi một lần, canary thử trên vài người dùng.
+33.6 Build once, test, then move the same image through every environment. ~ Build một lần, test, rồi đưa đúng image đó qua mọi môi trường.
+33.7 Keep config outside, keep state outside, log to the console. ~ Cấu hình để ngoài, trạng thái để ngoài, log ra màn hình.
+33.8 New systems should choose the Gateway API rather than Ingress. ~ Hệ thống mới nên chọn Gateway API thay cho Ingress.

@@ -1,0 +1,37 @@
+@sketch Two questions at every door: who are you, and what may you do? ~ Hai câu hỏi ở mỗi cánh cửa: bạn là ai, và bạn được làm gì?
+web:Request -> user:Who are you? / no answer: 401 ~ Bạn là ai? / không trả lời được: 401 {y} -> key:May you do this? / no: 403 ~ Bạn được làm việc này? / không: 403 {b} -> doc:Is it YOUR order? / no: 403 or 404 ~ Có phải đơn CỦA BẠN? / không: 403 hoặc 404 {r} -> server:Controller {g}
+cols
+[ Session: a cloakroom ticket ~ Session: thẻ gửi đồ {b}
+user:Browser keeps a number ~ Trình duyệt giữ một con số ->(cookie) db:Server keeps the coat / the real data ~ Server giữ áo khoác / dữ liệu thật {b}
+check:Easy to cancel now ~ Huỷ được ngay {n}
+warn:Servers must share it (Redis) ~ Các server phải dùng chung (Redis) {n}
+]
+[ JWT: a passport ~ JWT: hộ chiếu {g}
+user:Client carries the data ~ Client mang theo dữ liệu ->(signed ~ có chữ ký) shield:Any server can check it ~ Server nào cũng kiểm tra được {g}
+check:Easy to scale ~ Dễ mở rộng {n}
+warn:Hard to cancel before it expires ~ Khó huỷ trước khi hết hạn {n}
+]
+end
+[ CSRF: the browser sends your cookie by itself ~ CSRF: trình duyệt tự gửi cookie của bạn {r}
+web:evil.com / hidden form ~ form ẩn ->(your cookie goes along ~ cookie của bạn đi kèm) server:bank.com / thinks it is you ~ tưởng là bạn {r}
+note Defence: SameSite cookie + CSRF token. A token in the Authorization header is not sent by itself, so CSRF does not apply. ~ Phòng: cookie SameSite + CSRF token. Token trong header Authorization không tự gửi đi, nên không dính CSRF.
+]
+@story
+Mai logs in and opens `/orders/123`. She changes the address to `/orders/124` and sees a stranger's order, with name and phone. The server asked "who are you?" and was happy with the answer, but it never asked "is this order yours?". This is the most common serious hole in web apps. One more condition fixes it: `WHERE id = ? AND user_id = ?`. ~ Mai đăng nhập và mở `/orders/123`. Mai sửa địa chỉ thành `/orders/124` và thấy đơn của người lạ, có cả tên và số điện thoại. Server đã hỏi "bạn là ai?" và hài lòng với câu trả lời, nhưng chưa hề hỏi "đơn này có phải của bạn?". Đây là lỗ hổng nghiêm trọng phổ biến nhất của web. Thêm một điều kiện là xong: `WHERE id = ? AND user_id = ?`.
+@say
+Two words ~ Hai từ :: ==Authentication== is who you are, and failing gives 401. ==Authorization== is what you may do, and failing gives 403. ~ ==Authentication== là bạn là ai, sai thì 401. ==Authorization== là bạn được làm gì, sai thì 403.
+Spring Security :: It is a ==chain of filters== in front of the controller. Each filter does one check. ~ Nó là ==một chuỗi filter== đứng trước controller. Mỗi filter làm một kiểm tra.
+Session or JWT ~ Session hay JWT :: A session keeps state on the server and is ==easy to cancel==. A JWT carries its own data and is ==easy to scale but hard to cancel==. ~ Session giữ trạng thái ở server nên ==dễ huỷ==. JWT mang dữ liệu theo nên ==dễ mở rộng nhưng khó huỷ==.
+CSRF :: It matters only when the browser ==sends the credential by itself==, which means cookies. ~ Chỉ đáng lo khi trình duyệt ==tự gửi thông tin đăng nhập==, tức là cookie.
+Each object ~ Từng đối tượng :: I check the role on the URL, and also ==that the object belongs to this user==. ~ Tôi kiểm tra vai trò ở URL, và cả ==đối tượng đó có thuộc về người dùng này không==.
+@hook
+401 = I do not know you. 403 = I know you, and the answer is no. ~ 401 = tôi không biết bạn. 403 = tôi biết bạn, và câu trả lời là không.
+@trap
+"CORS protects my API." CORS only tells browsers which sites may read the answer. curl ignores it. ~ "CORS bảo vệ API của tôi." CORS chỉ bảo trình duyệt trang nào được đọc câu trả lời. curl không quan tâm.
+@keys
+11.1 The cookie holds only an id; the data stays on the server. ~ Cookie chỉ giữ một id; dữ liệu nằm ở server.
+11.2 Spring Security is a line of filters, each with one question. ~ Spring Security là một hàng filter, mỗi cái một câu hỏi.
+11.3 Security runs before your controller; a refused request never reaches it. ~ Security chạy trước controller; request bị từ chối không bao giờ tới đó.
+11.4 Session: server remembers. JWT: client carries. ~ Session: server nhớ. JWT: client mang theo.
+11.5 Keycloak signs the token; your API only checks the signature with the public key. ~ Keycloak ký token; API của bạn chỉ kiểm tra chữ ký bằng khoá công khai.
+11.6 Check four things in a JWT: signature, `exp`, `iss`, `aud`. ~ Kiểm tra bốn thứ trong JWT: chữ ký, `exp`, `iss`, `aud`.

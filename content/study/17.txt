@@ -1,0 +1,64 @@
+@sketch Hold the seat, take the money, then confirm. If anything fails, give the seat back ~ Giữ ghế, thu tiền, rồi xác nhận. Hỏng ở đâu thì trả ghế lại
+lanes: user:Customer ~ Khách | server:Booking | bolt:Redis + DB | money:Gateway ~ Cổng TT
+1>2 book 2 seats ~ đặt 2 ghế
+2>3 hold 2, if 2 are free ~ giữ 2, nếu còn đủ 2
+@3 a hold with an end time ~ chỗ giữ có hạn giờ {y}
+2>4 start payment ~ tạo thanh toán
+1>4 pays ~ trả tiền
+4>2 webhook: PAID (may come twice) ~ webhook: ĐÃ TRẢ (có thể đến 2 lần)
+2>3 CONFIRMED ~ ĐÃ XÁC NHẬN
+@1-4 no payment in time: the hold ends and the seats go back ~ không trả kịp: hết hạn giữ, ghế được trả lại {r}
+[ Two people, one last seat ~ Hai người, một ghế cuối {y}
+users:An and Bo ~ An và Bo -> bolt:UPDATE … WHERE available >= 1 {y} -> check:An: 1 row, yes ~ An: 1 dòng, được {g} + cross:Bo: 0 rows, sold out ~ Bo: 0 dòng, hết {r}
+]
+cols
+[ Searching ~ Tìm chuyến {b}
+search:Elasticsearch / very many reads, may be a little old ~ rất nhiều lượt đọc, được phép hơi cũ {b}
+]
+[ Booking ~ Đặt vé {g}
+db:Database / the truth, must be exact ~ nguồn sự thật, phải chính xác {g}
+]
+[ Money unclear? ~ Tiền chưa rõ? {r}
+clock:Stay PENDING / ask the gateway again ~ Giữ PENDING / hỏi lại cổng thanh toán {y}
+]
+end
+@story
+One seat is left on HAN→SIN. An and Bo press "Book" at the same moment. Both screens still say "1 seat", because search is allowed to be a little old. The database runs An's update first: 1 row changed, the seat is An's for 10 minutes. Bo's update finds 0 free seats: "sold out". An goes to pay, and the phone battery dies. After 10 minutes the hold ends, the seat returns, and Bo can buy it. Nobody was sold a seat twice, and no seat was lost. ~ Chuyến HAN→SIN còn một ghế. An và Bo bấm "Đặt" cùng lúc. Cả hai màn hình vẫn ghi "còn 1", vì phần tìm kiếm được phép hơi cũ. Database chạy câu update của An trước: 1 dòng thay đổi, ghế là của An trong 10 phút. Update của Bo thấy 0 ghế trống: "hết vé". An đi trả tiền thì điện thoại hết pin. Sau 10 phút chỗ giữ hết hạn, ghế quay về, và Bo mua được. Không ghế nào bị bán hai lần, không ghế nào bị mất.
+@say
+The heart ~ Trọng tâm :: The hard part is ==never selling the same seat twice==, even when payments come late or twice. ~ Phần khó là ==không bao giờ bán một ghế hai lần==, kể cả khi thanh toán đến trễ hoặc đến hai lần.
+Hold ~ Giữ chỗ :: I ==hold the seat with an expiry==, then take the payment, then confirm. ~ Tôi ==giữ ghế có thời hạn==, rồi thu tiền, rồi xác nhận.
+Last guard ~ Chốt cuối :: Redis takes the load, but the final check is ==one conditional UPDATE in the database==. ~ Redis chịu tải, nhưng chốt cuối là ==một câu UPDATE có điều kiện trong database==.
+Webhook :: I ==verify the signature== and make it ==idempotent==, because the gateway may call twice. ~ Tôi ==kiểm tra chữ ký== và làm cho nó ==idempotent==, vì cổng có thể gọi hai lần.
+Timeout :: A timeout is ==not a failure==. The booking stays PENDING, and a reconciliation job asks the gateway. ~ Timeout ==không phải là thất bại==. Đơn giữ PENDING, và job đối soát hỏi lại cổng.
+Search ~ Tìm kiếm :: Reads go to ==Elasticsearch, fed by CDC==, and may be a few seconds old. ~ Phần đọc đi vào ==Elasticsearch, cập nhật bằng CDC==, và được phép cũ vài giây.
+@hook
+Hold → pay → confirm. Redis is the shield, the database is the judge. ~ Giữ → trả → xác nhận. Redis là lá chắn, database là trọng tài.
+@trap
+"Redis already counted, so the database does not need to check." Redis can lose data; the database is the last guard. ~ "Redis đếm rồi, database khỏi kiểm tra." Redis có thể mất dữ liệu; database là chốt cuối.
+@keys
+17.1 Many people search, few people buy: design the two paths separately. ~ Nhiều người tìm, ít người mua: thiết kế hai đường riêng.
+17.2 Flight = one leg. Itinerary = a chain of flights. Booking = what the customer buys. ~ Flight = một chặng. Itinerary = chuỗi chuyến. Booking = thứ khách mua.
+17.3 Creating the booking and starting the payment are two separate calls. ~ Tạo đơn và bắt đầu thanh toán là hai lời gọi riêng.
+17.4 Store the locked price and the expiry time in the database. ~ Lưu giá đã chốt và thời điểm hết hạn trong database.
+17.5 Three services: Booking, Payment, Search. Only Booking calls Payment. ~ Ba service: Booking, Payment, Search. Chỉ Booking gọi Payment.
+17.6 One counter per flight and class, taken down atomically. ~ Mỗi chuyến và hạng một bộ đếm, trừ một cách nguyên tử.
+17.7 For exact seats, keep a set of taken seats plus a flag that says "cache is ready". ~ Với ghế cụ thể, giữ tập ghế đã có người và một cờ "cache đã sẵn sàng".
+17.8 Create, pay, confirm, compensate: four flows, each safe to repeat. ~ Tạo, trả, xác nhận, bù: bốn luồng, luồng nào cũng lặp lại được.
+17.9 Redis and the database will drift; a job compares them and repairs. ~ Redis và database sẽ lệch nhau; một job so lại và sửa.
+17.10 Guard three places: the client, the webhook, the events. ~ Chặn trùng ở ba chỗ: client, webhook, sự kiện.
+17.11 Trust a webhook only after checking its signature on the raw body. ~ Chỉ tin webhook sau khi kiểm chữ ký trên body gốc.
+17.12 All legs or none, and lock flights in the same order. ~ Mọi chặng hoặc không chặng nào, và khoá các chuyến theo cùng thứ tự.
+17.13 Start with one conditional UPDATE; add a Redis gate when many people fight for it. ~ Bắt đầu với một câu UPDATE có điều kiện; đông người tranh thì thêm cổng Redis.
+17.14 Learn the nine steps in order, and say them aloud once. ~ Thuộc chín bước theo thứ tự, và nói thành tiếng một lần.
+17.15 Payment is internal; only its webhook faces the outside. ~ Payment ở bên trong; chỉ webhook của nó quay ra ngoài.
+17.16 Idempotency key first, hold second, save third. ~ Idempotency key trước, giữ chỗ sau, lưu thứ ba.
+17.17 Paid: confirm. Failed or too late: give the seat back, refund if money was taken. ~ Đã trả: xác nhận. Hỏng hoặc quá muộn: trả ghế, hoàn tiền nếu đã thu.
+17.18 A booking moves forward only; each step checks the state before it. ~ Đơn chỉ đi tới; mỗi bước kiểm tra trạng thái trước nó.
+17.19 One booking has many passengers and many flights. ~ Một đơn có nhiều hành khách và nhiều chuyến.
+17.20 The script checks every leg first, and only then takes from all of them. ~ Script kiểm tra mọi chặng trước, rồi mới trừ tất cả.
+17.21 The same request three times must give one booking. ~ Cùng một request ba lần chỉ được ra một đơn.
+17.22 Recompute the signature, compare, check the time, then work. ~ Tính lại chữ ký, so sánh, kiểm tra thời gian, rồi mới xử lý.
+17.23 Jobs are the safety net: expire holds, ask about PENDING, compare the numbers. ~ Các job là lưới an toàn: hết hạn chỗ giữ, hỏi lại PENDING, so số liệu.
+17.24 For every part, have an answer to "what if it is down?" ~ Với mỗi thành phần, có sẵn câu trả lời cho "nếu nó sập thì sao?"
+17.25 One database, then a reader, then search, then events: grow step by step. ~ Một database, rồi máy đọc, rồi tìm kiếm, rồi sự kiện: lớn dần từng bước.
+17.26 Hold and give back exactly the number of seats that was booked. ~ Giữ và trả đúng số ghế đã đặt.

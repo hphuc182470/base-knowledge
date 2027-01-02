@@ -1,0 +1,49 @@
+@sketch Hear the words, pick the tool ~ Nghe đề, chọn đúng đồ nghề
+cols
+[ "sorted, find a pair" ~ "đã sắp xếp, tìm một cặp" {b}
+link:Two pointers ~ Hai con trỏ {b}
+cells: → ← | 1 {b} | 3 | 6 | 9 {b}
+]
+[ "longest part without …" ~ "đoạn dài nhất không có …" {g}
+eye:Sliding window ~ Cửa sổ trượt {g}
+cells: [ ] | a | b {g} | c {g} | b
+]
+[ "sorted, find x" ~ "đã sắp xếp, tìm x" {y}
+search:Binary search ~ Tìm nhị phân {y}
+cells: ? | – | – | ½ {y} | ? | ?
+]
+[ "overlap, meeting" ~ "chồng nhau, cuộc họp" {p}
+clock:Sort by start ~ Sắp theo giờ bắt đầu {p}
+]
+[ "top K" {r}
+tree:Heap of size K ~ Heap cỡ K {r}
+]
+[ "nearest bigger, brackets" ~ "số lớn hơn gần nhất, dấu ngoặc" {n}
+stack:Stack
+]
+end
+[ How big is n? It tells you the speed you need ~ n lớn cỡ nào? Nó cho biết cần nhanh tới đâu {y}
+cells: n | 20 | 1,000 ~ 1.000 | 100,000 ~ 100.000 | 10⁹
+cells: needs ~ cần | 2ⁿ | n² {y} | n log n {g} | log n {b}
+]
+@story
+Find a name in a paper phone book of 1,000 pages. Page by page: up to 1,000 looks. Open the middle, throw away the wrong half, open the middle again: 10 looks. That is binary search, and the only thing it asks for is order. Each pattern in this chapter is the same kind of trick: use something you know about the input, so you can throw away most of the work. ~ Tìm một cái tên trong danh bạ giấy 1.000 trang. Lật từng trang: tới 1.000 lần. Mở giữa, bỏ nửa sai, mở giữa tiếp: 10 lần. Đó là tìm nhị phân, và nó chỉ đòi một điều: đã có thứ tự. Mỗi mẫu trong chương này đều là cùng một kiểu mẹo: dùng điều bạn biết về dữ liệu để bỏ đi phần lớn công việc.
+@say
+Start ~ Bắt đầu :: "Let me ==repeat the problem and ask about empty, negative, duplicate and size==." ~ "Cho tôi ==nhắc lại đề và hỏi về rỗng, số âm, trùng, kích thước==."
+Simple first ~ Đơn giản trước :: "The simple way is O(n²). ==Can I use the order, or remember something==, to do better?" ~ "Cách đơn giản là O(n²). ==Tôi có dùng được thứ tự, hay ghi nhớ gì đó== để nhanh hơn không?"
+Window ~ Cửa sổ :: "The window grows on the right and ==shrinks on the left when the rule is broken==. Each element enters and leaves once: O(n)." ~ "Cửa sổ nở bên phải và ==thu bên trái khi luật bị vỡ==. Mỗi phần tử vào ra một lần: O(n)."
+Top K :: "A ==min-heap of size K==: the weakest of the best is on top, ready to be replaced. O(n log K)." ~ "==Min-heap cỡ K==: kẻ yếu nhất trong nhóm giỏi ở trên cùng, sẵn sàng bị thay. O(n log K)."
+End ~ Kết thúc :: "Let me ==run it by hand== on a small example, and then say the Big-O." ~ "Cho tôi ==chạy tay== một ví dụ nhỏ, rồi nói Big-O."
+@hook
+Sorted → halves or two pointers. Contiguous → window. Top K → heap. ~ Đã sắp xếp → chia đôi hoặc hai con trỏ. Liền nhau → cửa sổ. Top K → heap.
+@trap
+Silence while you think. Say what you are trying; the interviewer can only grade what you say. ~ Im lặng khi nghĩ. Hãy nói mình đang thử gì; người phỏng vấn chỉ chấm được điều bạn nói ra.
+@keys
+44.1 Ask, example, simple way, better way, code, test by hand. ~ Hỏi, ví dụ, cách đơn giản, cách tốt hơn, code, chạy tay.
+44.2 Sum too small: move the left one. Too big: move the right one. ~ Tổng nhỏ quá: dời con trái. Lớn quá: dời con phải.
+44.3 Grow on the right; shrink on the left when the rule breaks. ~ Nở bên phải; thu bên trái khi luật vỡ.
+44.4 Throw away half each time, and use `lo + (hi - lo) / 2`. ~ Mỗi lần bỏ một nửa, và dùng `lo + (hi - lo) / 2`.
+44.5 Sort by start; then each one touches the last or begins a new one. ~ Sắp theo điểm đầu; mỗi khoảng hoặc chạm cái trước, hoặc mở cái mới.
+44.6 For the K largest keep a MIN-heap of size K. ~ Muốn K số lớn nhất thì giữ MIN-heap cỡ K.
+44.7 The stack holds what is still waiting for its answer. ~ Stack giữ những thứ còn đang chờ câu trả lời.
+44.8 Find the key word in the problem, then open the right drawer. ~ Tìm từ khoá trong đề, rồi mở đúng ngăn kéo.

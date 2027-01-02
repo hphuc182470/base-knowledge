@@ -1,0 +1,44 @@
+@sketch When the line between two cities breaks, you must choose: refuse, or risk being wrong ~ Khi đường dây giữa hai thành phố đứt, bạn phải chọn: từ chối, hoặc chấp nhận có thể sai
+server:Hanoi ~ Hà Nội x>(line broken ~ đứt dây) server:Saigon ~ Sài Gòn
+cols
+[ CP: correct first ~ CP: đúng trước {b}
+stop:"Sorry, try later" ~ "Xin lỗi, thử lại sau" / money, seats ~ tiền, ghế {b}
+]
+[ AP: answer first ~ AP: trả lời trước {g}
+check:"Here it is (maybe old)" ~ "Đây (có thể hơi cũ)" / likes, feeds ~ lượt thích, bảng tin {g}
+]
+end
+[ Raft: the majority decides ~ Raft: đa số quyết định {y}
+cells: 5 nodes, 2 dead ~ 5 node, 2 chết | ✓ {g} | ✓ {g} | ✓ {g} | ✗ {r} | ✗ {r}
+note 3 of 5 is still a majority, so it still works. 3 nodes survive 1 loss, 5 nodes survive 2. ~ 3 trên 5 vẫn là đa số nên vẫn chạy. 3 node chịu mất 1, 5 node chịu mất 2.
+]
+cols
+[ Consistent hashing {p}
+ring:Keys on a ring ~ Key trên vòng tròn -> server:Add a node: only about 1/N of keys move ~ Thêm node: chỉ khoảng 1/N key phải chuyển {p}
+]
+[ Bloom filter {p}
+funnel:Seen this id? ~ Gặp id này chưa? -> cross:"No" is certain ~ "Chưa" thì chắc chắn {g} + eye:"Maybe" needs a check ~ "Có thể" thì phải kiểm tra lại {y}
+]
+end
+@story
+Two bank branches share one account with 100. The phone line between them breaks. A customer asks for 100 at each branch. A CP bank says "we cannot reach the other branch, please wait": annoying, but correct. An AP bank pays both and finds out later: friendly, but 100 is missing. For money you choose the first, for a like counter the second. ~ Hai chi nhánh ngân hàng dùng chung một tài khoản có 100. Đường dây giữa hai nơi đứt. Ở mỗi chi nhánh có một khách xin rút 100. Ngân hàng kiểu CP nói "chưa liên lạc được với chi nhánh kia, xin chờ": khó chịu nhưng đúng. Ngân hàng kiểu AP trả cả hai rồi mới phát hiện: dễ chịu nhưng hụt 100. Với tiền thì chọn kiểu đầu, với bộ đếm lượt thích thì chọn kiểu sau.
+@say
+CAP :: When the network breaks, a system keeps either ==consistency or availability==. Without a break, it can have both. ~ Khi mạng đứt, hệ thống chỉ giữ được ==nhất quán hoặc sẵn sàng==. Mạng không đứt thì có cả hai.
+PACELC :: Even in normal times there is a choice: ==latency or consistency==. ~ Ngay cả lúc bình thường vẫn phải chọn: ==nhanh hay nhất quán==.
+Quorum :: Raft needs a ==majority==. Three nodes survive one loss, five survive two. That is why clusters have an odd number. ~ Raft cần ==đa số==. Ba node chịu mất một, năm node chịu mất hai. Vì vậy cluster có số node lẻ.
+Consistent hashing :: Adding or removing a node moves only ==about 1/N of the keys==, instead of nearly all of them. ~ Thêm hoặc bớt một node chỉ làm chuyển ==khoảng 1/N số key==, thay vì gần như tất cả.
+Time and ids ~ Thời gian và id :: Clocks on different machines ==do not agree==, so I use versions or sequence numbers for order, and Snowflake or ==UUID v7== for ids. ~ Đồng hồ các máy ==không khớp nhau==, nên tôi dùng version hoặc số thứ tự để xếp thứ tự, và Snowflake hoặc ==UUID v7== để tạo id.
+@hook
+Money → CP. Likes → AP. Majority = half plus one. ~ Tiền → CP. Lượt thích → AP. Đa số = một nửa cộng một.
+@trap
+"We chose CA." You cannot choose that the network never breaks. ~ "Hệ thống tôi chọn CA." Bạn không thể chọn cho mạng không bao giờ đứt.
+@keys
+30.1 No answer does not tell you: lost, slow, or done? ~ Không có trả lời thì không biết: mất, chậm, hay đã làm xong?
+30.2 During a break: refuse (CP) or maybe be wrong (AP). ~ Lúc đứt mạng: từ chối (CP) hoặc có thể sai (AP).
+30.3 Ask for each feature: how old may this data be? ~ Với từng chức năng hãy hỏi: dữ liệu này được phép cũ bao lâu?
+30.4 On a ring, a new node takes keys only from its neighbour. ~ Trên vòng tròn, node mới chỉ lấy key từ node bên cạnh.
+30.5 A leader needs votes from more than half of the nodes. ~ Muốn làm leader phải có phiếu của hơn nửa số node.
+30.6 Snowflake = time + machine number + counter: unique, and sorted by time. ~ Snowflake = thời gian + số máy + bộ đếm: không trùng và xếp theo thời gian.
+30.7 Bloom filter: "no" is certain, "yes" means maybe. ~ Bloom filter: "không" là chắc chắn, "có" là có thể.
+30.8 Learn five words: quorum, leader, gossip, split brain, fencing token. ~ Học năm từ: quorum, leader, gossip, split brain, fencing token.
+30.9 Four nodes survive no more losses than three, so use odd numbers. ~ Bốn node không chịu mất nhiều hơn ba node, nên dùng số lẻ.

@@ -1,0 +1,50 @@
+@sketch Spring is a kitchen: you order dishes, it cooks and wires them together ~ Spring là một nhà bếp: bạn gọi món, nó nấu và ghép lại cho bạn
+cols
+[ Without Spring ~ Không có Spring {r}
+user:Your class ~ Class của bạn ->(new, new, new) gear:Builds its own parts ~ Tự tạo từng bộ phận {r}
+]
+[ With Spring (IoC) ~ Có Spring (IoC) {g}
+box:Container / owns the beans ~ giữ các bean {y} ->(hands over: DI ~ đưa cho: DI) user:Your class / just asks in the constructor ~ Class của bạn / chỉ cần xin trong constructor {g}
+]
+end
+[ The life of one bean ~ Cuộc đời một bean {b}
+gear:1 new -> plug:2 inject -> bulb:3 init / @PostConstruct -> shield:4 proxy / for @Async … ~ cho @Async … {y} -> check:5 in use ~ 5 dùng {g}
+]
+[ The life of one request ~ Cuộc đời một request {p}
+web:Request -> funnel:Filter / sees everything ~ thấy tất cả -> map:Dispatcher / finds the method ~ tìm method -> eye:Interceptor / knows which method ~ biết method nào -> server:Controller {y}
+]
+cols
+[ singleton (default) ~ singleton (mặc định) {y}
+user:One object, all requests share it / so keep no request data in it ~ Một object, mọi request dùng chung / nên đừng giữ dữ liệu request trong đó
+]
+[ prototype ~ prototype
+users:A new object each time you ask ~ Mỗi lần xin là một object mới
+]
+end
+@story
+You write `OrderService` and need an email sender. Without Spring you write `new SmtpEmailSender(host, port, password)` inside it, so the test sends real emails. With Spring you write one constructor parameter, `EmailSender sender`. In production Spring hands you the SMTP one; in the test you hand in a fake. Your class did not change. ~ Bạn viết `OrderService` và cần gửi email. Không có Spring, bạn viết `new SmtpEmailSender(host, port, password)` ngay trong đó, nên chạy test là gửi email thật. Có Spring, bạn viết một tham số constructor `EmailSender sender`. Trên production Spring đưa bản SMTP; trong test bạn đưa bản giả. Class của bạn không đổi.
+@say
+IoC and DI ~ IoC và DI :: ==IoC== means the framework creates and connects objects, not my code. ==DI== is how: it passes them in, and I prefer the constructor. ~ ==IoC== nghĩa là framework tạo và nối các object, không phải code của tôi. ==DI== là cách làm: nó truyền vào, và tôi ưu tiên constructor.
+Why constructor ~ Vì sao constructor :: Fields can be ==final==, tests need no Spring, and a ==circular dependency shows at startup==. ~ Field được ==final==, test không cần Spring, và ==vòng phụ thuộc lộ ra ngay lúc khởi động==.
+Scope :: The default is ==singleton==: one object for all requests, so it must ==not keep request state==. ~ Mặc định là ==singleton==: một object cho mọi request, nên ==không được giữ trạng thái của request==.
+Lifecycle ~ Vòng đời :: Create, inject, `@PostConstruct`, then ==a proxy is wrapped around it==. That proxy is how `@Transactional` works. ~ Tạo, tiêm phụ thuộc, `@PostConstruct`, rồi ==được bọc một proxy bên ngoài==. Proxy đó chính là cách `@Transactional` hoạt động.
+Auto-configuration :: Spring Boot looks at the ==classpath and my own beans==: it configures what is missing and steps back when I define my own. ~ Spring Boot nhìn ==classpath và các bean của tôi==: thiếu gì thì cấu hình, tôi tự khai báo thì nó nhường.
+@hook
+IoC = the idea. DI = the way. Bean = the thing. Proxy = the wrapper. ~ IoC = ý tưởng. DI = cách làm. Bean = món đồ. Proxy = lớp bọc.
+@trap
+"Singleton beans are thread-safe." Spring gives no such promise: a changeable field in a singleton is shared by every request. ~ "Bean singleton thì an toàn đa luồng." Spring không hứa vậy: field thay đổi được trong singleton bị mọi request dùng chung.
+@keys
+8.1 You ask for what you need; the container gives it to you. ~ Bạn xin thứ mình cần; container đưa cho bạn.
+8.2 A cycle means two classes share a job: move that job into a third one. ~ Có vòng nghĩa là hai class chung một việc: tách việc đó ra class thứ ba.
+8.3 Dependencies are ready in `@PostConstruct`, not in the constructor of a field-injected bean. ~ Phụ thuộc sẵn sàng ở `@PostConstruct`, không phải trong constructor nếu tiêm qua field.
+8.4 Singleton is shared by everyone, so keep it stateless. ~ Singleton dùng chung cho mọi người, nên đừng giữ trạng thái.
+8.5 Auto-configuration = "if this library is here and you did not set it, I will". ~ Auto-configuration = "có thư viện này mà bạn chưa cấu hình thì để tôi".
+8.6 Two beans of one type: mark one `@Primary` or name it with `@Qualifier`. ~ Hai bean cùng kiểu: đánh dấu `@Primary` hoặc gọi tên bằng `@Qualifier`.
+8.7 All three are components; `@Repository` also translates database exceptions. ~ Cả ba đều là component; `@Repository` còn đổi lỗi database về một kiểu chung.
+8.8 IoC is the principle, DI is the technique, a bean is the result. ~ IoC là nguyên lý, DI là kỹ thuật, bean là kết quả.
+8.9 Create, inject, initialise, wrap, use, destroy. ~ Tạo, tiêm, khởi tạo, bọc, dùng, huỷ.
+8.10 An early reference lets field injection finish a cycle; Boot forbids it by default. ~ Tham chiếu sớm giúp tiêm qua field vượt được vòng; Boot mặc định cấm.
+8.11 Filter is outside Spring MVC, interceptor is inside and knows the handler. ~ Filter ở ngoài Spring MVC, interceptor ở trong và biết handler nào sắp chạy.
+8.12 Group settings in one `@ConfigurationProperties` object instead of many `@Value`. ~ Gom cấu hình vào một object `@ConfigurationProperties` thay vì nhiều `@Value`.
+8.13 `@Qualifier` beats `@Primary`, and `@Primary` beats the variable name. ~ `@Qualifier` thắng `@Primary`, `@Primary` thắng tên biến.
+8.14 Spring Boot 4 stands on Spring Framework 7 and uses Jackson 3. ~ Spring Boot 4 dựa trên Spring Framework 7 và dùng Jackson 3.

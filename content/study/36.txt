@@ -1,0 +1,44 @@
+@sketch A pattern is a short name for a familiar problem ~ Pattern là tên gọi ngắn cho một vấn đề quen thuộc
+cols
+[ Making objects ~ Tạo object {y}
+shop:Factory / "give me one" ~ "cho tôi một cái"
+list:Builder / many options ~ nhiều tuỳ chọn
+ring:Singleton / only one ~ chỉ có một
+]
+[ Wrapping objects ~ Bọc object {b}
+plug:Adapter / changes the plug ~ đổi đầu cắm
+box:Decorator / adds something ~ thêm chức năng
+shield:Proxy / guards the door ~ gác cửa
+]
+[ Sharing the work ~ Chia việc {g}
+scale:Strategy / swap the method ~ thay cách làm
+bell:Observer / tell everyone ~ báo mọi người
+doc:Template Method / fixed steps, some blanks ~ bước cố định, vài chỗ trống
+]
+end
+[ Strategy in Spring: no more long if-else ~ Strategy trong Spring: hết if-else dài {y}
+card:type "MOMO" ->(look up ~ tra map) plug:PaymentGateway {y} -> check:VnPay {g} + check:Momo {g} + check:Card ~ Thẻ {g}
+]
+@story
+Checkout has an `if` for each payment type: VNPay, Momo, card, and next month ZaloPay. The method is already 200 lines and everyone is afraid of it. With Strategy, each type is its own small class, and Spring gives you a `Map<String, PaymentGateway>`. Checkout becomes one line, `gateways.get(type).pay(order)`, and ZaloPay is one new file. ~ Checkout có một `if` cho mỗi kiểu thanh toán: VNPay, Momo, thẻ, và tháng sau là ZaloPay. Method đã dài 200 dòng và ai cũng ngại đụng vào. Với Strategy, mỗi kiểu là một class nhỏ riêng, và Spring đưa bạn một `Map<String, PaymentGateway>`. Checkout còn một dòng `gateways.get(type).pay(order)`, và ZaloPay là một file mới.
+@say
+Strategy :: I use it most: ==replace a long if-else by one interface== and pick the implementation from a map. ~ Tôi dùng nhiều nhất: ==thay if-else dài bằng một interface== và chọn bản hiện thực từ map.
+Wrappers ~ Ba kiểu bọc :: ==Adapter changes the interface, Decorator adds behaviour, Proxy controls access.== ~ ==Adapter đổi interface, Decorator thêm hành vi, Proxy kiểm soát truy cập.==
+In Spring ~ Trong Spring :: ==`@Transactional` is a Proxy==, the container is a Factory, `ApplicationEvent` is an Observer. ~ ==`@Transactional` là Proxy==, container là Factory, `ApplicationEvent` là Observer.
+Singleton :: I leave it to Spring. If I must write one, an ==enum== is the safest. ~ Tôi để Spring lo. Nếu phải tự viết thì ==enum== an toàn nhất.
+When not ~ Khi nào không :: If there is ==only one way and no sign of change==, a pattern is just extra code. ~ Nếu ==chỉ có một cách và không có dấu hiệu thay đổi==, pattern chỉ là code thừa.
+@hook
+Adapter: new plug. Decorator: new coat. Proxy: doorman. ~ Adapter: đầu cắm mới. Decorator: áo khoác mới. Proxy: người gác cửa.
+@trap
+Listing 23 patterns from memory. Name one you used, and the problem it solved. ~ Đọc thuộc 23 pattern. Hãy kể một cái bạn đã dùng và nó giải quyết vấn đề gì.
+@keys
+36.1 Three groups: how to create, how to combine, how to cooperate. ~ Ba nhóm: cách tạo, cách ghép, cách phối hợp.
+36.2 Strategy: same job, several ways, chosen while running. ~ Strategy: cùng một việc, nhiều cách, chọn lúc đang chạy.
+36.3 Factory hides `new` behind a method. ~ Factory giấu `new` sau một method.
+36.4 Builder makes a long list of optional values readable. ~ Builder làm danh sách tham số tuỳ chọn dài trở nên dễ đọc.
+36.5 One object for the whole app: let Spring do it, or use an enum. ~ Một object cho cả app: để Spring lo, hoặc dùng enum.
+36.6 Decorator adds, proxy controls; both look the same from outside. ~ Decorator thêm, proxy kiểm soát; nhìn từ ngoài thì giống nhau.
+36.7 The sender does not know who is listening. ~ Người gửi không biết ai đang nghe.
+36.8 The parent fixes the order of steps; the child fills in the blanks. ~ Cha cố định thứ tự các bước; con điền vào chỗ trống.
+36.9 Adapter translates one interface; facade hides many behind one. ~ Adapter dịch một interface; facade giấu nhiều cái sau một cái.
+36.10 Fixed set of types: sealed and `switch`. Open set: Strategy. ~ Tập kiểu cố định: sealed và `switch`. Tập mở: Strategy.

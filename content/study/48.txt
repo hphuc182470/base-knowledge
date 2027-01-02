@@ -1,0 +1,31 @@
+@sketch Three small designs you will reuse everywhere ~ Ba thiết kế nhỏ bạn sẽ dùng lại ở khắp nơi
+[ 1. Files: the API gives a ticket, the file goes around it ~ 1. File: API chỉ phát vé, file đi đường vòng {b}
+phone:Phone ~ Điện thoại ->(1. may I? ~ 1. cho tôi gửi?) server:API ->(2. signed URL ~ 2. URL có chữ ký) phone:Phone ~ Điện thoại ->(3. file straight in ~ 3. file vào thẳng) cloud:Storage {b}
+]
+[ 2. Autocomplete: answers are ready before you ask ~ 2. Gợi ý: có sẵn câu trả lời trước khi bạn hỏi {g}
+pen:"ha" ->(look up the key "ha" ~ tra key "ha") bolt:hanoi, hai phong, … {y} -> check:Under 100 ms ~ Dưới 100 ms {g}
+]
+[ 3. Job scheduler: a table, a lock with an end, a token ~ 3. Lịch chạy việc: một bảng, khoá có hạn, một token {y}
+lanes: gear:Worker A | db:Jobs ~ Bảng việc | gear:Worker B
+1>2 take job 5, token 1 ~ nhận việc 5, token 1
+@1 freezes for 2 minutes ~ đứng hình 2 phút {r}
+3>2 lock expired: take it, token 2 ~ khoá hết hạn: nhận, token 2
+3>2 done, token 2 ✓ ~ xong, token 2 ✓
+1x2 done, token 1: too old ~ xong, token 1: quá cũ
+]
+@story
+Worker A takes a job and freezes, like a cook who walks out for a smoke. After a minute the lock runs out and cook B takes the order, finishes it and serves. Then A comes back, believes the order is still his, and wants to serve it again. The waiter looks at the ticket: "You have number 1, the kitchen is at number 2." The plate goes back. That number is the fencing token. ~ Worker A nhận việc rồi đứng hình, như đầu bếp bỏ ra ngoài hút thuốc. Một phút sau khoá hết hạn, đầu bếp B nhận món, làm xong và mang ra. Rồi A quay lại, tưởng món vẫn của mình và định mang ra lần nữa. Người phục vụ nhìn phiếu: "Anh cầm số 1, bếp đang ở số 2." Đĩa quay về. Con số đó là fencing token.
+@say
+Files ~ File :: A ==presigned URL== lets the client upload straight to storage. My API only gives permission and keeps the metadata. ~ ==Presigned URL== cho client tải thẳng lên kho. API của tôi chỉ cấp phép và giữ metadata.
+Big files ~ File lớn :: I send them ==in parts==, so after a break only the missing parts are sent again. ~ Gửi ==từng phần==, nên rớt mạng thì chỉ gửi lại phần thiếu.
+Autocomplete :: The ==top 10 for each prefix is computed before==, and read by key from memory. ~ ==Top 10 của mỗi tiền tố được tính trước==, rồi đọc theo key từ bộ nhớ.
+Scheduler ~ Lịch chạy :: Workers take jobs with ==`FOR UPDATE SKIP LOCKED`== and a lock that expires. ~ Worker nhận việc bằng ==`FOR UPDATE SKIP LOCKED`== và một khoá có hạn.
+Fencing token :: The number grows each time a job is taken; a result with an ==old token is refused==. ~ Con số tăng mỗi lần việc được nhận; kết quả mang ==token cũ bị từ chối==.
+@hook
+Files go around the API. Answers wait before the question. Old tokens are refused. ~ File đi vòng qua API. Câu trả lời đợi sẵn câu hỏi. Token cũ bị từ chối.
+@trap
+"The lock makes sure that the job runs once." A frozen worker can wake up after its lock expired. ~ "Có khoá nên việc chỉ chạy một lần." Worker đứng hình có thể tỉnh lại sau khi khoá đã hết hạn.
+@keys
+48.1 The API signs a ticket; the file goes straight to storage. ~ API ký một tấm vé; file đi thẳng vào kho.
+48.2 Compute the ten best answers for each prefix in advance. ~ Tính sẵn mười câu trả lời tốt nhất cho mỗi tiền tố.
+48.3 Take with a lock that expires, finish only with the newest token. ~ Nhận bằng khoá có hạn, chỉ được hoàn tất với token mới nhất.

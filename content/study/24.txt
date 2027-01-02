@@ -1,0 +1,31 @@
+@sketch A hotel with N rooms: send guest 1 to room 1, guest 2 to room 2, then look for the empty room ~ Khách sạn có N phòng: đưa khách số 1 vào phòng 1, khách số 2 vào phòng 2, rồi tìm phòng trống
+cells: Guests arrive ~ Khách tới | 3 {y} | 4 {y} | -1 {r} | 1 {y}
+v -1 has no room: ignore it ~ -1 không có phòng nào: bỏ qua
+cells: Room ~ Phòng | 1 | 2 | 3 | 4
+cells: Who is in? ~ Ai ở trong? | 1 {g} | empty ~ trống {r} | 3 {g} | 4 {g}
+note The first empty room is 2, so the answer is 2. All rooms full? Then the answer is N + 1. ~ Phòng trống đầu tiên là 2, nên đáp án là 2. Mọi phòng đều kín? Đáp án là N + 1.
+cols
+[ Sort ~ Sắp xếp {n}
+clock:O(N log N)
+]
+[ Extra array ~ Mảng phụ {y}
+bolt:O(N) time, O(N) memory ~ O(N) thời gian, O(N) bộ nhớ {y}
+]
+[ Swap in place ~ Đổi chỗ tại chỗ {g}
+check:O(N) time, O(1) memory ~ O(N) thời gian, O(1) bộ nhớ {g}
+]
+end
+@story
+Four numbers: 3, 4, -1, 1. Why can the answer never be 9? Because four guests can fill at most rooms 1 to 4. If one of those rooms is empty, that is the answer; if none is, it is 5. So every number below 1 or above 4 may be thrown away at once. This one idea turns a search through all numbers into a walk through four rooms. ~ Bốn số: 3, 4, -1, 1. Vì sao đáp án không bao giờ là 9? Vì bốn khách chỉ lấp được nhiều nhất phòng 1 đến 4. Có phòng trống thì đó là đáp án; không có thì là 5. Nên mọi số nhỏ hơn 1 hoặc lớn hơn 4 bỏ đi ngay được. Một ý này biến việc tìm trong mọi số thành đi qua bốn căn phòng.
+@say
+Key idea ~ Ý chính :: "With N numbers the answer is ==between 1 and N + 1==, so I can use the values as positions." ~ "Có N số thì đáp án ==nằm giữa 1 và N + 1==, nên tôi dùng giá trị làm vị trí."
+First version ~ Bản đầu :: "A boolean array of size N + 1: ==mark what I see, then find the first unmarked==. O(N) time and memory." ~ "Mảng boolean cỡ N + 1: ==đánh dấu số đã gặp, rồi tìm ô đầu tiên chưa đánh==. O(N) thời gian và bộ nhớ."
+Better ~ Tốt hơn :: "To use O(1) memory I ==swap each value v into cell v − 1==. Each swap fixes one number, so at most N swaps." ~ "Muốn O(1) bộ nhớ, tôi ==đổi mỗi giá trị v về ô v − 1==. Mỗi lần đổi đặt đúng một số, nên nhiều nhất N lần."
+Edge cases ~ Trường hợp lạ :: "Negative numbers, duplicates, an empty array, and ==all of 1 to N present==." ~ "Số âm, số trùng, mảng rỗng, và ==đủ cả 1 đến N==."
+@hook
+Value v lives in room v. First empty room wins. ~ Giá trị v ở phòng v. Phòng trống đầu tiên là đáp án.
+@trap
+Swapping while the target cell already holds the same value: an endless loop with duplicates. ~ Cứ đổi chỗ khi ô đích đã có đúng giá trị đó: gặp số trùng là lặp vô tận.
+@keys
+24.1 Mark 3, 4 and 1; cell 2 stays empty, so the answer is 2. ~ Đánh dấu 3, 4 và 1; ô 2 còn trống nên đáp án là 2.
+24.2 Each swap puts one number home for good, so it is still O(N). ~ Mỗi lần đổi đưa một số về đúng nhà mãi mãi, nên vẫn là O(N).

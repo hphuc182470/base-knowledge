@@ -1,0 +1,55 @@
+@sketch Choose the shelf by the question you ask most often ~ Chọn kệ theo câu hỏi bạn hỏi nhiều nhất
+cols
+[ "Give me number 5" ~ "Cho tôi cái thứ 5" {y}
+list:ArrayList / O(1) by position ~ O(1) theo vị trí {y}
+]
+[ "Find by name" ~ "Tìm theo tên" {b}
+key:HashMap / O(1) by key ~ O(1) theo key {b}
+]
+[ "Keep it sorted" ~ "Luôn xếp thứ tự" {g}
+tree:TreeMap / O(log n)
+]
+[ "First in, first out" ~ "Vào trước ra trước" {p}
+queue:ArrayDeque / O(1) at both ends ~ O(1) hai đầu
+]
+end
+[ Inside a HashMap: how put("An", 7) finds its place ~ Bên trong HashMap: put("An", 7) tìm chỗ thế nào {b}
+key:"An" ->(hashCode) hash:A number / mixed ~ Một con số / đã trộn ->(& (size - 1)) pin:Bucket 3 / O(1) jump ~ nhảy thẳng O(1) {y}
+cells: 16 buckets ~ 16 bucket | 0 | 1 | 2 | 3: An → Bo {y} | 4 | 5 | … | 15
+note Two keys in one bucket form a chain. A chain of 8 or more becomes a tree (when the table has at least 64 buckets). More than 75% full: the table doubles. ~ Hai key cùng bucket thì nối thành chuỗi. Chuỗi từ 8 phần tử thành cây (khi bảng có ít nhất 64 bucket). Đầy quá 75% thì bảng gấp đôi.
+]
+cols
+[ Many threads? ~ Nhiều thread? {g}
+lock:ConcurrentHashMap / locks one bucket only ~ chỉ khoá một bucket {g}
+]
+[ Broken key ~ Key hỏng {r}
+bug:Key changed after put / get returns null ~ Key bị sửa sau put / get trả về null
+]
+end
+@story
+A hotel has 16 corridors. Instead of knocking on every door to find Mr An, the desk turns his name into a number and walks straight to corridor 3. That is a HashMap. Now Mr An changes his name while he is staying: the desk computes a new corridor, looks there, and says "no such guest", although he is asleep in corridor 3. That is why a key must never change after you put it in. ~ Một khách sạn có 16 dãy. Thay vì gõ từng cửa tìm anh An, lễ tân biến tên anh thành một con số rồi đi thẳng tới dãy 3. Đó là HashMap. Giờ anh An đổi tên khi đang ở: lễ tân tính ra dãy khác, tới đó tìm và nói "không có khách này", dù anh đang ngủ ở dãy 3. Vì vậy key không bao giờ được thay đổi sau khi đã bỏ vào.
+@say
+Choosing ~ Cách chọn :: I start with ==ArrayList, HashMap and ArrayDeque==, and change only when I need order, sorting or thread safety. ~ Tôi bắt đầu với ==ArrayList, HashMap và ArrayDeque==, chỉ đổi khi cần giữ thứ tự, sắp xếp hoặc an toàn đa luồng.
+HashMap inside ~ Bên trong HashMap :: It turns the key's ==hashCode into a bucket index==, then uses ==equals== inside the bucket. Average cost is O(1). ~ Nó biến ==hashCode của key thành số bucket==, rồi dùng ==equals== trong bucket đó. Trung bình O(1).
+Collisions ~ Trùng bucket :: Keys in the same bucket form a linked list; a long list becomes a ==red-black tree==, so the worst case is O(log n). ~ Các key cùng bucket nối thành danh sách; danh sách dài thành ==cây đỏ-đen==, nên tệ nhất là O(log n).
+Resize :: At ==75% full== it doubles. If I know the size I use `HashMap.newHashMap(n)`. ~ ==Đầy 75%== thì gấp đôi. Nếu biết trước số phần tử tôi dùng `HashMap.newHashMap(n)`.
+ConcurrentHashMap :: It locks ==only the bucket being written==, and reads take no lock. I use `merge` or `compute`, because get-then-put is still a race. ~ Nó chỉ khoá ==bucket đang ghi==, đọc thì không khoá. Tôi dùng `merge` hoặc `compute`, vì get rồi put vẫn bị race.
+@hook
+hashCode finds the corridor, equals finds the door. ~ hashCode tìm ra dãy, equals tìm ra cửa.
+@trap
+"LinkedList is better for inserting in the middle." You must first walk to the middle, which is O(n), so ArrayList usually wins. ~ "LinkedList tốt hơn khi chèn giữa." Phải đi bộ tới giữa trước đã, mất O(n), nên ArrayList thường vẫn thắng.
+@keys
+5.1 List keeps order and duplicates; Set refuses duplicates. ~ List giữ thứ tự và cho trùng; Set không cho trùng.
+5.2 hashCode picks the bucket, equals picks the entry. ~ hashCode chọn bucket, equals chọn đúng phần tử.
+5.3 ConcurrentHashMap locks one bucket, not the whole map. ~ ConcurrentHashMap khoá một bucket, không khoá cả map.
+5.4 A TreeSet stays sorted; its elements must be comparable. ~ TreeSet luôn có thứ tự; phần tử phải so sánh được.
+5.5 Fail-fast throws when the list changes under your loop; remove with the iterator. ~ Fail-fast ném lỗi khi danh sách đổi giữa vòng lặp; hãy xoá bằng iterator.
+5.6 Vector locks every method and is still not safe for check-then-act. ~ Vector khoá mọi method mà vẫn không an toàn khi kiểm tra rồi mới làm.
+5.7 Map is not a Collection; it stands on its own. ~ Map không phải Collection; nó đứng riêng.
+5.8 ArrayList is one block of memory, so the CPU reads it fast. ~ ArrayList là một khối bộ nhớ liền, nên CPU đọc rất nhanh.
+5.9 A chain that grows to 8 becomes a tree; 75% full means the table doubles. ~ Chuỗi dài tới 8 thì thành cây; đầy 75% thì bảng gấp đôi.
+5.10 Empty bucket: CAS. Used bucket: a short lock on its first node. ~ Bucket trống: CAS. Bucket đã có: khoá ngắn ở node đầu.
+5.11 Hash is O(1), tree is O(log n), walking a list is O(n). ~ Hash là O(1), cây là O(log n), đi dọc danh sách là O(n).
+5.12 PriorityQueue always gives the smallest first, but it is not fully sorted. ~ PriorityQueue luôn đưa phần tử nhỏ nhất trước, nhưng bên trong không xếp hết.
+5.13 `List.of` is really immutable; `unmodifiableList` is only a window on the original. ~ `List.of` bất biến thật; `unmodifiableList` chỉ là cửa sổ nhìn vào bản gốc.
+5.14 Since Java 21, lists, deques and ordered sets have `getFirst`, `getLast` and `reversed`. ~ Từ Java 21, list, deque và set có thứ tự đều có `getFirst`, `getLast`, `reversed`.

@@ -1,0 +1,36 @@
+@sketch Small steps, often, with a way back ~ Bước nhỏ, đi thường xuyên, luôn có đường lùi
+pen:Small branch / 1–2 days ~ Nhánh nhỏ / 1–2 ngày -> eye:Review -> gear:Tests -> rocket:Deploy / the code is there ~ code đã ở đó {y} -> flag:Release / users see it ~ người dùng thấy {g}
+note Deploy and release are two things. A feature flag stands between them: 1% → 10% → 100%, and off in seconds. ~ Deploy và release là hai việc. Feature flag đứng ở giữa: 1% → 10% → 100%, và tắt trong vài giây.
+cols
+[ Production is broken ~ Production hỏng {r}
+bell:1 Say it ~ 1 Báo cho mọi người -> shield:2 Stop the damage / roll back ~ 2 Chặn thiệt hại / quay lại bản cũ {y} -> search:3 Find the cause ~ 3 Tìm nguyên nhân -> book:4 Learn / nobody is blamed ~ 4 Rút bài học / không đổ lỗi {g}
+]
+[ Undo in Git ~ Hoàn tác trong Git {b}
+lock:Only on my laptop: rebase, reset ~ Chỉ trên máy tôi: rebase, reset {g}
+users:Others have it: revert ~ Người khác đã có: revert {y}
+]
+[ Many customers, one system ~ Nhiều khách, một hệ thống {p}
+key:Tenant from the token ~ Tenant lấy từ token -> funnel:One central filter ~ Một bộ lọc chung {p} -> shield:Row-level security ~ Row-level security
+]
+end
+@story
+Friday, 17:00. A new checkout goes live and payments drop by half. Team A starts reading the code to find the bug; 40 minutes later customers are still angry. Team B switches the flag off: 20 seconds, payments are back. Then they look for the cause, calmly, with coffee. First stop the bleeding, then ask how the knife got there. ~ Thứ Sáu, 17:00. Trang thanh toán mới lên và số giao dịch giảm một nửa. Đội A bắt đầu đọc code tìm lỗi; 40 phút sau khách vẫn bực. Đội B tắt cờ: 20 giây, thanh toán trở lại. Rồi họ tìm nguyên nhân, bình tĩnh, với ly cà phê. Cầm máu trước, rồi mới hỏi con dao ở đâu ra.
+@say
+Releases ~ Ra bản :: ==Small changes, released often, easy to undo.== ~ ==Thay đổi nhỏ, ra thường xuyên, dễ hoàn tác.==
+Deploy or release ~ Deploy hay release :: Deploy puts the code there; ==release shows it to users==. A feature flag separates them. ~ Deploy là đưa code lên; ==release là cho người dùng thấy==. Feature flag tách hai việc đó.
+Incident ~ Sự cố :: ==Reduce the damage first==: roll back or switch off. The cause comes later. ~ ==Giảm thiệt hại trước==: quay lại bản cũ hoặc tắt cờ. Nguyên nhân tìm sau.
+Git :: I ==rebase only my own branch==. On shared history I use `git revert`. ~ Tôi ==chỉ rebase nhánh của mình==. Với lịch sử dùng chung tôi dùng `git revert`.
+Postmortem :: Timeline, effect, causes, and ==actions with an owner and a date==. We blame the system, not a person. ~ Dòng thời gian, ảnh hưởng, nguyên nhân, và ==việc cần làm có người phụ trách và ngày==. Tìm lỗi ở hệ thống, không ở con người.
+@hook
+Say it, stop it, find it, learn it. ~ Báo, chặn, tìm, học.
+@trap
+"I force-pushed to main to remove the bad commit." Others already have it; revert instead. ~ "Tôi force-push lên main để bỏ commit hỏng." Người khác đã có nó rồi; hãy revert.
+@keys
+51.1 Mine: rebase. Shared: revert. Lost: `git reflog`. ~ Của tôi: rebase. Dùng chung: revert. Lỡ mất: `git reflog`.
+51.2 A short branch and a small pull request get a better review. ~ Nhánh ngắn và pull request nhỏ thì được review kỹ hơn.
+51.3 Maven takes the nearest version, Gradle takes the highest. ~ Maven lấy bản gần nhất, Gradle lấy bản cao nhất.
+51.4 Build one image and move that same image to production. ~ Build một image và đưa đúng image đó lên production.
+51.5 Turn on for 1%, watch, then more; and give each flag an end date. ~ Bật cho 1%, theo dõi, rồi tăng; và cờ nào cũng có ngày bỏ.
+51.6 Stop the damage first, look for the cause second. ~ Chặn thiệt hại trước, tìm nguyên nhân sau.
+51.7 Data that you do not collect cannot leak. ~ Dữ liệu bạn không thu thập thì không thể lộ.
+51.8 The tenant comes from the token, and the filter lives in one place. ~ Tenant lấy từ token, và bộ lọc nằm ở một chỗ.

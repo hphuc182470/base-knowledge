@@ -1,0 +1,40 @@
+@sketch SQL: store first, ask anything. NoSQL: list the questions first, then store ~ SQL: lưu trước, hỏi gì cũng được. NoSQL: liệt kê câu hỏi trước, rồi mới lưu
+cols
+[ Document: MongoDB ~ Document: MongoDB {g}
+doc:One order with its lines inside / read together, store together ~ Một đơn có sẵn các dòng bên trong / đọc cùng nhau thì lưu cùng nhau {g}
+]
+[ Key and sort: DynamoDB, Cassandra ~ Key và thứ tự: DynamoDB, Cassandra {b}
+hash:Partition key / which machine ~ máy nào {b} -> list:Sort key / order inside ~ thứ tự bên trong
+]
+[ Search: Elasticsearch ~ Tìm kiếm: Elasticsearch {y}
+book:"red" → doc 1, 7, 9 / the index of a book ~ "đỏ" → bài 1, 7, 9 / như mục lục cuối sách {y}
+]
+end
+[ Hot partition ~ Partition nóng {r}
+clock:Key = today's date ~ Key = ngày hôm nay -> server:One machine does all the work ~ Một máy làm hết việc {r} + server:The others sleep ~ Các máy khác ngủ
+note Choose a key with many values that are used evenly, such as the user id. ~ Chọn key có nhiều giá trị và được dùng đều, như mã người dùng.
+]
+[ R + W > N: read and write groups must meet ~ R + W > N: nhóm đọc và nhóm ghi phải gặp nhau {p}
+cells: write to 2 of 3 ~ ghi vào 2 trên 3 | A ✓ {g} | B ✓ {g} | C
+cells: read from 2 of 3 ~ đọc từ 2 trên 3 | A | B ✓ {b} | C ✓ {b}
+note B is in both groups, so the reader sees the newest value. ~ B nằm trong cả hai nhóm, nên người đọc thấy giá trị mới nhất.
+]
+@story
+In SQL an order is a receipt torn into three drawers: order, lines, address. You can ask any question, but to show one receipt you open three drawers. In MongoDB the whole receipt is one sheet of paper: one look and you have it. But now ask "how many red shirts did we sell?" and you must read every sheet. That is the trade: fast for the question you planned, slow for the one you did not. ~ Trong SQL, một đơn hàng là tờ hoá đơn xé ra để ở ba ngăn kéo: đơn, dòng hàng, địa chỉ. Bạn hỏi gì cũng được, nhưng muốn xem một hoá đơn phải mở ba ngăn. Trong MongoDB, cả hoá đơn là một tờ giấy: nhìn một cái là có. Nhưng giờ hỏi "bán được bao nhiêu áo đỏ?" thì phải đọc từng tờ. Đó là sự đánh đổi: nhanh với câu hỏi đã tính trước, chậm với câu chưa tính.
+@say
+When ~ Khi nào :: I ==start with PostgreSQL== and move one part to NoSQL only when I can name the reason. ~ Tôi ==bắt đầu với PostgreSQL== và chỉ chuyển một phần sang NoSQL khi nói được lý do.
+MongoDB :: ==Embed== what is read together and stays small. ==Reference== what grows without limit. ~ ==Nhúng== thứ đọc cùng nhau và luôn nhỏ. ==Tham chiếu== thứ lớn lên không giới hạn.
+DynamoDB, Cassandra :: The ==partition key decides the machine and the cheap queries==, so I write the list of questions first. ~ ==Partition key quyết định máy nào và query nào rẻ==, nên tôi viết danh sách câu hỏi trước.
+Quorum :: With ==R + W > N== the reader meets the newest write. With three copies, 2 and 2 is common. ~ Với ==R + W > N== người đọc gặp bản ghi mới nhất. Có ba bản sao thì 2 và 2 là phổ biến.
+Elasticsearch :: It is a ==copy for searching, not the source of truth==, and new documents appear after about a second. ~ Nó là ==bản sao để tìm kiếm, không phải nguồn sự thật==, và tài liệu mới hiện ra sau khoảng một giây.
+@hook
+Read together → store together. Question first, table second. ~ Đọc cùng nhau → lưu cùng nhau. Câu hỏi trước, bảng sau.
+@trap
+"We use NoSQL because it scales." Say which query SQL could not serve. ~ "Chúng tôi dùng NoSQL vì nó scale." Hãy nói query nào SQL không phục vụ nổi.
+@keys
+41.1 Start with SQL; move only the part that has a named reason. ~ Bắt đầu với SQL; chỉ chuyển phần có lý do rõ ràng.
+41.2 Small and read together: embed. Growing or shared: reference. ~ Nhỏ và đọc cùng nhau: nhúng. Lớn dần hoặc dùng chung: tham chiếu.
+41.3 Write the questions first, then choose the partition and sort keys. ~ Viết câu hỏi trước, rồi chọn partition key và sort key.
+41.4 One table for each question, and a bucket so a partition does not grow for ever. ~ Mỗi câu hỏi một bảng, và một bucket để partition không lớn mãi.
+41.5 Words point to documents, like the index at the back of a book. ~ Từ trỏ tới tài liệu, như mục lục cuối sách.
+41.6 The date as partition key sends all of today to one machine. ~ Lấy ngày làm partition key là dồn cả hôm nay vào một máy.

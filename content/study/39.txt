@@ -1,0 +1,29 @@
+@sketch Short, often, out loud: that is how it stays ~ Ngắn, thường xuyên, nói thành tiếng: như vậy mới nhớ lâu
+eye:Look at the picture / 2 min ~ Nhìn hình / 2 phút {y} -> book:Read the details ~ Đọc chi tiết -> chat:Close it, say it ~ Gấp lại, tự nói {g} -> clock:Again later ~ Gặp lại sau {b}
+[ Meet it again just before you forget ~ Gặp lại ngay trước khi quên {b}
+cells: Day ~ Ngày | 1 {y} | 2 {g} | 3 | 4 {g} | 5 | 6 | 7 | 8 {g} | … | 15 {g}
+note Day 1: learn. Then 1, 3, 7 and 14 days later: ten minutes, without looking. ~ Ngày 1: học. Rồi sau 1, 3, 7 và 14 ngày: mười phút, không nhìn sách.
+]
+cols
+[ Two weeks ~ Hai tuần {y}
+refresh:You know most of it already ~ Bạn đã biết phần lớn
+]
+[ Six weeks ~ Sáu tuần {g}
+gear:You are learning it / with the project ~ Bạn đang học mới / kèm dự án
+]
+end
+@story
+Two people study Kafka for 70 minutes. One reads the chapter seven times on Sunday and feels very sure. The other spends ten minutes a day, closes the book each time and explains it aloud, badly at first. On Sunday evening both feel equal. Two weeks later in the interview, the first says "I read about that…", and the second simply tells it. ~ Hai người học Kafka 70 phút. Một người đọc chương đó bảy lần trong ngày Chủ nhật và thấy rất tự tin. Người kia học mỗi ngày mười phút, lần nào cũng gấp sách và tự nói lại, lúc đầu nói dở. Tối Chủ nhật hai người có vẻ ngang nhau. Hai tuần sau trong phòng phỏng vấn, người đầu nói "em có đọc về cái đó…", còn người sau cứ thế kể ra.
+@say
+Each day ~ Mỗi ngày :: ==10 minutes of flashcards==, then one chapter: picture, example, highlighted lines. ~ ==10 phút thẻ ghi nhớ==, rồi một chương: hình, ví dụ, dòng tô vàng.
+Each chapter ~ Mỗi chương :: Hide the answers in the script and ==say them aloud==. ~ Che câu trả lời trong kịch bản và ==nói thành tiếng==.
+Each week ~ Mỗi tuần :: One ==design problem in 45 minutes==, drawn on paper without help. ~ Một ==bài thiết kế trong 45 phút==, vẽ trên giấy, không mở sách.
+Last day ~ Ngày cuối :: Only the ==interview script page==, and sleep. ~ Chỉ xem ==trang kịch bản phỏng vấn==, rồi đi ngủ.
+@hook
+Recognising is not knowing. Close the page and say it. ~ Nhận ra chưa phải là biết. Gấp trang lại và nói ra.
+@trap
+Reading the same page again because it feels good. It feels good because it is easy. ~ Đọc đi đọc lại một trang vì thấy dễ chịu. Dễ chịu vì nó quá dễ.
+@keys
+39.1 If you know it already, two weeks of review are enough. ~ Nếu đã biết rồi thì hai tuần ôn là đủ.
+39.2 If it is new, take six weeks and build the project next to it. ~ Nếu mới học thì dành sáu tuần và làm dự án song song.
+39.3 Close the page, say it aloud, and come back after some days. ~ Gấp trang lại, nói thành tiếng, và quay lại sau vài ngày.

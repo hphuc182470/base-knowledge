@@ -1,0 +1,39 @@
+@sketch The code works. Now make it survive real life ~ Code chạy rồi. Giờ làm cho nó sống được ngoài đời
+web:Request -> shield:@Valid / bad input stops here ~ dữ liệu sai dừng ở đây {y} -> server:Service / business rules ~ luật nghiệp vụ -> db:DB constraint / last guard ~ chốt cuối {b}
+v any error, from anywhere ~ lỗi ở bất kỳ đâu
+warn:@RestControllerAdvice / one place, one error format ~ một chỗ, một dạng lỗi chung {g}
+cols
+[ Calling others ~ Gọi bên ngoài {r}
+clock:1 Timeout {y}
+refresh:2 Retry / only if safe ~ chỉ khi an toàn
+plug:3 Circuit breaker
+]
+[ 3 instances, 1 job ~ 3 instance, 1 job {b}
+users:@Scheduled runs 3 times ~ @Scheduled chạy 3 lần {r} -> lock:Shared lock (ShedLock) ~ Khoá chung (ShedLock) -> check:Runs once ~ Chạy một lần {g}
+]
+[ Big job ~ Việc lớn {p}
+stack:5 million rows ~ 5 triệu dòng -> list:Chunks of 1,000 ~ Từng khối 1.000 -> flag:Remember the last id ~ Nhớ id cuối cùng {g}
+]
+end
+@story
+Every morning at 8:00 customers get a report email. The team moves from 1 pod to 3 and customers now receive three identical emails. Nobody changed the job: `@Scheduled` simply runs in every pod. They add a shared lock so only one pod runs it, and they also record "report of 2 May sent" so that even a second run sends nothing. ~ Mỗi sáng 8:00 khách nhận email báo cáo. Nhóm tăng từ 1 pod lên 3, và khách nhận ba email giống hệt. Không ai sửa job cả: `@Scheduled` chạy ở mọi pod. Họ thêm khoá chung để chỉ một pod chạy, và ghi lại "báo cáo ngày 2/5 đã gửi" để dù có chạy lần hai cũng không gửi nữa.
+@say
+Input and errors ~ Dữ liệu vào và lỗi :: I ==validate at the door== with `@Valid` and turn every exception into ==one error format== in a `@RestControllerAdvice`. ~ Tôi ==kiểm tra ngay ở cửa== bằng `@Valid` và đổi mọi exception thành ==một dạng lỗi chung== trong `@RestControllerAdvice`.
+Calling services ~ Gọi service khác :: ==Timeout first==, then retry only what is safe to repeat, then a circuit breaker. ~ ==Timeout trước==, rồi chỉ retry việc lặp lại được, rồi circuit breaker.
+Scheduled jobs ~ Job định kỳ :: `@Scheduled` runs in ==every instance==, so I use ShedLock or a CronJob and make the job ==idempotent==. ~ `@Scheduled` chạy ở ==mọi instance==, nên tôi dùng ShedLock hoặc CronJob và làm job ==idempotent==.
+Caching ~ Cache :: `@Cacheable` needs a ==TTL and a maximum size==, and it is ignored when called from the same class. ~ `@Cacheable` cần ==TTL và giới hạn kích thước==, và bị bỏ qua khi gọi trong cùng class.
+MVC or WebFlux ~ MVC hay WebFlux :: For normal request and response I choose ==MVC with virtual threads==. WebFlux is for streaming. ~ Với request và response bình thường tôi chọn ==MVC cùng virtual thread==. WebFlux dành cho streaming.
+@hook
+Check the door, limit the wait, run once, go in chunks. ~ Kiểm tra ở cửa, giới hạn thời gian chờ, chạy một lần, làm từng khối.
+@trap
+"The partner is always fast, no timeout needed." One slow partner without a timeout can stop your whole service. ~ "Đối tác luôn nhanh, khỏi cần timeout." Một đối tác chậm mà không có timeout có thể làm cả service của bạn đứng.
+@keys
+42.1 Check the shape at the door, the rules in the service, the last guard in the database. ~ Kiểm tra hình dạng ở cửa, luật ở service, chốt cuối ở database.
+42.2 Configuration comes from outside the jar; the later source wins. ~ Cấu hình đến từ ngoài jar; nguồn đọc sau thắng.
+42.3 No outgoing call without a connect timeout and a read timeout. ~ Không có lời gọi ra ngoài nào thiếu connect timeout và read timeout.
+42.4 A cache without a TTL and a size limit is a memory leak. ~ Cache không có TTL và giới hạn kích thước là memory leak.
+42.5 Three instances run the job three times, unless they share a lock. ~ Ba instance thì job chạy ba lần, trừ khi chúng dùng chung một khoá.
+42.6 Work in chunks and remember the last id, so a crash can continue. ~ Làm từng khối và nhớ id cuối, để hỏng giữa chừng vẫn làm tiếp được.
+42.7 Ordinary code on virtual threads is enough for most services. ~ Code bình thường trên virtual thread là đủ cho hầu hết service.
+42.8 Liveness: am I stuck? Readiness: can I take traffic? Keep the database out of liveness. ~ Liveness: tôi có kẹt không? Readiness: tôi nhận traffic được chưa? Đừng cho database vào liveness.
+42.9 Before going live: timeouts, limits, probes, logs, alerts, a way back. ~ Trước khi lên production: timeout, giới hạn, probe, log, cảnh báo, đường lùi.

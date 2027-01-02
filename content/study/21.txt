@@ -1,0 +1,40 @@
+@sketch Money never appears or disappears: it only moves from one line to another ~ Tiền không tự sinh ra hay mất đi: nó chỉ chuyển từ dòng này sang dòng khác
+user:Pay 100 / key "abc" ~ Trả 100 / key "abc" -> server:Seen "abc" before? ~ "abc" gặp chưa? {y} ->(no ~ chưa) money:Gateway ~ Cổng TT -> book:Ledger / 2 lines ~ Sổ cái / 2 dòng {g}
+note The button is pressed twice? The second time the key is found and the old answer comes back. One charge. ~ Bấm nút hai lần? Lần hai tìm thấy key và trả lại câu trả lời cũ. Chỉ trừ tiền một lần.
+[ Double entry: two lines, sum zero ~ Ghi kép: hai dòng, tổng bằng không {g}
+cells: Payment ~ Thanh toán | customer −100 ~ khách −100 {r} | shop +100 ~ shop +100 {g} | sum 0 ~ tổng 0
+cells: Refund ~ Hoàn tiền | shop −100 ~ shop −100 {r} | customer +100 ~ khách +100 {g} | sum 0 ~ tổng 0
+note Never edit an old line. Fix a mistake with two new lines. ~ Không bao giờ sửa dòng cũ. Sai thì thêm hai dòng mới.
+]
+cols
+[ The gateway did not answer ~ Cổng không trả lời {y}
+clock:PENDING ~ PENDING {y} -> search:Ask again, same key ~ Hỏi lại, cùng key -> check:Now we know ~ Giờ mới biết {g}
+]
+[ Every night: compare ~ Mỗi đêm: so sổ {b}
+doc:Our ledger ~ Sổ của mình <-> doc:The gateway's file ~ File của cổng -> warn:Any difference: a person looks ~ Lệch chỗ nào: người vào xem {r}
+]
+end
+@story
+You pay 500,000 for a ticket and the screen freezes. Was the money taken? The app does not know either: the gateway did not answer in time. A bad system says "failed", you pay again, and you lose the money twice. A good system says "we are checking", keeps the payment PENDING, and asks the gateway with the same key. The gateway answers "yes, paid once". At night both lists are compared, in case anything slipped through. ~ Bạn trả 500.000 cho một vé và màn hình đứng. Tiền đã bị trừ chưa? App cũng không biết: cổng thanh toán không trả lời kịp. Hệ thống tồi báo "thất bại", bạn trả lần nữa và mất tiền hai lần. Hệ thống tốt báo "đang kiểm tra", giữ PENDING, và hỏi cổng bằng đúng key cũ. Cổng trả lời "đã trả, một lần". Ban đêm hai danh sách được so lại, phòng khi sót gì.
+@say
+Priority ~ Ưu tiên :: In payments ==being right matters more than being fast==. ~ Trong thanh toán, ==đúng quan trọng hơn nhanh==.
+Once ~ Một lần :: Every payment carries an ==idempotency key with a unique constraint==, so a retry never charges twice. ~ Mỗi lần trả mang một ==idempotency key có ràng buộc unique==, nên thử lại không trừ tiền hai lần.
+Ledger ~ Sổ cái :: ==Double entry, append-only.== Debits equal credits, and a mistake is fixed by new reversing lines. ~ ==Ghi kép, chỉ ghi thêm.== Nợ bằng có, và sai thì sửa bằng dòng đảo mới.
+Timeout :: It is ==not a failure==. I keep PENDING and ask the gateway again with the same key. ~ Nó ==không phải thất bại==. Tôi giữ PENDING và hỏi lại cổng bằng cùng key.
+Reconciliation ~ Đối soát :: Every day I ==compare our ledger with the gateway's file==. It finds what everything else missed. ~ Mỗi ngày tôi ==so sổ của mình với file của cổng==. Nó tìm ra thứ mọi lớp khác bỏ sót.
+Amounts ~ Số tiền :: ==Whole numbers in the smallest unit, or DECIMAL==, never double. ~ ==Số nguyên theo đơn vị nhỏ nhất, hoặc DECIMAL==, không bao giờ double.
+@hook
+Key, two lines, pending, compare. ~ Key, hai dòng, pending, so sổ.
+@trap
+"Timeout means it failed, so let the user pay again." That is how people are charged twice. ~ "Timeout là thất bại, cho khách trả lại." Người ta bị trừ tiền hai lần là vì vậy.
+@keys
+21.1 Correct first, fast second. ~ Đúng trước, nhanh sau.
+21.2 About 58 payments a second: not much load, a lot of care. ~ Khoảng 58 giao dịch mỗi giây: tải không lớn, nhưng phải rất cẩn thận.
+21.3 Each movement is two lines that add up to zero. ~ Mỗi lần chuyển là hai dòng cộng lại bằng không.
+21.4 Insert the key first; the unique constraint decides who wins. ~ Thêm key trước; ràng buộc unique quyết định ai thắng.
+21.5 The balance is the sum of the lines. ~ Số dư là tổng của các dòng.
+21.6 States only move along allowed arrows. ~ Trạng thái chỉ đi theo mũi tên cho phép.
+21.7 Save PENDING, call the gateway, then save the result. ~ Lưu PENDING, gọi cổng, rồi lưu kết quả.
+21.8 Two lists side by side: matched, only ours, only theirs. ~ Hai danh sách đặt cạnh nhau: khớp, chỉ mình có, chỉ họ có.
+21.9 Authorise = hold the money. Capture = take it. ~ Authorize = giữ tiền. Capture = lấy tiền thật.
+21.10 Check the signature on the raw body, store the event, answer fast, work later. ~ Kiểm chữ ký trên body gốc, lưu sự kiện, trả lời nhanh, xử lý sau.

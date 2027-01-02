@@ -1,0 +1,41 @@
+@sketch Trees and graphs: go wide, or go deep. DP: never solve the same thing twice ~ Cây và đồ thị: đi rộng, hoặc đi sâu. DP: không giải một thứ hai lần
+cols
+[ BFS: waves in water ~ BFS: sóng lan trên nước {b}
+ring:Distance 1, then 2, then 3 ~ Khoảng cách 1, rồi 2, rồi 3 {b} -> queue:Queue
+note Fewest steps ~ Ít bước nhất
+]
+[ DFS: one path to the end ~ DFS: đi một đường tới cùng {g}
+map:Go deep, come back, try the next ~ Đi sâu, quay lại, thử đường kế {g} -> stack:Stack / recursion ~ Stack / đệ quy
+note Count, explore, try everything ~ Đếm, khám phá, thử hết
+]
+end
+[ Dynamic programming: coins 1, 3, 4 and the amount 6 ~ Quy hoạch động: đồng 1, 3, 4 và số tiền 6 {y}
+cells: amount ~ số tiền | 0 | 1 | 2 | 3 | 4 | 5 | 6
+cells: fewest coins ~ ít đồng nhất | 0 | 1 | 2 {b} | 1 {b} | 1 | 2 {b} | 2 {y}
+note 6 = one coin + the best for 5, 3 or 2. The best of them is 3 (one coin), so 6 needs 2 coins: 3 + 3. ~ 6 = một đồng + cách tốt nhất cho 5, 3 hoặc 2. Tốt nhất là 3 (một đồng), nên 6 cần 2 đồng: 3 + 3.
+]
+[ LRU cache: a map and a line ~ LRU cache: một map và một hàng người {p}
+hash:Map / find in O(1) ~ tìm trong O(1) {p} -> link:Newest ↔ … ↔ oldest ~ Mới nhất ↔ … ↔ cũ nhất -> trash:Full: drop the oldest ~ Đầy: bỏ cái cũ nhất {r}
+]
+@story
+How many steps are in this stairway? You ask the person in front: "Which step are you on?" That person asks the next one, and so on, until the first says "1". The answers come back: 2, 3, 4… That is recursion. Now imagine everybody forgets the answer and is asked again a thousand times. Write the number on each step once, and nobody asks twice. That is dynamic programming. ~ Cầu thang này có bao nhiêu bậc? Bạn hỏi người phía trước: "Anh đứng bậc mấy?" Người đó hỏi người kế tiếp, cứ thế cho tới người đầu tiên nói "1". Câu trả lời đi ngược về: 2, 3, 4… Đó là đệ quy. Giờ tưởng tượng ai cũng quên và bị hỏi lại cả nghìn lần. Viết con số lên mỗi bậc một lần là không ai phải hỏi lại. Đó là quy hoạch động.
+@say
+BFS or DFS ~ BFS hay DFS :: "==Fewest steps: BFS== with a queue. ==Explore or count: DFS== with recursion." ~ "==Ít bước nhất: BFS== với hàng đợi. ==Khám phá hoặc đếm: DFS== với đệ quy."
+Dependencies ~ Phụ thuộc :: "'A before B' is a ==topological sort==: take what has no open requirement, again and again." ~ "'A trước B' là ==topological sort==: lấy thứ không còn điều kiện nào, lặp lại."
+DP :: "I say three things: the ==state, the rule, the start==. Then the code is a loop." ~ "Tôi nói ba thứ: ==trạng thái, luật, giá trị đầu==. Sau đó code chỉ là một vòng lặp."
+Linked list ~ Danh sách liên kết :: "==Slow and fast pointer==: if they meet, there is a cycle." ~ "==Con trỏ chậm và nhanh==: gặp nhau là có vòng."
+LRU :: "==A hash map plus a doubly linked list==, both operations O(1). In Java: `LinkedHashMap`." ~ "==Hash map cộng danh sách liên kết đôi==, cả hai thao tác O(1). Trong Java: `LinkedHashMap`."
+@hook
+Wide = queue. Deep = stack. Same question twice = write it down. ~ Rộng = queue. Sâu = stack. Cùng câu hỏi hai lần = ghi lại.
+@trap
+Checking a search tree by comparing a node only with its children. The limits come from all its ancestors. ~ Kiểm tra cây tìm kiếm bằng cách so một nút với hai con. Giới hạn đến từ mọi tổ tiên của nó.
+@keys
+45.1 Reverse: remember the next one, turn the arrow, step on. ~ Đảo: nhớ nút kế, quay mũi tên, bước tiếp.
+45.2 In a search tree the limits travel down from the root. ~ Trong cây tìm kiếm, giới hạn truyền từ gốc xuống.
+45.3 Each time you find land, sink the whole island and add one. ~ Mỗi lần gặp đất, nhấn chìm cả hòn đảo và cộng một.
+45.4 Take what waits for nobody; if nothing is left to take, there is a cycle. ~ Lấy thứ không phải chờ ai; không còn gì để lấy mà chưa hết là có vòng.
+45.5 Every group has one leader; joining two groups means joining two leaders. ~ Mỗi nhóm có một trưởng; gộp hai nhóm là gộp hai trưởng.
+45.6 Choose, go deeper, undo the choice. ~ Chọn, đi sâu, rồi bỏ lựa chọn.
+45.7 State, rule, start: say them before you write code. ~ Trạng thái, luật, giá trị đầu: nói ra trước khi viết code.
+45.8 The map finds it, the list knows how old it is. ~ Map tìm ra nó, danh sách biết nó cũ cỡ nào.
+45.9 A few problems each day, and do again the ones you failed. ~ Mỗi ngày vài bài, và làm lại những bài đã sai.

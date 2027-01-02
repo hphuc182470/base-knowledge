@@ -1,0 +1,29 @@
+@sketch The sum of a part = total until the end − total before the start ~ Tổng của một đoạn = tổng tới cuối − tổng trước đầu
+cells: index ~ vị trí | – | 0 | 1 | 2 | 3 | 4
+cells: number ~ số |  | 1 {g} | -1 {g} | 5 {g} | -2 {g} | 3
+cells: total so far ~ tổng tới đó | 0 {y} | 1 | 0 | 5 | 3 {y} | 6
+note Looking for sum 3. At index 3 the total is 3. Have I seen 3 − 3 = 0 before? Yes, before the start. So the part from 0 to 3 has sum 3, length 4. ~ Tìm tổng 3. Ở vị trí 3 tổng là 3. Trước đó đã gặp 3 − 3 = 0 chưa? Rồi, ngay trước điểm bắt đầu. Vậy đoạn 0 đến 3 có tổng 3, dài 4.
+list:New number ~ Số mới -> hash:total ~ tổng -> search:total − T in the map? ~ tổng − T có trong map? {y} -> flag:Measure the length ~ Đo độ dài {g}
+cols
+[ Sliding window ~ Cửa sổ trượt {r}
+warn:Only without negative numbers ~ Chỉ khi không có số âm {r}
+]
+[ Prefix sum + map ~ Tổng tiền tố + map {g}
+check:Always works, O(N) ~ Luôn đúng, O(N) {g}
+]
+end
+@story
+You drive and write down the kilometre counter at each town: 0, 40, 90, 120. How far is it from town 1 to town 3? You do not add the small roads, you subtract: 120 − 40 = 80. Prefix sums are the counter. And the question "where did I start, if I have now driven exactly 80?" becomes "where did the counter show 40?", which the map answers at once. ~ Bạn lái xe và ghi số trên đồng hồ km ở mỗi thị trấn: 0, 40, 90, 120. Từ thị trấn 1 đến 3 bao xa? Bạn không cộng từng đoạn mà trừ: 120 − 40 = 80. Tổng tiền tố chính là đồng hồ km. Và câu hỏi "tôi xuất phát từ đâu nếu giờ đã đi đúng 80?" thành "ở đâu đồng hồ chỉ 40?", và map trả lời ngay.
+@say
+Key idea ~ Ý chính :: "The sum from i to j is ==prefix[j] − prefix[i − 1]==." ~ "Tổng từ i đến j là ==prefix[j] − prefix[i − 1]==."
+Algorithm ~ Thuật toán :: "I keep the running total and ask the map: ==have I seen total − T before==?" ~ "Tôi giữ tổng chạy và hỏi map: ==đã gặp tổng − T chưa==?"
+First only ~ Chỉ lần đầu :: "I store only the ==first position== of each total, because I want the longest part." ~ "Tôi chỉ lưu ==vị trí đầu tiên== của mỗi tổng, vì muốn đoạn dài nhất."
+Start ~ Khởi đầu :: "The map begins with ==0 at position −1==, for parts that start at the beginning." ~ "Map bắt đầu với ==0 ở vị trí −1==, cho đoạn bắt đầu từ đầu mảng."
+Why not a window ~ Sao không dùng cửa sổ :: "With ==negative numbers== a longer window may have a smaller sum, so I cannot know when to shrink." ~ "Có ==số âm== thì cửa sổ dài hơn có thể có tổng nhỏ hơn, nên không biết lúc nào phải thu lại."
+@hook
+Kilometre counter: subtract, do not add. ~ Đồng hồ km: trừ, đừng cộng.
+@trap
+Overwriting a total that is already in the map. You lose the longest answer. ~ Ghi đè tổng đã có trong map. Bạn sẽ mất đáp án dài nhất.
+@keys
+25.1 At index 3 the total is 3, and 3 − 3 = 0 was seen at −1: length 4. ~ Ở vị trí 3 tổng là 3, và 3 − 3 = 0 đã gặp ở −1: dài 4.
+25.2 To count the parts, store how many times each total appeared. ~ Muốn đếm số đoạn thì lưu mỗi tổng đã xuất hiện bao nhiêu lần.

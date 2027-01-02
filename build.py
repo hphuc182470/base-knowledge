@@ -2,6 +2,7 @@
 
     python build.py            dựng vào site/ (tiếng Việt) và site/en/ (tiếng Anh) rồi tự kiểm tra
     python build.py --serve    dựng rồi mở tại http://localhost:8420
+    python build.py --draft    dựng thử vào draft/, không đụng tới site/
     python build.py --private  kèm các chương trong content/private/ (chỉ dùng trên máy bạn)
 """
 import html, json, posixpath, re, shutil, sys, unicodedata
@@ -13,6 +14,7 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 
+import sketch
 from lang import EN, VI
 
 ROOT = Path(__file__).parent
@@ -44,11 +46,45 @@ def load(private):
     return sorted(chapters, key=lambda c: ORDER.index(c["number"]))
 
 
+PICK = re.compile(r" ~ ")
+
+
+def pick(s):
+    """'English ~ Tiếng Việt' → chữ của ngôn ngữ đang dựng; không có ~ thì dùng chung."""
+    two = PICK.split(s.strip())
+    return two[-1 if T is VI else 0].strip()
+
+
+def load_study(n):
+    """content/study/NN.txt: hình lớn, câu chuyện, ý nhớ của từng mục và kịch bản phỏng vấn, hai ngôn ngữ trong một file."""
+    path = CONTENT / "study" / f"{n:02d}.txt"
+    if not path.exists():
+        return {}
+    out = {}
+    for block in re.split(r"(?m)^@(?=[a-z])", path.read_text(encoding="utf-8"))[1:]:
+        head, _, rest = block.partition("\n")
+        name, _, title = head.partition(" ")
+        out[name] = (title, [x for x in rest.split("\n") if x.strip()])
+    return out
+
+
+def study_errors(c):
+    s, n = c["study"], c["number"]
+    need = [k for k in ("sketch", "story", "say", "hook")[:1 if c["part"] == "look" else 4] if not s.get(k)]
+    errors = [f"study/{n:02d}.txt: thiếu @{k}" for k in need] if n not in (27, 29) else []
+    have, real = [x.split(" ")[0] for x in s.get("keys", ("", []))[1]], [a[1:].replace("-", ".") for a, _ in c["toc"] if re.match(r"m\d", a)]
+    if s:
+        errors += [f"study/{n:02d}.txt: @keys lệch ở mục {k}" for k in sorted(set(have) ^ set(real))]
+    for title, rows in s.values():
+        errors += [f"study/{n:02d}.txt: dòng này thừa dấu ~: {x[:60]}" for x in rows if x.count(" ~ ") > 1 and not re.search(r" / |->|<-|x>|\||::| \+ |\(", x)]
+    return errors
+
+
 # ---------- markdown → html ----------
 def fence(tokens, idx, *_):
     tok, lang = tokens[idx], tokens[idx].info.strip()
     if not lang:  # khối không ghi ngôn ngữ là sơ đồ → vẽ trên bảng xanh
-        return f'<pre class="board" tabindex="0"><code>{esc(tok.content, quote=False)}</code></pre>\n'
+        return sketch.board(tok.content)
     code = highlight(tok.content, get_lexer_by_name(lang), HtmlFormatter(nowrap=True))
     return f'<div class="code"><pre tabindex="0"><code>{code}</code></pre></div>\n'
 
@@ -99,6 +135,54 @@ def render(ch):
     return out.replace("<table>", '<div class="table" tabindex="0"><table>').replace("</table>", "</table></div>")
 
 
+def with_keys(ch):
+    """Câu cần nhớ của mỗi mục, tô bút dạ, đặt ngay dưới tiêu đề mục."""
+    page = ch["html"]
+    for row in ch["study"].get("keys", ("", []))[1]:
+        num, _, text = row.partition(" ")
+        page = re.sub(rf'(<h3 id="m{num.replace(".", "-")}">.*?</h3>)', lambda m: m[1] + f'<p class="key"><mark>{inline(pick(text))}</mark></p>', page, count=1)
+    return page
+
+
+def sketch_html(ch):
+    if "sketch" not in ch["study"]:
+        return ""
+    title, rows = ch["study"]["sketch"]
+    return (f'<figure class="sk" aria-labelledby="sk"><figcaption id="sk"><b>{T["sk"]}</b> {inline(pick(title))}</figcaption>'
+            + sketch.big("\n".join(rows), pick, inline) + "</figure>")
+
+
+def story_html(ch):
+    rows = ch["study"].get("story", ("", []))[1]
+    return f'<section class="story"><h2>{T["story"]}</h2>' + "".join(f"<p>{inline(pick(r))}</p>" for r in rows) + "</section>" if rows else ""
+
+
+def script_html(ch, tag="h2", ids=True):
+    s = ch["study"]
+    if "say" not in s:
+        return ""
+    rows = ""
+    for r in s["say"][1]:
+        cue, _, text = r.partition(" :: ")
+        rows += f'<li><b>{inline(pick(cue))}</b><span>{inline(pick(text))}</span></li>'
+    extra = "".join(f'<p class="{k}"><b>{T[k]}</b> {inline(pick(r))}</p>' for k in ("hook", "trap") for r in s.get(k, ("", []))[1])
+    name = ' id="script"' if ids else ""
+    return (f'<section class="script"{name}><{tag}>{T["script"]}</{tag}><p>{T["script_hint"]}</p>'
+            f'<button class="hide" aria-pressed="false">{T["hide"]}</button><ol>{rows}</ol>{extra}</section>')
+
+
+def script_page(chapters):
+    body = ""
+    for p, name in T["parts"].items():
+        items = [c for c in chapters if c["part"] == p and "say" in c["study"]]
+        if items:
+            body += f"<h2>{name}</h2>" + "".join(
+                f'<details class="sheet"><summary>{label(c)}</summary><p class="core"><mark>{inline(c["core"])}</mark></p>'
+                + script_html(c, "h3", False) + f'<p><a href="{c["url"]}">{T["sheet_open"]}</a></p></details>' for c in items)
+    main = f'<article class="sheets"><h1>{T["nav_script"]}</h1><p>{T["sheet_lead"]}</p>{body}</article>'
+    return page(f'{T["nav_script"]} | Base Knowledge', main, chapters, alt=(EN if T is VI else VI)["script_url"], cls="chapter", desc=T["sheet_lead"])
+
+
 def cross_links(page, chapters, here):
     """Biến 'mục 15.14', 'section 15.14' và '**15.14**' thành link, nếu đích có thật."""
     def target(num):
@@ -124,7 +208,7 @@ def cross_links(page, chapters, here):
 
 
 def inline(s):
-    return md.renderInline(s or "")
+    return re.sub(r"==(.+?)==", r"<mark>\1</mark>", md.renderInline(s or ""))
 
 
 # ---------- khung trang ----------
@@ -149,7 +233,7 @@ def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
     """alt: cùng trang này ở ngôn ngữ kia."""
     root = "../" if T["dir"] else ""
     other = EN if T is VI else VI
-    small = f'<a class="only-small" href="{T["topics"]}">{T["nav_topics"]}</a><a class="only-small" href="{T["review"]}">{T["nav_review"]}</a><a class="only-small" href="{T["changes"]}">{T["nav_changes"]}</a>'
+    small = f'<a class="only-small" href="{T["topics"]}">{T["nav_topics"]}</a><a class="only-small" href="{T["script_url"]}">{T["nav_script"]}</a><a class="only-small" href="{T["review"]}">{T["nav_review"]}</a><a class="only-small" href="{T["changes"]}">{T["nav_changes"]}</a>'
     return f"""<!doctype html>
 <html lang="{T["code"]}">
 <head>
@@ -174,7 +258,7 @@ def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
            role="combobox" aria-expanded="false" aria-controls="hits">
     <ul id="hits" role="listbox" hidden></ul>
   </div>
-  <nav class="links" aria-label="{T["main_nav"]}"><a href="{T["topics"]}">{T["nav_topics"]}</a><a href="{T["review"]}">{T["nav_review"]}</a><a href="{T["changes"]}">{T["nav_changes"]}</a></nav>
+  <nav class="links" aria-label="{T["main_nav"]}"><a href="{T["topics"]}">{T["nav_topics"]}</a><a href="{T["script_url"]}">{T["nav_script"]}</a><a href="{T["review"]}">{T["nav_review"]}</a><a href="{T["changes"]}">{T["nav_changes"]}</a></nav>
   <a class="lang" lang="{other["code"]}" hreflang="{other["code"]}" href="{root}{other["dir"]}{alt}" title="{T["switch_label"]}"><span>{T["switch"]}</span><abbr>{other["code"].upper()}</abbr></a>
   <button class="theme" aria-label="{T["theme"]}" title="{T["theme"]}"></button>
 </header>
@@ -189,20 +273,21 @@ def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
 
 def chapter_page(ch, chapters, changes, topics):
     by_num = {c["number"]: c for c in chapters}
-    parts = [f'<h1>{esc(ch["title"])}</h1><p class="core">{inline(ch["core"])}</p>']
+    parts = [f'<h1>{esc(ch["title"])}</h1><p class="core"><mark>{inline(ch["core"])}</mark></p>', sketch_html(ch), story_html(ch)]
     if ch["ideas"]:
         parts.append('<section class="ideas" aria-labelledby="ideas"><h2 id="ideas">' + T["ideas"] + '</h2><ul>'
                      + "".join(f"<li>{inline(i)}</li>" for i in ch["ideas"]) + "</ul></section>")
-    fixed = [c for c in changes["corrections"] if c["chapter"] == ch["number"]]
-    if fixed:
-        parts.append(f'<details class="redpen"><summary>{T["fixed"].format(n=len(fixed))}</summary>{fix_list(fixed)}</details>')
-    parts.append('<div class="body">' + ch["html"] + "</div>")
+    parts.append('<div class="body">' + with_keys(ch) + "</div>")
+    parts.append(script_html(ch))
     if ch["quiz"]:
         cards = "".join(f'<details><summary>{inline(q["q"])}</summary><p>{inline(q["a"])}</p></details>' for q in ch["quiz"])
         parts.append(f'<section class="quiz"><h2>{T["quiz"]}</h2><p>{T["quiz_hint"]}</p>{cards}</section>')
     if ch["sources"]:
         parts.append(f'<section class="sources"><h2>{T["sources"]}</h2><ul>'
                      + "".join(f'<li><a href="{esc(s["url"])}">{esc(s["title"])}</a></li>' for s in ch["sources"]) + "</ul></section>")
+    fixed = [c for c in changes["corrections"] if c["chapter"] == ch["number"]]
+    if fixed:
+        parts.append(f'<details class="redpen"><summary>{T["fixed"].format(n=len(fixed))}</summary>{fix_list(fixed)}</details>')
     here = [t for t in topics if any(c is ch for c, _, _ in t["in"])]
     if here:
         parts.append(f'<section class="near"><h2>{T["tp_here"]}</h2><p>' + " ".join(topic_link(t) for t in here) + "</p></section>")
@@ -215,9 +300,10 @@ def chapter_page(ch, chapters, changes, topics):
         pager += f'<a rel="next" href="{chapters[i+1]["url"]}"><small>{T["next"]}</small>{esc(chapters[i+1]["title"])}</a>'
     parts.append(f'<nav class="pager" aria-label="{T["pager"]}">{pager}</nav>')
     toc = "".join(f'<li><a href="#{a}">{esc(t)}</a></li>' for a, t in ch["toc"])
-    aside = f'<aside class="toc"><nav aria-label="{T["toc"]}"><h2>{T["toc"]}</h2><ol>{toc}</ol></nav></aside>' if toc else ""
+    jump = f'<p class="toscript"><a href="#script">{T["script"]}</a></p>' if "say" in ch["study"] else ""
+    aside = f'<aside class="toc"><nav aria-label="{T["toc"]}"><h2>{T["toc"]}</h2><ol>{toc}</ol>{jump}</nav></aside>' if toc else ""
     if toc:  # màn hình hẹp không có cột phải
-        parts.insert(1, f'<details class="toc-small"><summary>{T["toc_small"].format(n=len(ch["toc"]))}</summary><ol>{toc}</ol></details>')
+        parts.insert(1, f'<details class="toc-small"><summary>{T["toc_small"].format(n=len(ch["toc"]))}</summary><ol>{toc}</ol>{jump}</details>')
     main = cross_links("<article>" + "".join(parts) + "</article>", by_num, ch)
     return page(f'{ch["title"]} | Base Knowledge', main, chapters, alt=ch["alt"], here=ch, cls="chapter", desc=plain(inline(ch["core"])), aside=aside)
 
@@ -249,6 +335,7 @@ def home(chapters):
 <p class="lead">{T["home_lead"]}</p>
 <div class="path">{cols}</div>
 <div class="ground"><span>{T["ground1"]}</span>{node(33)}<span>{T["ground2"]}</span>{node(28)}</div></section>
+<section class="how"><h2>{T["how"]}</h2><ol>{"".join(f"<li>{x}</li>" for x in T["how_steps"])}</ol></section>
 <p class="totopics"><a href="{T["topics"]}">{T["tp_home"]}</a></p>
 <p class="resume" hidden></p>
 <h2 class="all">{T["home_all"]}</h2>{rows}"""
@@ -330,7 +417,7 @@ def review_page(chapters):
 
 
 def plain(h):
-    h = re.sub(r"</?(?:strong|em|code|a|span)\b[^>]*>", "", h)           # thẻ trong dòng: không chèn khoảng trắng
+    h = re.sub(r"</?(?:strong|em|code|a|span|mark)\b[^>]*>", "", h)           # thẻ trong dòng: không chèn khoảng trắng
     h = html.unescape(re.sub(r"<[^>]+>", " ", h))
     return re.sub(r"\s+", " ", re.sub(r"[\u2500-\u25ff]+", " ", h)).strip()   # bỏ nét vẽ sơ đồ
 
@@ -338,8 +425,9 @@ def plain(h):
 def search_index(chapters):
     rows = []
     for c in chapters:
-        intro = " ".join([c["core"], *c["ideas"]])
-        rows.append([c["url"], c["title"], "", plain(inline(intro))])
+        s = c["study"]
+        intro = " ".join([c["core"], *c["ideas"], *(pick(x.partition(" :: ")[2]) for x in s.get("say", ("", []))[1]), *(pick(x) for k in ("story", "hook", "trap") for x in s.get(k, ("", []))[1])])
+        rows.append([c["url"], c["title"], "", plain(inline(intro.replace("==", "")))[:6000]])
         for m in re.finditer(r'<h3 id="([^"]+)">(.*?)</h3>(.*?)(?=<h3 |\Z)', c["html"], re.S):
             rows.append([f'{c["url"]}#{m[1]}', plain(m[2]), c["title"], plain(m[3])[:6000]])
     return rows
@@ -361,7 +449,7 @@ def check(out, private):
                 errors.append(f"{name}: link hỏng {href}")
             elif frag and frag not in ids.get(path, []):
                 errors.append(f"{name}: không có mục {href}")
-        prose = re.sub(r"<(pre|code)\b.*?</\1>|<script.*?</script>", "", text, flags=re.S)
+        prose = re.sub(r"<(pre|code|svg)\b.*?</\1>|<script.*?</script>", "", text, flags=re.S)
         errors += [f"{name}: còn dấu ** chưa dựng: …{m}…" for m in re.findall(r".{0,30}\*\*.{0,30}", prose)]
         errors += [f"{name}: còn chữ nháp {m}" for m in re.findall(r"DUPLICATE_START|PLACEHOLDER_\w+|TODO", text)]
         if name.startswith("en/"):
@@ -376,7 +464,7 @@ def check(out, private):
 def same_shape(vi, en):
     """Hai bản phải có cùng chương, cùng mục, cùng số thẻ, bảng, sơ đồ: sửa một bên thì nhớ sửa bên kia."""
     shape = lambda c: {"mục": [re.match(r"m[\d-]+[a-z]?|", a)[0] for a, _ in c["toc"]], "thẻ": len(c["quiz"]), "ý chính": len(c["ideas"]),
-                       "nguồn": [s["url"] for s in c["sources"]], "dòng bảng": c["html"].count("<tr>"), "khối code, sơ đồ": c["html"].count("<pre")}
+                       "nguồn": [s["url"] for s in c["sources"]], "dòng bảng": c["html"].count("<tr>"), "khối code, sơ đồ": [c["html"].count(x) for x in ("<pre", 'class="board"')]}
     if [c["number"] for c in vi] != [c["number"] for c in en]:
         return ["hai ngôn ngữ không cùng danh sách chương"]
     return [f"chương {v['number']}: {k} khác nhau giữa hai ngôn ngữ" for v, e in zip(vi, en) for k, x in shape(v).items() if x != shape(e)[k]]
@@ -384,19 +472,20 @@ def same_shape(vi, en):
 
 def main():
     global T
-    private, out = "--private" in sys.argv, ROOT / "site"
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(exist_ok=True)  # Windows giữ thư mục khi --serve đang chạy
-    shutil.copytree(STATIC, out / "static", dirs_exist_ok=True)
+    draft = "--draft" in sys.argv   # dựng thử vào draft/, chưa cần đủ content/study
+    private, out = "--private" in sys.argv, ROOT / ("draft" if draft else "site")
     books = {}
     for T in (VI, EN):
         books[T["code"]] = load(private)
         for c in books[T["code"]]:
-            c["html"] = render(c)
+            c["html"], c["study"] = render(c), load_study(c["number"])
     vi, en = books["vi"], books["en"]
-    errors = same_shape(vi, en)
+    errors = same_shape(vi, en) + [e for c in en for e in study_errors(c) if not draft or c["study"]]
     if errors:
         sys.exit("\n".join(errors))
+    shutil.rmtree(out, ignore_errors=True)   # nội dung đã hợp lệ mới xoá bản cũ, vì app.py có thể đang hiển thị nó
+    out.mkdir(exist_ok=True)
+    shutil.copytree(STATIC, out / "static", dirs_exist_ok=True)
     for v, e in zip(vi, en):
         v["alt"], e["alt"] = e["url"], v["url"]
         for q, r in zip(v["quiz"], e["quiz"]):  # cùng mã thẻ để tiến độ ôn tập dùng chung
@@ -414,6 +503,7 @@ def main():
         write("index.html", home(chapters))
         write(T["changes"], changes_page(chapters, changes))
         write(T["review"], review_page(chapters))
+        write(T["script_url"], script_page(chapters))
         write("search.js", "window.INDEX=" + dump(search_index(chapters)) + ";window.TOPICS=" + dump(
             [[f'{T["topics"]}#{t["id"]}', t["name"], t["words"], [c["url"] + ("#" + a if a else "") for c, a, _ in t["in"]]] for t in topics]))
         write("cards.js", "window.CARDS=" + dump(

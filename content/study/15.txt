@@ -1,0 +1,69 @@
+@sketch Split services talk over a network that can be slow, lose words, or repeat them ~ Service tách ra nói chuyện qua mạng: có thể chậm, mất tin, hoặc lặp lại
+cols
+[ Slow ~ Chậm {r}
+clock:Waits for ever ~ Chờ mãi -> shield:Timeout + circuit breaker ~ Timeout + circuit breaker {g}
+]
+[ Lost ~ Mất {r}
+mail:No answer came ~ Không có trả lời -> refresh:Retry with a pause ~ Thử lại có nghỉ {g}
+]
+[ Repeated ~ Lặp {r}
+users:The same call twice ~ Cùng một lời gọi hai lần -> key:Idempotency key {g}
+]
+end
+[ Saga: many small steps, each with an undo ~ Saga: nhiều bước nhỏ, bước nào cũng có cách hoàn tác {b}
+card:1 Create order ~ 1 Tạo đơn {g} -> bed:2 Hold seat ~ 2 Giữ ghế {g} -> money:3 Pay ~ 3 Trả tiền {r} x> flag:4 Confirm ~ 4 Xác nhận
+loop payment failed: free the seat, cancel the order ~ trả tiền hỏng: nhả ghế, huỷ đơn
+]
+[ Outbox: save and tell in ONE transaction ~ Outbox: lưu và báo tin trong MỘT transaction {y}
+server:Service ->(one COMMIT ~ một COMMIT) db:orders + outbox / same database ~ cùng database {y} -> refresh:Relay (CDC) -> queue:Kafka -> check:Consumer / skips repeats ~ bỏ qua lần lặp {g}
+]
+cols
+[ Metrics {n}
+chart:Something is wrong ~ Có gì đó sai
+]
+[ Traces {n}
+map:It is over there ~ Nó ở chỗ kia
+]
+[ Logs {n}
+doc:This is why ~ Đây là lý do
+]
+end
+@story
+You book a holiday: flight, hotel, car. The flight is booked, the hotel is booked, then the car company says no. There is no single "undo" for three companies, so the travel agent phones the hotel and cancels, then phones the airline and cancels. That is a Saga: small finished steps, and for each one a planned way back. For a short time the hotel room really was yours, and others could not book it: that is the missing isolation. ~ Bạn đặt một kỳ nghỉ: vé máy bay, khách sạn, xe. Vé đã đặt, khách sạn đã đặt, rồi hãng xe nói không có. Không có một nút "hoàn tác" chung cho ba công ty, nên đại lý gọi khách sạn huỷ, rồi gọi hãng bay huỷ. Đó là Saga: các bước nhỏ đã xong, và bước nào cũng có đường lùi tính trước. Trong một lúc ngắn, phòng đó thật sự là của bạn và người khác không đặt được: đó chính là phần thiếu isolation.
+@say
+Every call ~ Mỗi lời gọi :: ==Timeout, then retry with backoff and jitter, then a circuit breaker.== I retry only what is idempotent. ~ ==Timeout, rồi retry có backoff và jitter, rồi circuit breaker.== Tôi chỉ retry việc idempotent.
+Saga :: Instead of one big transaction, a ==chain of local transactions==, each with a ==compensating step==. It has no isolation. ~ Thay cho một transaction lớn là ==chuỗi transaction cục bộ==, mỗi bước có ==bước bù==. Nó không có isolation.
+Two styles ~ Hai kiểu :: ==Choreography==: services react to events, good for short flows. ==Orchestration==: one coordinator tells each step, good for long flows. ~ ==Choreography==: các service phản ứng theo sự kiện, hợp luồng ngắn. ==Orchestration==: một người điều phối ra lệnh từng bước, hợp luồng dài.
+Outbox :: I save the data and the event ==in the same DB transaction==; a relay sends the event later. Duplicates are still possible, so consumers are ==idempotent==. ~ Tôi lưu dữ liệu và sự kiện ==trong cùng một transaction DB==; một relay gửi sự kiện sau. Vẫn có thể trùng, nên consumer phải ==idempotent==.
+Boundaries ~ Ranh giới :: I split by ==business area==, and each service ==owns its own data==. ~ Tôi chia theo ==mảng nghiệp vụ==, và mỗi service ==giữ dữ liệu riêng==.
+Observability ~ Quan sát :: ==Metrics== say something is wrong, ==traces== say where, ==logs== say why. ~ ==Metrics== báo có gì sai, ==traces== báo ở đâu, ==logs== báo vì sao.
+@hook
+Slow → timeout. Lost → retry. Repeated → idempotent. Two systems → outbox. ~ Chậm → timeout. Mất → retry. Lặp → idempotent. Hai hệ thống → outbox.
+@trap
+"Save to the database, then send to Kafka." If the app dies between the two, the event is lost for ever. Use an outbox. ~ "Lưu database rồi gửi Kafka." App chết giữa hai bước là sự kiện mất luôn. Hãy dùng outbox.
+@keys
+15.1 Split by business area; each service owns its data. ~ Chia theo mảng nghiệp vụ; mỗi service giữ dữ liệu của mình.
+15.2 URLs are nouns, HTTP methods are the verbs. ~ URL là danh từ, method HTTP là động từ.
+15.3 Need the answer now: REST. Can wait: a message. ~ Cần trả lời ngay: REST. Chờ được: message.
+15.4 No shared transaction, so: Saga for the flow, Outbox for the event. ~ Không có transaction chung, nên: Saga cho luồng, Outbox cho sự kiện.
+15.4b Short flow: choreography. Many steps and branches: orchestration. ~ Luồng ngắn: choreography. Nhiều bước, nhiều nhánh: orchestration.
+15.4c Most Saga races are cured by a state check, a version, or an idempotency key. ~ Hầu hết race trong Saga chữa bằng kiểm tra trạng thái, version, hoặc idempotency key.
+15.5 Timeout first, retry second, circuit breaker third. ~ Timeout trước, retry sau, circuit breaker thứ ba.
+15.6 Metrics: what. Traces: where. Logs: why. ~ Metrics: có gì sai. Traces: ở đâu. Logs: vì sao.
+15.7 Debezium reads the database log and turns every change into a Kafka message. ~ Debezium đọc log của database và biến mỗi thay đổi thành message Kafka.
+15.8 Gateway in front, services in the middle, each with its own database, Kafka between them. ~ Gateway phía trước, service ở giữa, mỗi cái một database, Kafka nối giữa.
+15.9 Two services on one table cannot change independently. ~ Hai service dùng chung một bảng thì không thể đổi độc lập.
+15.10 Choreography: each service hears an event, does its part, and sends the next. ~ Choreography: mỗi service nghe sự kiện, làm phần mình, rồi phát sự kiện tiếp.
+15.11 Orchestration: one place knows the whole flow and its state. ~ Orchestration: một chỗ biết toàn bộ luồng và trạng thái của nó.
+15.12 Order and event are saved together, or not at all. ~ Đơn hàng và sự kiện được lưu cùng nhau, hoặc không cái nào.
+15.13 Closed: calls pass. Open: fail at once. Half-open: try a few. ~ Closed: cho qua. Open: báo lỗi ngay. Half-open: thử vài cái.
+15.14 Wait longer each time, and add a random bit so clients do not return together. ~ Mỗi lần chờ lâu hơn, cộng chút ngẫu nhiên để các client không quay lại cùng lúc.
+15.15 Separate pools: one sick partner cannot use all your threads. ~ Tách pool: một đối tác bệnh không chiếm hết thread của bạn.
+15.16 One trace = one request; each span = one step with its time. ~ Một trace = một request; mỗi span = một bước kèm thời gian.
+15.17 Postgres log → Debezium → Kafka → search index: nobody polls. ~ Log Postgres → Debezium → Kafka → index tìm kiếm: không ai phải hỏi liên tục.
+15.18 In Kubernetes, discovery and load balancing are already there. ~ Trong Kubernetes, tìm service và chia tải đã có sẵn.
+15.19 SLI = what you measure. SLO = your goal. SLA = your contract. ~ SLI = thứ bạn đo. SLO = mục tiêu. SLA = hợp đồng.
+15.20 Aggregate: a group of objects changed together, through one root. ~ Aggregate: nhóm đối tượng thay đổi cùng nhau, qua một gốc.
+15.21 CDC sees every change, even deletes and quick double updates. ~ CDC thấy mọi thay đổi, kể cả xoá và hai lần sửa sát nhau.
+15.22 Use the aggregate id as the message key so events keep their order. ~ Dùng id của aggregate làm key của message để sự kiện giữ đúng thứ tự.
+15.23 OpenTelemetry is the common language for traces, metrics and logs. ~ OpenTelemetry là ngôn ngữ chung cho traces, metrics và logs.

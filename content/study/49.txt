@@ -1,0 +1,40 @@
+@sketch A doctor for your system: thermometer, X-ray, medical notes ~ Bác sĩ cho hệ thống: nhiệt kế, phim X-quang, bệnh án
+chart:Metrics / something is wrong ~ có gì đó sai {y} -> map:Traces / it is over there ~ nó ở chỗ kia {b} -> doc:Logs / this is why ~ đây là lý do {g}
+[ The average hides the pain ~ Trung bình che mất nỗi đau {r}
+bars: average ~ trung bình=10 (80 ms) {g} | p95=30 (600 ms) {y} | p99=68 (4,000 ms ~ 4.000 ms) {r}
+note p99 = 99 of 100 requests are faster than this. The last one is a real person waiting. ~ p99 = 99 trên 100 request nhanh hơn mức này. Cái cuối cùng là một người thật đang chờ.
+]
+[ Little's Law: how many are inside? ~ Định luật Little: có bao nhiêu người bên trong? {b}
+users:500 come each second ~ 500 người vào mỗi giây -> clock:Each stays 0.2 s ~ Mỗi người ở lại 0,2 giây -> server:500 × 0.2 = 100 inside ~ 500 × 0,2 = 100 bên trong {b}
+note A partner gets slow, 2 seconds instead of 0.2: now 1,000 are inside and every pool is full. Same traffic! ~ Đối tác chậm lại, 2 giây thay vì 0,2: giờ 1.000 người bên trong và mọi pool đều đầy. Traffic vẫn như cũ!
+]
+cols
+[ Wake me up ~ Đánh thức tôi {r}
+bell:3% of payments fail ~ 3% thanh toán lỗi {r}
+]
+[ Let me sleep ~ Để tôi ngủ {g}
+cpu:CPU is at 85% ~ CPU 85% {n}
+]
+end
+@story
+A café serves 30 people an hour and each stays 10 minutes: 5 chairs are enough. One day the coffee machine is slow and each stays 60 minutes. The same 30 people an hour now need 30 chairs, and the queue is out of the door. The owner says "too many guests today!", but the number of guests did not change. Most outages are like this: look for what became slow. ~ Một quán cà phê đón 30 người mỗi giờ và mỗi người ngồi 10 phút: 5 cái ghế là đủ. Một hôm máy pha chậm, mỗi người ngồi 60 phút. Vẫn 30 người mỗi giờ mà giờ cần 30 ghế, và hàng người dài ra ngoài cửa. Chủ quán nói "hôm nay đông quá!", nhưng số khách không hề đổi. Phần lớn sự cố đều như vậy: hãy tìm thứ vừa chậm đi.
+@say
+Three signals ~ Ba tín hiệu :: ==Metrics say that, traces say where, logs say why.== ~ ==Metrics báo có chuyện, traces báo ở đâu, logs báo vì sao.==
+Percentiles :: I look at ==p95 and p99, not the average==. I never average percentiles; I add up the histogram buckets. ~ Tôi nhìn ==p95 và p99, không nhìn trung bình==. Tôi không lấy trung bình các percentile; tôi cộng các bucket của histogram.
+Alerts ~ Cảnh báo :: I alert on ==what users feel==: errors and slowness. Every alert needs an action. ~ Tôi cảnh báo theo ==thứ người dùng cảm thấy==: lỗi và chậm. Cảnh báo nào cũng phải có việc để làm.
+Little's Law ~ Định luật Little :: ==In progress = rate × time.== 500 per second at 200 ms is 100 at once. ~ ==Đang xử lý = tốc độ × thời gian.== 500 mỗi giây, mỗi cái 200 ms là 100 cái cùng lúc.
+Labels ~ Nhãn :: ==Never a user id as a metric label==: each value makes a new series. ~ ==Không bao giờ lấy user id làm nhãn metric==: mỗi giá trị tạo một chuỗi mới.
+@hook
+Thermometer, X-ray, notes. Guests = arrivals × time. ~ Nhiệt kế, X-quang, bệnh án. Khách trong quán = số tới × thời gian ngồi.
+@trap
+"Average latency is fine, so the system is fine." ~ "Độ trễ trung bình ổn nên hệ thống ổn."
+@keys
+49.1 Metrics: is it wrong? Traces: where? Logs: why? ~ Metrics: có sai không? Traces: ở đâu? Logs: vì sao?
+49.2 Four golden signals: latency, traffic, errors, saturation. ~ Bốn tín hiệu vàng: độ trễ, lưu lượng, lỗi, độ đầy.
+49.3 Add buckets, never average percentiles. ~ Cộng các bucket, không bao giờ lấy trung bình percentile.
+49.4 Few label values are fine; a user id as a label can kill Prometheus. ~ Ít giá trị nhãn thì ổn; lấy user id làm nhãn có thể làm sập Prometheus.
+49.5 Wake people for symptoms, and only if they can do something. ~ Chỉ gọi người dậy vì triệu chứng, và chỉ khi họ làm được gì đó.
+49.6 One JSON line per event, with a traceId, without secrets. ~ Mỗi sự kiện một dòng JSON, có traceId, không có bí mật.
+49.7 Requests inside = requests per second × seconds each. ~ Số đang xử lý = request mỗi giây × số giây mỗi cái.
+49.8 Write the goal first, then load, then find the first thing that breaks. ~ Viết mục tiêu trước, rồi tạo tải, rồi tìm thứ gãy đầu tiên.
+49.9 Hot CPU: find the thread with `top -H`, then read its stack. ~ CPU nóng: tìm thread bằng `top -H`, rồi đọc stack của nó.

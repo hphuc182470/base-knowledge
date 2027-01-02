@@ -1,0 +1,48 @@
+@sketch Redis is a fast desk drawer in front of a slow archive ~ Redis là ngăn kéo để sẵn trên bàn, đứng trước kho lưu trữ chậm
+user:Request -> server:App ->(1 ask first ~ 1 hỏi trước) bolt:Redis / in RAM, under 1 ms ~ trong RAM, dưới 1 ms {y}
+v 2 not there: ask the database ~ 2 không có: hỏi database
+db:Database / the truth, often 10 times slower ~ nguồn sự thật, thường chậm hơn 10 lần {b} ->(3 copy it back, with a TTL ~ 3 chép lại, kèm TTL) bolt:Redis {y}
+note When data changes: update the DB, then DELETE the cache entry. The next reader loads the fresh value. ~ Khi dữ liệu đổi: sửa DB, rồi XOÁ mục trong cache. Người đọc kế tiếp nạp giá trị mới.
+cols
+[ Stampede ~ Dồn vào một key {r}
+bolt:1 hot key expires ~ 1 key nóng hết hạn -> users:10,000 queries at once ~ 10.000 truy vấn cùng lúc {r}
+note Fix: one request rebuilds, the others wait ~ Cách chữa: một request nạp lại, số còn lại chờ
+]
+[ Avalanche ~ Sập hàng loạt {r}
+clock:Many keys expire together ~ Nhiều key hết hạn cùng lúc -> db:DB overloaded ~ DB quá tải {r}
+note Fix: TTL plus a random extra ~ Cách chữa: TTL cộng phần ngẫu nhiên
+]
+[ Penetration ~ Hỏi thứ không có {r}
+bug:Ids that do not exist ~ Id không tồn tại -> db:Every call reaches the DB ~ Lần nào cũng tới DB {r}
+note Fix: cache "not found", or a Bloom filter ~ Cách chữa: cache cả "không có", hoặc Bloom filter
+]
+end
+[ One thread, one command at a time ~ Một luồng, từng lệnh một {g}
+users:Two buyers, 1 item left ~ Hai người mua, còn 1 món -> bolt:DECR stock / nobody can step in between ~ không ai chen vào giữa được {y} -> check:0: you got it ~ 0: mua được {g} + cross:-1: sold out ~ -1: hết hàng {r}
+]
+@story
+A shop page shows the same 100 best sellers to everyone. Without a cache, 5,000 visitors a second means 5,000 identical queries. With Redis and a 60-second TTL, the database answers about once a minute and Redis answers the rest. The price you pay: a visitor may see a price that is up to 60 seconds old. Is that acceptable? For a product list, yes. For an account balance, no. ~ Trang shop hiện cùng 100 món bán chạy cho mọi người. Không có cache, 5.000 khách mỗi giây là 5.000 truy vấn giống hệt nhau. Có Redis với TTL 60 giây, database chỉ trả lời khoảng mỗi phút một lần, phần còn lại Redis lo. Cái giá: khách có thể thấy giá cũ tối đa 60 giây. Chấp nhận được không? Với danh sách sản phẩm thì được. Với số dư tài khoản thì không.
+@say
+What and why ~ Là gì, vì sao :: Redis is an ==in-memory== store that runs ==one command at a time==, so single commands are fast and atomic. ~ Redis là kho dữ liệu ==trong RAM==, chạy ==từng lệnh một==, nên mỗi lệnh vừa nhanh vừa không bị chen ngang.
+Cache-aside :: Read the cache first; on a miss read the database and ==store it with a TTL==. On a write, update the database and ==delete the cache entry==. ~ Đọc cache trước; không có thì đọc database và ==lưu lại kèm TTL==. Khi ghi, sửa database rồi ==xoá mục trong cache==.
+Three accidents ~ Ba tai nạn :: ==Stampede==: one hot key expires. ==Avalanche==: many keys expire together. ==Penetration==: asking for things that do not exist. ~ ==Stampede==: một key nóng hết hạn. ==Avalanche==: nhiều key hết hạn cùng lúc. ==Penetration==: hỏi thứ không tồn tại.
+Lock ~ Khoá :: `SET key token NX EX 30`, and release it with a ==Lua script that checks the token first==. ~ `SET key token NX EX 30`, và mở khoá bằng ==Lua script kiểm tra token trước==.
+Persistence and scale ~ Lưu đĩa và mở rộng :: ==RDB== is a snapshot, ==AOF== is a log. ==Sentinel== replaces a dead master, ==Cluster== splits data into 16,384 slots. ~ ==RDB== là ảnh chụp, ==AOF== là nhật ký. ==Sentinel== thay master chết, ==Cluster== chia dữ liệu thành 16.384 slot.
+@hook
+Ask, miss, load, store. Write, then delete. ~ Hỏi, trượt, nạp, cất. Ghi xong thì xoá.
+@trap
+"On a write I update the cache too." Two writers can finish in a different order in the cache than in the database. Delete instead. ~ "Khi ghi tôi cập nhật luôn cache." Hai người ghi có thể tới cache theo thứ tự khác với database. Hãy xoá.
+@keys
+14.1 Fast because it is in RAM and one thread needs no locks. ~ Nhanh vì nằm trong RAM và một luồng thì không cần khoá.
+14.2 One command is atomic; "read, then write" is two commands and is not. ~ Một lệnh là nguyên tử; "đọc rồi ghi" là hai lệnh nên không.
+14.3 A Hash keeps the fields of one object under one key. ~ Hash giữ các trường của một đối tượng dưới một key.
+14.4 Cache-aside: update the DB, then delete the cache entry. ~ Cache-aside: sửa DB, rồi xoá mục trong cache.
+14.5 Let one request rebuild a hot key while the others wait or get the old value. ~ Để một request nạp lại key nóng, số còn lại chờ hoặc nhận giá trị cũ.
+14.6 One slow command blocks everybody: never run `KEYS *` in production. ~ Một lệnh chậm chặn tất cả: không bao giờ chạy `KEYS *` trên production.
+14.7 RDB is a photo from time to time; AOF is a diary of every write. ~ RDB là ảnh chụp thỉnh thoảng; AOF là nhật ký mọi lần ghi.
+14.8 Read: cache, then DB, then fill. Write: DB, then delete. ~ Đọc: cache, rồi DB, rồi nạp lại. Ghi: DB, rồi xoá.
+14.9 One hot key, many keys at once, keys that do not exist: three different cures. ~ Một key nóng, nhiều key cùng lúc, key không tồn tại: ba cách chữa khác nhau.
+14.10 Only the owner may open the lock: compare the token, then delete, in one Lua script. ~ Chỉ chủ mới được mở khoá: so token rồi xoá, trong một Lua script.
+14.11 Counter: String. Object: Hash. Leaderboard: Sorted Set. ~ Bộ đếm: String. Đối tượng: Hash. Bảng xếp hạng: Sorted Set.
+14.12 Sentinel keeps one master alive; Cluster shares data among many. ~ Sentinel giữ cho luôn có một master; Cluster chia dữ liệu cho nhiều máy.
+14.13 Delete the cache entry after the commit, never inside the transaction. ~ Xoá cache sau khi commit, không bao giờ xoá trong transaction.

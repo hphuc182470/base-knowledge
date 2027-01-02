@@ -1,0 +1,45 @@
+@sketch A building with guards: who may enter, which doors exist, what the building does for you ~ Một toà nhà có bảo vệ: ai được vào, có những cửa nào, toà nhà làm giúp bạn việc gì
+globe:Internet -> scale:Load balancer / public ~ công khai {y} -> server:Your app / private ~ App của bạn / riêng tư {g} -> db:Database / private ~ riêng tư {b}
+note Only the load balancer has a door to the street. ~ Chỉ load balancer có cửa ra đường.
+cols
+[ IAM: who may do what? ~ IAM: ai được làm gì? {y}
+stop:1 Is there a Deny? No way ~ 1 Có Deny? Không được {r} -> check:2 Is there an Allow? Yes ~ 2 Có Allow? Được {g} -> cross:3 Nothing? No ~ 3 Không có gì? Không {r}
+]
+[ Apps get a role, not a password ~ App nhận role, không nhận mật khẩu {g}
+user:App -> ticket:Role / a key for a short time ~ chìa khoá ngắn hạn {g} -> bucket:S3
+]
+[ Two zones ~ Hai zone {b}
+house:Multi-AZ / survive a failure ~ sống sót khi hỏng {b}
+eye:Read replica / serve more readers ~ phục vụ nhiều người đọc hơn
+]
+end
+[ Which messenger? ~ Chọn người đưa tin nào? {p}
+cols
+queue:SQS / one worker takes it ~ một worker nhận
+bell:SNS / tell everybody ~ báo cho tất cả
+funnel:EventBridge / sort by content ~ chia theo nội dung
+book:Kinesis, MSK / read it again ~ đọc lại được
+end
+]
+@story
+A developer puts an access key into the code "just for the test" and pushes it to a public repository. Programs that search GitHub find such keys very quickly and start expensive servers. With a role there is nothing to steal: the app asks AWS "who am I?", gets a key that lives for a short time, and nobody ever writes it down. ~ Một lập trình viên để access key trong code "chỉ để test" rồi đẩy lên kho công khai. Các chương trình quét GitHub tìm ra key kiểu này rất nhanh và bật những server đắt tiền. Với role thì không có gì để trộm: app hỏi AWS "tôi là ai?", nhận một chìa khoá ngắn hạn, và không ai phải ghi nó ra đâu cả.
+@say
+Access ~ Quyền :: Applications get an ==IAM role with temporary credentials==, never a fixed key. ~ Ứng dụng nhận ==IAM role với thông tin tạm thời==, không bao giờ dùng key cố định.
+IAM rule ~ Luật IAM :: ==An explicit deny wins==; without an allow, the answer is no. ~ ==Deny rõ ràng luôn thắng==; không có allow thì là không.
+Network ~ Mạng :: ==Only the load balancer is public.== Apps and databases are in private subnets. ~ ==Chỉ load balancer là công khai.== App và database nằm ở subnet riêng.
+Multi-AZ or replica ~ Multi-AZ hay replica :: ==Multi-AZ is for failure, a read replica is for load.== ~ ==Multi-AZ để chịu sự cố, read replica để chịu tải.==
+Messages ~ Message :: ==SQS for work, SNS for telling many.== Both can deliver twice, so I make handlers idempotent. ~ ==SQS để giao việc, SNS để báo nhiều nơi.== Cả hai có thể giao hai lần, nên handler phải idempotent.
+Recovery ~ Phục hồi :: ==RPO== is how much data we may lose, ==RTO== is how long we may be down. ~ ==RPO== là được mất bao nhiêu dữ liệu, ==RTO== là được dừng bao lâu.
+@hook
+IAM = who. VPC = which doors. Multi-AZ = survive. Replica = read more. ~ IAM = ai. VPC = cửa nào. Multi-AZ = sống sót. Replica = đọc nhiều hơn.
+@trap
+"Multi-AZ makes reads faster." A normal standby does not answer queries; it only waits for a failure. ~ "Multi-AZ làm đọc nhanh hơn." Bản dự phòng thông thường không trả lời query; nó chỉ chờ sự cố.
+@keys
+50.1 Two zones, one public door, everything else private. ~ Hai zone, một cửa công khai, còn lại đều riêng tư.
+50.2 Deny beats allow; no allow means no. ~ Deny thắng allow; không có allow là không.
+50.3 The more AWS manages, the less you do, and the less you control. ~ AWS quản lý càng nhiều, bạn làm càng ít, và kiểm soát cũng ít hơn.
+50.4 S3 for files, RDS for tables, DynamoDB for simple lookups at any size. ~ S3 cho file, RDS cho bảng, DynamoDB cho tra cứu đơn giản ở mọi cỡ.
+50.5 SQS = one does the work. SNS = many hear it. ~ SQS = một người làm. SNS = nhiều nơi nghe.
+50.6 Write servers as files, so you can review, repeat and restore them. ~ Viết server thành file, để xem lại, lặp lại và khôi phục được.
+50.7 Put tags and a budget alarm on everything from the first day. ~ Gắn tag và cảnh báo ngân sách ngay từ ngày đầu.
+50.8 RPO: how much data is lost. RTO: how long you are down. ~ RPO: mất bao nhiêu dữ liệu. RTO: dừng bao lâu.

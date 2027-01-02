@@ -1,0 +1,31 @@
+@sketch Build it, break it, fix it: then the answers are your own ~ Dựng lên, làm hỏng, sửa lại: khi đó câu trả lời là của chính bạn
+pen:1. One simple booking ~ 1. Đặt chỗ đơn giản -> users:2. 200 people, 1 seat ~ 2. 200 người, 1 ghế {r} -> bug:It sells 11 ~ Nó bán 11 vé {r} -> lock:3. Fix it ~ 3. Sửa {y} -> check:Exactly 1 ~ Đúng 1 vé {g}
+[ Then make it hurt ~ Rồi làm cho nó đau {r}
+cols
+plug:Stop Redis / slower, still correct ~ Tắt Redis / chậm hơn, vẫn đúng
+clock:Freeze the database / fast errors, no hanging ~ Đóng băng database / báo lỗi nhanh, không treo
+cross:Kill the app after COMMIT / no event is lost ~ Giết app sau COMMIT / không mất sự kiện
+end
+]
+[ Your diary becomes your interview ~ Nhật ký thành bài phỏng vấn {g}
+eye:I expected … ~ Tôi nghĩ sẽ … -> warn:I saw … ~ Tôi thấy … -> bulb:Because … ~ Vì … {y} -> flag:Now I know ~ Giờ tôi hiểu {g}
+]
+@story
+Two candidates are asked about race conditions. The first recites a definition. The second says: "I sent 200 requests for one seat and my program sold it eleven times. I did not believe it, so I ran it again: nine times. Then I changed one line, `WHERE available >= 1`, and it sold exactly one, fifty times in a row." You will remember the second person, and so will the interviewer. ~ Hai ứng viên được hỏi về race condition. Người đầu đọc định nghĩa. Người sau nói: "Em gửi 200 request cho một ghế và chương trình bán nó mười một lần. Em không tin nên chạy lại: chín lần. Rồi em sửa một dòng, `WHERE available >= 1`, và nó bán đúng một vé, năm mươi lần liên tiếp." Bạn nhớ người thứ hai, và người phỏng vấn cũng vậy.
+@say
+What I built ~ Tôi đã làm gì :: "A ==small booking service== with Spring Boot, PostgreSQL, Redis and Kafka, to understand races." ~ "Một ==service đặt chỗ nhỏ== với Spring Boot, PostgreSQL, Redis và Kafka, để hiểu về race."
+The bug ~ Lỗi :: "With 200 parallel requests it ==sold one seat … times==." (Say your own number.) ~ "Với 200 request song song nó ==bán một ghế … lần==." (Nói con số của chính bạn.)
+The fix ~ Cách sửa :: "I compared three ways. ==One conditional UPDATE== was the simplest." ~ "Em so ba cách. ==Một câu UPDATE có điều kiện== là đơn giản nhất."
+Failure ~ Sự cố :: "I ==killed the process after the commit==; the outbox sent the event after the restart." ~ "Em ==giết process sau khi commit==; outbox gửi sự kiện sau khi khởi động lại."
+Lesson ~ Bài học :: "What surprised me was …" ==One honest surprise is worth ten definitions.== ~ "Điều làm em bất ngờ là …" ==Một bất ngờ thật đáng giá mười định nghĩa.==
+@hook
+Make the bug first, then fix it. ~ Tạo ra lỗi trước, rồi mới sửa.
+@trap
+Saying numbers from this book as if they were yours. Run it, and say what you saw. ~ Nói con số trong sách như của mình. Hãy chạy thật, rồi nói điều bạn thấy.
+@keys
+54.1 One file starts the database, Redis and Kafka on your laptop. ~ Một file bật database, Redis và Kafka trên máy bạn.
+54.2 Each step ends with something you can see. ~ Mỗi bước kết thúc bằng thứ bạn nhìn thấy được.
+54.3 200 requests, one seat, exactly one winner. ~ 200 request, một ghế, đúng một người thắng.
+54.4 Write down what you expect before you break it. ~ Ghi ra điều bạn nghĩ sẽ xảy ra trước khi làm hỏng nó.
+54.5 Problem, what I tried, the number, what I learned. ~ Vấn đề, tôi đã thử gì, con số, tôi học được gì.
+54.6 Grow it by one new problem at a time. ~ Mở rộng mỗi lần một vấn đề mới.
