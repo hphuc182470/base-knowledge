@@ -1,7 +1,6 @@
 ---
 number: 25
 title: "Coding: Longest subarray with sum T"
-part: F
 core: "The sum of a subarray is the difference of two prefix sums; remember the sums you have seen and each position needs only one lookup."
 ideas:
 - "`sum(i..j) = prefix[j] − prefix[i−1]`, so look for `prefix[j] − T` in the map."

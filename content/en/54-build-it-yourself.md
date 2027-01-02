@@ -1,7 +1,6 @@
 ---
 number: 54
 title: "Build it yourself: a seat booking service"
-part: H
 core: "Reading gives you words. Building one small system, and breaking it on purpose, gives you answers of your own."
 ideas:
 - "Eight steps. Each ends with something you can **see**: a failing request, a test, a chart."

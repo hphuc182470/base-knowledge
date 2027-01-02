@@ -1,7 +1,6 @@
 ---
 number: 9
 title: AOP & @Transactional
-part: B
 core: '@Transactional là một proxy mở và đóng transaction quanh method. Không đi qua proxy thì không có transaction.'
 ideas:
 - '**Self-invocation** (gọi `this.method()`) bỏ qua proxy, đây là lỗi phổ biến nhất.'

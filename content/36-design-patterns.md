@@ -1,7 +1,6 @@
 ---
 number: 36
 title: Design Patterns thường gặp
-part: G
 core: Pattern là tên gọi chung cho lời giải quen thuộc. Giá trị nằm ở chỗ nhận ra vấn đề, không phải ở chỗ dùng cho nhiều.
 ideas:
 - '**Strategy** thay chuỗi `if-else` theo loại. Trong Spring, tiêm `Map<String, Interface>` là xong.'

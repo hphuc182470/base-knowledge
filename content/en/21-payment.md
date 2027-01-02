@@ -1,7 +1,6 @@
 ---
 number: 21
 title: Payment System
-part: E
 core: "In payments, being right matters more than being fast: every unit of money must be traceable, and every command must take effect only once."
 ideas:
 - "An **idempotency key** on every command that creates a payment, from the client all the way to the gateway."

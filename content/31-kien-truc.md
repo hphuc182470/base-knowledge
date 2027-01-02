@@ -1,7 +1,6 @@
 ---
 number: 31
 title: Kiến trúc & mô hình thiết kế
-part: G
 core: Kiến trúc là chọn chỗ đặt ranh giới. Ranh giới theo nghiệp vụ thì sống lâu, theo kỹ thuật thì hay phải sửa chéo.
 ideas:
 - 'Bắt đầu bằng **modular monolith**, tách service khi có lý do rõ: đội khác, nhịp deploy khác, tải khác.'

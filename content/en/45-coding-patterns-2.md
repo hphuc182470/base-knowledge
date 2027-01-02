@@ -1,7 +1,6 @@
 ---
 number: 45
 title: "Coding patterns 2: lists, trees, graphs, DP"
-part: F
 core: "Trees and graphs are BFS or DFS. Dynamic programming is recursion that remembers its answers."
 ideas:
 - "**BFS** (a queue) finds the shortest path when every step costs the same. **DFS** explores everything."

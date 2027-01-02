@@ -1,7 +1,6 @@
 ---
 number: 10
 title: JDBC / ORM / JPA, N+1, Lock
-part: B
 core: "An ORM saves you from writing SQL, but it does not excuse you from knowing which SQL it runs."
 ideas:
 - "**N+1**: 1 query for the list, then N more, one per element. Fix it with `LEFT JOIN FETCH`, `@EntityGraph`, a batch size or a DTO projection."

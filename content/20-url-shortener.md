@@ -1,7 +1,6 @@
 ---
 number: 20
 title: URL Shortener
-part: E
 core: 'Rút gọn link là bài toán đọc nhiều: sinh mã ngắn không trùng, rồi chuyển hướng thật nhanh.'
 ideas:
 - 7 ký tự base62 cho khoảng **3,5 nghìn tỷ** mã.

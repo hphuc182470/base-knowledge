@@ -1,7 +1,6 @@
 ---
 number: 14
 title: Redis & Cache
-part: D
 core: Cache đổi tính tươi mới lấy tốc độ. Câu khó không phải "lưu thế nào" mà là "khi nào dữ liệu này sai và ai chịu hậu quả".
 ideas:
 - '**Cache-aside** là mẫu mặc định: đọc cache, miss thì đọc DB rồi nạp lại; ghi DB rồi **xoá** cache.'

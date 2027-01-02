@@ -1,7 +1,6 @@
 ---
 number: 39
 title: "Lộ trình ôn: 2 tuần hoặc 6 tuần"
-part: H
 core: "Hai tuần đủ để ôn lại thứ bạn đã biết. Sáu tuần đủ để học mới."
 ideas: []
 quiz: []
@@ -12,12 +11,12 @@ sources: []
 
 | Ngày | Nội dung |
 | --- | --- |
-| 1–3 | Phần A (Java Core): JVM/GC, Collections, Concurrency; đọc nhanh chương 43 |
-| 4–5 | Phần B (Spring): IoC, @Transactional, JPA/N+1, Lock, chương 42 |
-| 6 | Phần C (Database): Index, Isolation, Partition; tự viết các câu SQL của chương 40 |
-| 7–8 | Phần D: Kafka, Redis, Microservice/Saga/Resilience |
-| 9–11 | Phần E: khung (16) → Flight (17) → hai bài khác; luyện nói với đồng hồ 45 phút |
-| 12 | Phần F: chương 24–26, rồi bảng ở mục 44.8 |
+| 1–3 | Java Core: JVM/GC, Collections, Concurrency; đọc nhanh chương 43 |
+| 4–5 | Spring: IoC, @Transactional, JPA/N+1, Lock, chương 42 |
+| 6 | Database: Index, Isolation, Partition; tự viết các câu SQL của chương 40 |
+| 7–8 | Kafka, Redis, Microservice/Saga/Resilience |
+| 9–11 | System design: khung (16) → Flight (17) → hai bài khác; luyện nói với đồng hồ 45 phút |
+| 12 | Bài code: chương 24–26, rồi bảng ở mục 44.8 |
 | 13 | Tám câu chuyện của bạn (53.2), các bẫy ⚠️, những thẻ ôn tập đã trả lời sai |
 | 14 | Mock interview toàn bộ, rồi nghỉ |
 

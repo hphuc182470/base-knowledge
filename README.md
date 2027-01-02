@@ -5,6 +5,7 @@ A Java backend handbook in **English** and **Vietnamese**: Java, Spring, databas
 *Bản tiếng Việt của trang này ở [phía dưới](#tiếng-việt).*
 
 - **Main ideas** at the top of every chapter, **check yourself** questions and **sources** at the end.
+- **Topics**: every section about one technology in one place (locks, idempotency, Redis, ...).
 - Search (press `/`), flashcards, and chapters you can mark as learned. Progress stays in your browser and is shared by both languages.
 - The **Corrections** page lists every point that differs from the original handbook, with the reason and a source.
 
@@ -25,7 +26,8 @@ Each chapter is one file: Vietnamese in `content/`, English in `content/en/`, ma
 - A ` ``` ` block with no language is drawn as a diagram on the green board.
 - A paragraph that starts with 🎤 or ⚠️ becomes an "In the interview" or "Watch out" box.
 - `section 15.14` (or `mục 15.14`) turns into a link by itself.
-- Interface text is in `lang.py`.
+- Interface text is in `lang.py`. Which chapter belongs to which part: `PARTS` in `build.py`.
+- Topics and their search words (`k8s`, `oom`) are in `content/topics.yaml`. The build stops if a numbered section belongs to no topic.
 
 Push to `main` and GitHub rebuilds the site. `build.py` stops if a link is broken or if the two languages no longer have the same sections, cards, tables and diagrams.
 
@@ -43,4 +45,5 @@ Sổ tay backend Java, tiếng Việt ở trang chính, tiếng Anh ở `/en/`. 
 
 - Nội dung tiếng Việt nằm trong `content/`, tiếng Anh trong `content/en/`, ghép với nhau theo số chương.
 - Sửa một bên thì sửa cả bên kia: `build.py` dừng lại nếu hai bản lệch mục, thẻ ôn tập, bảng hoặc sơ đồ.
+- Chủ đề và các từ khoá để tìm nằm trong `content/topics.yaml`. Mục mới phải thuộc ít nhất một chủ đề, nếu không `build.py` sẽ dừng.
 - Chạy trên máy: xem các lệnh ở phần trên. Thêm `--private` để xem cả chương riêng tư.

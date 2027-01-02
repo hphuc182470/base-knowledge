@@ -1,7 +1,6 @@
 ---
 number: 24
 title: 'Bài code: Smallest Missing Positive'
-part: F
 core: 'Dùng chính giá trị làm chỉ số: mảng N phần tử thì đáp án chắc chắn nằm trong 1…N+1.'
 ideas:
 - Giá trị ≤ 0 hoặc > N không ảnh hưởng đáp án, bỏ qua được.

@@ -1,7 +1,6 @@
 ---
 number: 52
 title: "AI features in a backend"
-part: G
 core: "Treat a language model as a slow, expensive partner service that sometimes gives a wrong answer with full confidence."
 ideas:
 - "**RAG** = search your own documents first, then let the model answer from what was found."

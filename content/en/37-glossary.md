@@ -1,7 +1,6 @@
 ---
 number: 37
 title: "Quick glossary"
-part: H
 core: "Look up a term quickly before the interview."
 ideas: []
 quiz: []

@@ -1,7 +1,6 @@
 ---
 number: 37
 title: Bảng thuật ngữ nhanh
-part: H
 core: Tra nhanh một thuật ngữ trước buổi phỏng vấn.
 ideas: []
 quiz: []

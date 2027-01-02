@@ -1,7 +1,6 @@
 ---
 number: 8
 title: IoC, DI, Bean, Scope, Lifecycle
-part: B
 core: "Spring creates and wires objects for you. Understand the bean lifecycle and proxies, and you can explain nearly all of Spring's \"magic\"."
 ideas:
 - "**IoC** is the principle, **DI** is the technique, and a **bean** is an object managed by the container."

@@ -1,7 +1,6 @@
 ---
 number: 48
 title: "Lưu file, gợi ý tìm kiếm, lập lịch job"
-part: E
 core: "Ba bài thiết kế ngắn rất hay gặp, và các mảnh của chúng sẽ được dùng lại trong bài lớn hơn."
 ideas:
 - "File đi **thẳng** từ client tới object storage. API của bạn chỉ cấp quyền và giữ metadata."

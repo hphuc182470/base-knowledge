@@ -51,6 +51,9 @@ main { overflow-wrap: break-word; }
 #hits a { display: block; padding: .5rem .7rem; border-radius: 5px; color: var(--ink); text-decoration: none; line-height: 1.45; }
 #hits [aria-selected=true] a, #hits a:hover { background: var(--tint); }
 #hits small { display: block; color: var(--soft); font-size: .84rem; }
+#hits small i { font-style: normal; color: var(--green); margin-right: .5em; }
+#hits .theme-hit { font-weight: 600; color: var(--green); }
+#hits .theme-hit small { font-weight: 400; }
 #hits p { margin: .5rem .7rem; }
 mark { background: var(--yellow); color: #1d2b28; border-radius: 2px; }
 
@@ -228,4 +231,20 @@ th { border-bottom: 2px solid var(--green); font-weight: 600; }
   .part, .part a { grid-template-columns: 1fr; }
   pre { font-size: .76rem; }
 }
+.totopics { max-width: 78rem; margin: 1.6rem auto 0; padding-inline: clamp(1rem, 4vw, 1.5rem); font-weight: 600; }
+.near h2 { font-size: 1.15rem; margin: 2.2rem 0 .3rem; }
+.filter select { max-width: 100%; }
+.near a { display: inline-block; margin-right: 1.1rem; line-height: 2; }
+.topics input { width: 100%; max-width: 30rem; padding: .6rem .9rem; border: 1px solid var(--line); border-radius: 6px; background: var(--tint); color: var(--ink); font: inherit; }
+.topics section { margin-top: 2rem; }
+.topics section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); column-gap: 2rem; align-items: start; }
+.topics details[open] { grid-column: 1 / -1; }
+.topics h2 { color: var(--green); font-size: 1.15rem; margin: 0 0 .3rem; }
+.topics details { border-top: 1px solid var(--line); scroll-margin-top: 5rem; }
+.topics summary { padding: .55rem 0; cursor: pointer; font-weight: 600; }
+.topics small { color: var(--soft); font-weight: 400; font-size: .84rem; margin-left: .4rem; }
+.topics details ul { margin: 0 0 .6rem; padding-left: 1.4rem; }
+.topics details p { margin: 0 0 1rem; padding-left: 1.4rem; color: var(--soft); }
+.topics details p a { display: inline-block; margin-right: .9rem; }
+.topics [hidden] { display: none; }
 @media print { .top, #nav, .toc, .toc-small, .pager, .finish, .copy { display: none !important; } .frame { display: block; } .board { white-space: pre-wrap; } }

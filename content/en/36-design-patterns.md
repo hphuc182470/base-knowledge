@@ -1,7 +1,6 @@
 ---
 number: 36
 title: "Common design patterns"
-part: G
 core: "A pattern is a shared name for a familiar solution. Its value lies in recognising the problem, not in using many of them."
 ideas:
 - "**Strategy** replaces a chain of `if-else` by type. In Spring, injecting a `Map<String, Interface>` is all it takes."

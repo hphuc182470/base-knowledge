@@ -1,7 +1,6 @@
 ---
 number: 47
 title: "News feed"
-part: E
 core: "Làm việc lúc có người đăng hay lúc có người đọc? Hệ thống thật thường làm cả hai, tuỳ tác giả có bao nhiêu người theo dõi."
 ideas:
 - "**Fan-out khi ghi**: đọc nhanh, tốn kém với tác giả đông người theo dõi."

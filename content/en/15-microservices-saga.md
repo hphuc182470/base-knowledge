@@ -1,7 +1,6 @@
 ---
 number: 15
 title: Microservice, REST, Saga, Resilience, Observability, CDC
-part: D
 core: "Once services are split, every function call becomes a network call that can be slow, lost or repeated. Most patterns here exist to live with those three facts."
 ideas:
 - "Every outbound call needs a **timeout**, retries with **backoff + jitter**, and a **circuit breaker**. Only retry what is idempotent."

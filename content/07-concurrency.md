@@ -1,7 +1,6 @@
 ---
 number: 7
 title: Concurrency
-part: A
 core: 'Code đồng thời hỏng vì ba lý do: thao tác không nguyên tử, thread này không thấy thay đổi của thread kia, và các khoá chờ nhau.'
 ideas:
 - 'Chia sẻ ít lại là cách an toàn nhất: dữ liệu bất biến, biến cục bộ, hoặc chuyển dữ liệu qua queue.'

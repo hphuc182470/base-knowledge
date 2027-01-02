@@ -1,7 +1,6 @@
 ---
 number: 35
 title: Testing
-part: G
 core: "Tests exist so that you dare to change the code. Tests of behaviour last; tests of implementation break with every refactor."
 ideas:
 - "Many fast unit tests, just enough integration tests, very few end-to-end."

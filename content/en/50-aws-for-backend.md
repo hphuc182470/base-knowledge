@@ -1,7 +1,6 @@
 ---
 number: 50
 title: "AWS for backend developers"
-part: G
 core: "You do not need 200 services. You need to know who may do what (IAM), what can reach what (VPC), and which managed service removes work."
 ideas:
 - "Give applications a **role**, never a long-lived access key."

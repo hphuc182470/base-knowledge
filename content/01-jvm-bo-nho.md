@@ -1,7 +1,6 @@
 ---
 number: 1
 title: JVM, JRE, JDK & bộ nhớ
-part: A
 core: JVM biến bytecode thành lệnh máy và tự quản lý bộ nhớ; hầu hết sự cố production của Java quy về câu hỏi "vùng nhớ nào đang hết".
 ideas:
 - '**JDK** để viết code, **JRE** để chạy, **JVM** là bộ máy thực thi bytecode nằm bên trong.'

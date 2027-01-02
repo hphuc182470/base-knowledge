@@ -1,7 +1,6 @@
 ---
 number: 3
 title: ClassLoader & JIT
-part: A
 core: "The ClassLoader decides which class is loaded and from where; the JIT turns frequently run code into optimised machine code."
 ideas:
 - "**Parent delegation**: ask the parent first, load it yourself second. This keeps core classes from being impersonated."

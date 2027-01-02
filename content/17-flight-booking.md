@@ -1,7 +1,6 @@
 ---
 number: 17
 title: Flight Booking
-part: E
 core: Bài toán không nằm ở tìm chuyến bay mà ở chỗ hai người không được mua cùng một ghế, kể cả khi thanh toán tới trễ hoặc tới hai lần.
 ideas:
 - '**Đọc** nhiều nên phục vụ từ cache/Elasticsearch và chấp nhận hơi cũ; **đặt** thì DB là nguồn sự thật.'

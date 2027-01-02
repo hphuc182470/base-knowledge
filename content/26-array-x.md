@@ -1,7 +1,6 @@
 ---
 number: 26
 title: 'Bài code: Array X xuất hiện X lần'
-part: F
 core: 'Với mỗi giá trị X, đếm số lần xuất hiện rồi chọn cách rẻ hơn: xoá hết, hoặc thêm bớt cho đúng X lần.'
 ideas:
 - Đếm tần suất bằng map, O(N).

@@ -1,7 +1,6 @@
 ---
 number: 42
 title: "Spring khi chạy production"
-part: B
 core: "Viết code là nửa dễ. Nửa còn lại là kiểm tra đầu vào, lỗi rõ ràng, timeout, cache biết hết hạn và job không chạy hai lần."
 ideas:
 - "Mọi lời gọi sang hệ thống khác đều cần connect timeout **và** read timeout."

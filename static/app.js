@@ -9,14 +9,14 @@ const T = {
   vi: {
     done: "Đánh dấu đã học", undo: "Đã học. Bấm để bỏ đánh dấu", resume: "Đọc tiếp: ", learned: (n, m) => `. Bạn đã học ${n}/${m} chương.`,
     copy: "Chép", copied: "Đã chép", copyFail: "Không chép được", hash: "Link tới mục này",
-    noIndex: "Không tải được dữ liệu tìm kiếm. Tải lại trang rồi thử lại.", noHit: "Không có mục nào khớp. Thử từ ngắn hơn hoặc tên tiếng Anh.",
+    noIndex: "Không tải được dữ liệu tìm kiếm. Tải lại trang rồi thử lại.", topic: n => `Chủ đề: xem cả ${n} mục`, noHit: "Không có mục nào khớp. Thử từ ngắn hơn hoặc tên tiếng Anh.",
     left: n => `Còn ${n} thẻ cần ôn hôm nay`, none: "Hết thẻ cần ôn hôm nay", later: "Chọn phần khác ở trên, hoặc quay lại vào ngày mai.",
     show: "Hiện đáp án", yes: "Nhớ rồi", no: "Chưa nhớ",
   },
   en: {
     done: "Mark as learned", undo: "Learned. Click to undo", resume: "Continue reading: ", learned: (n, m) => `. You have learned ${n} of ${m} chapters.`,
     copy: "Copy", copied: "Copied", copyFail: "Could not copy", hash: "Link to this section",
-    noIndex: "The search data did not load. Reload the page and try again.", noHit: "Nothing matches. Try a shorter word.",
+    noIndex: "The search data did not load. Reload the page and try again.", topic: n => `Topic: see all ${n} ${n === 1 ? "entry" : "entries"}`, noHit: "Nothing matches. Try a shorter word.",
     left: n => `${n} ${n === 1 ? "card" : "cards"} to review today`, none: "No more cards today", later: "Choose another part above, or come back tomorrow.",
     show: "Show answer", yes: "I remember", no: "Not yet",
   },
@@ -91,17 +91,26 @@ if (tocLinks.size) {
 // Bỏ dấu từng ký tự để độ dài không đổi, nhờ vậy tô sáng đúng chỗ trong bản có dấu.
 const fold = s => [...s.normalize("NFC")].map(c => c === "đ" || c === "Đ" ? "d" : (c.normalize("NFD")[0].toLowerCase()[0] ?? c)).join("");
 const q = $("#q"), hits = $("#hits");
-let index, active = -1;
+let index, topics, active = -1;
+// Từ ngắn chỉ khớp ở đầu từ: "oom" không được tìm ra "room". Từ dài hơn khớp cả giữa từ: "map" trong "hashmap".
+const esc = t => t.replace(/[^a-z0-9\s]/g, "\\$&");
+const finder = t => {
+  const edge = /^[a-z0-9]/.test(t) ? "(?<![a-z0-9])" : "", tail = /[a-z0-9]$/.test(t) ? "(?:e?s)?(?![a-z0-9])" : "";
+  return { t, whole: new RegExp(edge + esc(t) + tail, "g"), start: new RegExp(edge + esc(t), "g"), any: new RegExp(t.length > 3 ? esc(t) : edge + esc(t), "g") };
+};
+const count = (s, re) => s.match(re)?.length ?? 0;
+const near = (s, f) => count(s, f.whole) ? 3 : count(s, f.start) ? 2 : count(s, f.any) ? 1 : 0;   // nguyên từ, đầu từ, giữa từ
 const loadIndex = () => index ??= new Promise((ok, fail) => {
   const s = Object.assign(document.createElement("script"), { src: "search.js", onload: ok, onerror: fail });
   document.head.append(s);
-}).then(() => INDEX.map(([u, t, c, x]) => ({ u, c, t: [...t.normalize("NFC")], x: [...x.normalize("NFC")], ft: fold(t), fx: fold(x) })));
+}).then(() => { topics = TOPICS.map(([u, t, k, s]) => ({ u, t, k, s })); }).then(() => INDEX.map(([u, t, c, x]) => ({ u, c, t: [...t.normalize("NFC")], x: [...x.normalize("NFC")], ft: fold(t), fx: fold(x) })));
 
-function marked(chars, folded, terms) {
-  const whole = folded.indexOf(terms.join(" ")), at = terms.map(t => folded.indexOf(t)).filter(i => i >= 0);
-  const from = Math.max(0, (whole >= 0 ? whole : at.length ? Math.min(...at) : 0) - 40);
+function marked(chars, folded, words) {
+  const all = words.map(f => [f, [...folded.matchAll(f.any)].map(m => m.index)]);
+  const phrase = folded.indexOf(words.map(f => f.t).join(" ")), first = all.flatMap(([, a]) => a.slice(0, 1));
+  const from = Math.max(0, (words.length > 1 && phrase >= 0 ? phrase : first.length ? Math.min(...first) : 0) - 40);
   const on = new Set();
-  for (const t of terms) for (let i = folded.indexOf(t, from); i >= 0 && i < from + 160; i = folded.indexOf(t, i + t.length)) for (let k = 0; k < t.length; k++) on.add(i + k);
+  for (const [f, a] of all) for (const i of a) if (i >= from && i < from + 160) for (let k = 0; k < f.t.length; k++) on.add(i + k);
   const out = document.createDocumentFragment();
   if (from) out.append("…");
   let run = "", lit = false;
@@ -116,18 +125,33 @@ async function search() {
   let rows;
   try { rows = await loadIndex(); } catch { index = null; return show([note(T.noIndex)]); }
   if (phrase !== fold(q.value.trim())) return;   // người dùng đã gõ tiếp
-  const found = rows.filter(r => terms.every(t => r.ft.includes(t) || r.fx.includes(t))).map(r => [
-    (r.ft.includes(phrase) ? 50 : 0) + (r.fx.includes(phrase) ? 12 : 0)
-    + terms.reduce((n, t) => n + (r.ft.includes(t) ? 10 : 0) + Math.min(4, r.fx.split(t).length - 1), 0) + (r.c ? 0 : 3), r,
-  ]).sort((a, b) => b[0] - a[0]).slice(0, 12);
-  show(found.length ? found.map(([, r]) => {
+  const words = terms.map(finder), full = finder(phrase);
+  // chủ đề: gõ đúng tên hoặc tên gọi khác thì đứng đầu, và các mục của nó được đẩy lên
+  const same = k => k === phrase || k === phrase + "s" || k + "s" === phrase;
+  const rank = o => Math.max(...o.k.map((k, i) => same(k) ? (i < 2 ? 9 : 8) : count(k, full.start) ? (i < 2 ? 4 : 3) : 0))
+    || (terms.length > 1 && words.every(f => o.k.some(k => count(k, f.start))) ? 2 : 0);
+  const themes = topics.map(o => [rank(o), o]).filter(([n]) => n).sort((a, b) => b[0] - a[0]);
+  const exact = themes.filter(([n]) => n >= 8), push = new Map();
+  for (const [n, o] of exact) o.s.forEach((u, i) => push.set(u, Math.max(push.get(u) ?? 0, (n === 9 ? 70 : 60) - 6 * i)));
+  const found = rows.map(r => {
+    if (!words.every(f => near(r.ft, f) || near(r.fx, f)) && !push.has(r.u)) return [0, r];
+    return [(push.get(r.u) ?? 0) + near(r.ft, full) * 15 + (terms.length > 1 ? near(r.fx, full) * 4 : 0)
+      + words.reduce((n, f) => n + near(r.ft, f) * 5 + near(r.fx, f) + Math.min(5, count(r.fx, f.whole)), 0) + (r.c ? 0 : 3), r];
+  }).filter(([n]) => n).sort((a, b) => b[0] - a[0]).slice(0, 12);
+  const items = (exact.length ? exact : themes).slice(0, 3).map(([, o]) => {
+    const a = Object.assign(document.createElement("a"), { href: o.u, tabIndex: -1, className: "theme-hit" });
+    a.append(o.t, Object.assign(document.createElement("small"), { textContent: T.topic(o.s.length) }));
+    return a;
+  }).concat(found.map(([, r]) => {
     const a = Object.assign(document.createElement("a"), { href: r.u, tabIndex: -1 });
-    a.append(marked(r.t, r.ft, terms));
+    a.append(marked(r.t, r.ft, words));
     const s = document.createElement("small");
-    s.append(marked(r.x, r.fx, terms));
+    if (r.c) s.append(Object.assign(document.createElement("i"), { textContent: r.c }));
+    s.append(marked(r.x, r.fx, words));
     a.append(s);
     return a;
-  }) : [note(T.noHit)]);
+  }));
+  show(items.length ? items : [note(T.noHit)]);
 }
 const note = t => Object.assign(document.createElement("p"), { textContent: t });
 function show(items) {
@@ -159,6 +183,28 @@ document.addEventListener("keydown", e => {
   if (e.key === "/" && !e.target.closest("input, select, textarea")) { e.preventDefault(); setMenu(false); q.focus(); }
   if (e.key === "Escape") setMenu(false);
 });
+
+// ---------- trang chủ đề: lọc theo tên, mở đúng chủ đề khi vào bằng link ----------
+const tq = $("#tq");
+if (tq) {
+  const all = $$(".topics details");
+  tq.oninput = () => {
+    const words = fold(tq.value.trim()).split(/\s+/).filter(Boolean).map(finder);
+    const keep = all.filter(d => words.every(f => d.dataset.words.split("|").some(k => near(k, f) > 1)));
+    all.forEach(d => { d.hidden = !keep.includes(d); d.open = words.length > 0 && keep.length <= 4 && keep.includes(d); });
+    $$(".topics section").forEach(s => { s.hidden = !$("details:not([hidden])", s); });
+    $("#tnone").hidden = keep.length > 0;
+  };
+  const openHash = () => {
+    const d = all.find(d => d.id === location.hash.slice(1));
+    if (!d) return;
+    if (d.hidden) { tq.value = ""; tq.oninput(); }
+    d.open = true;
+    d.scrollIntoView({ block: "start" });
+  };
+  addEventListener("hashchange", openHash);
+  openHash();
+}
 
 // ---------- thẻ ôn tập: nhớ thì giãn ra, quên thì về đầu ----------
 const box = $("#card");

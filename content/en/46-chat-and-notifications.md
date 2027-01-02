@@ -1,7 +1,6 @@
 ---
 number: 46
 title: "Chat and notification system"
-part: E
 core: "The hard part of chat is not sending. It is order, duplicates, and people who are offline."
 ideas:
 - "Save the message **first**, then deliver it. Delivery can be repeated; a lost message cannot."

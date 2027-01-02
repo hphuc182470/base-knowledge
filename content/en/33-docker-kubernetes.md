@@ -1,7 +1,6 @@
 ---
 number: 33
 title: "Docker, Kubernetes & deployment"
-part: G
 core: "A container packages the app with its environment; Kubernetes keeps the number of copies actually running equal to the number you declared."
 ideas:
 - "Small images, running as a normal user, with **rarely changed layers first** to make the most of the cache."

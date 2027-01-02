@@ -1,7 +1,6 @@
 ---
 number: 9
 title: AOP & @Transactional
-part: B
 core: "@Transactional is a proxy that opens and closes a transaction around a method. Bypass the proxy and there is no transaction."
 ideas:
 - "**Self-invocation** (calling `this.method()`) bypasses the proxy; it is the most common mistake."

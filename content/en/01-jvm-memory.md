@@ -1,7 +1,6 @@
 ---
 number: 1
 title: "JVM, JRE, JDK & memory"
-part: A
 core: "The JVM turns bytecode into machine instructions and manages memory for you; most Java production incidents come down to one question: which memory area is running out?"
 ideas:
 - "The **JDK** is for writing code, the **JRE** is for running it, and the **JVM** is the engine inside that executes bytecode."

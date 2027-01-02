@@ -1,7 +1,6 @@
 ---
 number: 20
 title: URL Shortener
-part: E
 core: "URL shortening is a read-heavy problem: generate short codes that never clash, then redirect as fast as possible."
 ideas:
 - "7 base62 characters give about **3.5 trillion** codes."

@@ -1,7 +1,6 @@
 ---
 number: 50
 title: "AWS cho người làm backend"
-part: G
 core: "Không cần biết 200 dịch vụ. Cần biết ai được làm gì (IAM), cái gì gọi được cái gì (VPC), và dịch vụ nào làm thay việc cho mình."
 ideas:
 - "Cấp **role** cho ứng dụng, không bao giờ dùng access key sống lâu."

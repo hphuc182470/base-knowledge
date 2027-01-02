@@ -1,7 +1,6 @@
 ---
 number: 38
 title: Các điểm dễ nhầm khi ôn
-part: H
 core: Những chỗ tài liệu gốc viết chưa rõ hoặc dễ gây nhầm.
 ideas: []
 quiz: []

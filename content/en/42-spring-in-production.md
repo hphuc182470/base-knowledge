@@ -1,7 +1,6 @@
 ---
 number: 42
 title: "Spring in production"
-part: B
 core: "The code is the easy half. The other half is validation, clear errors, timeouts, caches that expire, and jobs that do not run twice."
 ideas:
 - "Every call to another system needs a connect timeout **and** a read timeout."

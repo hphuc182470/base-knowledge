@@ -1,7 +1,6 @@
 ---
 number: 12
 title: Database
-part: C
 core: Index giúp đọc ít trang hơn, transaction giữ dữ liệu đúng khi nhiều người cùng ghi, còn partition, replica và sharding là những bước mở rộng có giá.
 ideas:
 - '**Index** giúp đọc nhưng làm ghi chậm và tốn đĩa. Composite index theo quy tắc **tiền tố bên trái**.'

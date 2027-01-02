@@ -1,7 +1,6 @@
 ---
 number: 8
 title: IoC, DI, Bean, Scope, Lifecycle
-part: B
 core: Spring tạo và nối các object hộ bạn. Hiểu được vòng đời bean và proxy thì giải thích được gần hết "phép màu" của Spring.
 ideas:
 - '**IoC** là nguyên lý, **DI** là cách làm, **bean** là object do container quản lý.'

@@ -1,7 +1,6 @@
 ---
 number: 11
 title: Session & Spring Security
-part: B
 core: Authentication hỏi "bạn là ai", authorization hỏi "bạn được làm gì"; Spring Security trả lời cả hai bằng một chuỗi filter trước controller.
 ideas:
 - '**Session** giữ trạng thái ở server nên thu hồi được ngay; **JWT** tự chứa thông tin nên dễ scale nhưng khó thu hồi.'

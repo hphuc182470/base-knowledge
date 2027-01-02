@@ -1,7 +1,6 @@
 ---
 number: 22
 title: Rate Limiter
-part: E
 core: "A rate limiter protects the system from overload and abuse; the hard part is counting correctly when many servers count together."
 ideas:
 - "**Token bucket** allows short bursts and is the default choice; the **sliding window counter** is approximate and cheap."

@@ -1,7 +1,6 @@
 ---
 number: 19
 title: Parking Lot Booking
-part: E
 core: 'Bãi đỗ xe là bài toán trùng khoảng thời gian: hai khoảng không được chồng nhau trên cùng một chỗ.'
 ideas:
 - Hai khoảng chồng nhau khi `start1 < end2 AND start2 < end1`.

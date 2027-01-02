@@ -1,7 +1,6 @@
 ---
 number: 2
 title: Garbage Collection (GC)
-part: A
 core: GC giữ lại những gì còn với tới được từ GC Roots và dọn phần còn lại; chọn GC là chọn giữa throughput, thời gian dừng và bộ nhớ.
 ideas:
 - Đa số object chết trẻ, nên heap chia **Young** (dọn thường xuyên, rẻ) và **Old** (dọn ít, đắt).

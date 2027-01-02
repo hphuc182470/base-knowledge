@@ -1,7 +1,6 @@
 ---
 number: 49
 title: "Observability and performance"
-part: G
 core: "Metrics say that something is wrong, traces say where, logs say why. Measure before you tune."
 ideas:
 - "Averages hide pain. Look at **p95 and p99**."

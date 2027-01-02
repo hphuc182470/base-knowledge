@@ -1,7 +1,6 @@
 ---
 number: 30
 title: "Foundations of distributed systems"
-part: G
 core: "When the network breaks, a distributed system must choose between answering now and answering correctly. Every pattern here is a way of living with that choice."
 ideas:
 - "**CAP** only speaks about the moment the network breaks; **PACELC** adds that in normal times you still choose between latency and consistency."

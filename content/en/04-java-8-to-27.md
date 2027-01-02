@@ -1,7 +1,6 @@
 ---
 number: 4
 title: "Java 8 → 27: features you need to know"
-part: A
 core: "Java 8 brought functional style, 17 made data models compact, 21 changed how we write concurrent code with virtual threads, and 25 is the latest LTS."
 ideas:
 - "**Streams** are lazy: with no terminal operation, nothing runs. Use them to transform data, not to cause side effects."

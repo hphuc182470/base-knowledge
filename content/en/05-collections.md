@@ -1,7 +1,6 @@
 ---
 number: 5
 title: Collections
-part: A
 core: "Choosing a collection means choosing which operation must be fast: access by position, lookup by key, keeping order, or safety across threads."
 ideas:
 - "**HashMap** is O(1) on average thanks to hashing; an overlong bucket turns into a red-black tree so the worst case is O(log n)."

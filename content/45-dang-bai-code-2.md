@@ -1,7 +1,6 @@
 ---
 number: 45
 title: "Dạng bài code 2: danh sách, cây, đồ thị, DP"
-part: F
 core: "Cây và đồ thị là BFS hoặc DFS. Quy hoạch động là đệ quy có ghi nhớ đáp án."
 ideas:
 - "**BFS** (dùng queue) tìm đường ngắn nhất khi mọi bước có giá như nhau. **DFS** đi hết mọi ngả."

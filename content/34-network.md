@@ -1,7 +1,6 @@
 ---
 number: 34
 title: Network & giao thức
-part: G
 core: Mỗi chuyến đi về trên mạng tốn thời gian thật. Phần lớn tối ưu giao thức là bớt số chuyến đi về.
 ideas:
 - '**TCP** tin cậy và có thứ tự; **UDP** nhanh và không hứa gì. HTTP/3 dựng lại độ tin cậy trên UDP (QUIC).'

@@ -1,7 +1,6 @@
 ---
 number: 12
 title: Database
-part: C
 core: "Indexes let you read fewer pages, transactions keep data correct when many people write, and partitioning, replicas and sharding are scaling steps that each have a price."
 ideas:
 - "**Indexes** speed up reads but slow down writes and use disk. Composite indexes follow the **leftmost prefix** rule."

@@ -1,7 +1,6 @@
 ---
 number: 16
 title: Khung trình bày System Design
-part: E
 core: Buổi system design chấm cách bạn ra quyết định, không chấm số hộp trong hình. Mỗi lựa chọn phải đi kèm lý do và cái giá.
 ideas:
 - 'Đi theo thứ tự: **yêu cầu → ước lượng → API → dữ liệu → high-level → đào sâu**.'

@@ -1,7 +1,6 @@
 ---
 number: 18
 title: Hotel Booking
-part: E
 core: Khác với vé máy bay, khách sạn bán theo từng đêm trong một khoảng ngày, nên một lần đặt phải thành công trên mọi đêm hoặc không đêm nào.
 ideas:
 - 'Khoảng ngày là **nửa mở** `[check_in, check_out)`: đêm trả phòng không tính.'

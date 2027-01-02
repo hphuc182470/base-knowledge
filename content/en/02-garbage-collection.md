@@ -1,7 +1,6 @@
 ---
 number: 2
 title: Garbage Collection (GC)
-part: A
 core: "The GC keeps whatever is still reachable from the GC Roots and clears the rest; choosing a GC means choosing between throughput, pause time and memory."
 ideas:
 - "Most objects die young, so the heap is split into **Young** (collected often, cheap) and **Old** (collected rarely, expensive)."

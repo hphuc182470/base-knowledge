@@ -20,6 +20,12 @@ CONTENT, STATIC = ROOT / "content", ROOT / "static"
 T = VI  # bảng chữ của ngôn ngữ đang dựng, main() đổi giữa VI và EN
 # Trang chủ: đường đi của một request. Mỗi số là một chương, tên cột nằm trong lang.py.
 BOARD = [[34], [22, 11, 32], [8, 9, 10, 15], [14, 12, 13]]
+# Chương nào thuộc phần nào: chỉ sửa ở đây. Tên phần nằm trong lang.py.
+PARTS = {"java": [1, 2, 3, 4, 5, 6, 7, 28, 43], "spring": [8, 9, 10, 42], "security": [11, 32], "data": [12, 40, 41],
+         "kafka": [13], "redis": [14], "arch": [15, 30, 31, 36], "ops": [33, 34, 49, 50], "team": [35, 51], "ai": [52],
+         "design": [16, 17, 18, 19, 20, 21, 22, 23, 46, 47, 48], "code": [24, 25, 26, 44, 45],
+         "study": [27, 29, 39, 53, 54], "look": [37, 38]}
+ORDER = [n for nums in PARTS.values() for n in nums]
 CALLOUTS = {"🎤": "say", "⚠️": "warn", "💡": "tip", "🧪": "ex"}
 
 esc = html.escape
@@ -33,9 +39,9 @@ def load(private):
     for path in files:
         _, meta, body = path.read_text(encoding="utf-8").split("---\n", 2)
         ch = yaml.safe_load(meta)
-        ch.update(body=body, url=path.stem[3:] + ".html")
+        ch.update(body=body, url=path.stem[3:] + ".html", part=next(p for p, nums in PARTS.items() if ch["number"] in nums))
         chapters.append(ch)
-    return sorted(chapters, key=lambda c: c["number"])
+    return sorted(chapters, key=lambda c: ORDER.index(c["number"]))
 
 
 # ---------- markdown → html ----------
@@ -136,14 +142,14 @@ def nav(chapters, here=None):
 
 
 def label(c):
-    return esc(c["title"]) if c["part"] == "H" else f'<span class="n">{c["number"]}</span>{esc(c["title"])}'
+    return esc(c["title"]) if c["part"] == "look" else f'<span class="n">{c["number"]}</span>{esc(c["title"])}'
 
 
 def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
     """alt: cùng trang này ở ngôn ngữ kia."""
     root = "../" if T["dir"] else ""
     other = EN if T is VI else VI
-    small = f'<a class="only-small" href="{T["review"]}">{T["nav_review"]}</a><a class="only-small" href="{T["changes"]}">{T["nav_changes"]}</a>'
+    small = f'<a class="only-small" href="{T["topics"]}">{T["nav_topics"]}</a><a class="only-small" href="{T["review"]}">{T["nav_review"]}</a><a class="only-small" href="{T["changes"]}">{T["nav_changes"]}</a>'
     return f"""<!doctype html>
 <html lang="{T["code"]}">
 <head>
@@ -168,7 +174,7 @@ def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
            role="combobox" aria-expanded="false" aria-controls="hits">
     <ul id="hits" role="listbox" hidden></ul>
   </div>
-  <nav class="links" aria-label="{T["main_nav"]}"><a href="{T["review"]}">{T["nav_review"]}</a><a href="{T["changes"]}">{T["nav_changes"]}</a></nav>
+  <nav class="links" aria-label="{T["main_nav"]}"><a href="{T["topics"]}">{T["nav_topics"]}</a><a href="{T["review"]}">{T["nav_review"]}</a><a href="{T["changes"]}">{T["nav_changes"]}</a></nav>
   <a class="lang" lang="{other["code"]}" hreflang="{other["code"]}" href="{root}{other["dir"]}{alt}" title="{T["switch_label"]}"><span>{T["switch"]}</span><abbr>{other["code"].upper()}</abbr></a>
   <button class="theme" aria-label="{T["theme"]}" title="{T["theme"]}"></button>
 </header>
@@ -181,7 +187,7 @@ def page(title, main, chapters, *, alt, here=None, cls="", desc="", aside=""):
 </html>"""
 
 
-def chapter_page(ch, chapters, changes):
+def chapter_page(ch, chapters, changes, topics):
     by_num = {c["number"]: c for c in chapters}
     parts = [f'<h1>{esc(ch["title"])}</h1><p class="core">{inline(ch["core"])}</p>']
     if ch["ideas"]:
@@ -197,6 +203,9 @@ def chapter_page(ch, chapters, changes):
     if ch["sources"]:
         parts.append(f'<section class="sources"><h2>{T["sources"]}</h2><ul>'
                      + "".join(f'<li><a href="{esc(s["url"])}">{esc(s["title"])}</a></li>' for s in ch["sources"]) + "</ul></section>")
+    here = [t for t in topics if any(c is ch for c, _, _ in t["in"])]
+    if here:
+        parts.append(f'<section class="near"><h2>{T["tp_here"]}</h2><p>' + " ".join(topic_link(t) for t in here) + "</p></section>")
     parts.append(f'<p class="finish"><button class="done" data-ch="{ch["number"]}" aria-pressed="false">{T["done"]}</button></p>')
     i = chapters.index(ch)
     pager = ""
@@ -240,9 +249,60 @@ def home(chapters):
 <p class="lead">{T["home_lead"]}</p>
 <div class="path">{cols}</div>
 <div class="ground"><span>{T["ground1"]}</span>{node(33)}<span>{T["ground2"]}</span>{node(28)}</div></section>
+<p class="totopics"><a href="{T["topics"]}">{T["tp_home"]}</a></p>
 <p class="resume" hidden></p>
 <h2 class="all">{T["home_all"]}</h2>{rows}"""
     return page(T["home_title"], main, chapters, alt="index.html", cls="home", desc=T["home_desc"])
+
+
+# ---------- chủ đề: gom mọi mục cùng một công nghệ ----------
+def load_topics(chapters):
+    """Mỗi mục thành (chương, id, tiêu đề); số không có dấu chấm là cả chương."""
+    by, out, seen, errors = {c["number"]: c for c in chapters}, [], set(), []
+    for group, rows in yaml.load((CONTENT / "topics.yaml").read_text(encoding="utf-8"), yaml.BaseLoader).items():
+        for en, vi, words, nums in rows:
+            places = []
+            for num in nums.split():
+                ch = by.get(int(num.split(".")[0]))
+                aid = "m" + num.replace(".", "-") if "." in num else ""
+                title = dict(ch["toc"]).get(aid) if ch and aid else ch and ch["title"]
+                if not title:
+                    errors.append(f"topics.yaml: {en}: không có mục {num}")
+                    continue
+                places.append((ch, aid, title))
+                seen |= {(ch["number"], aid)} if aid else {(ch["number"], a) for a, _ in ch["toc"]}
+            out.append({"group": group, "id": "t-" + slug(en), "name": vi if T is VI else en,
+                        "words": list(dict.fromkeys(fold(w.strip()) for w in [en, vi, *words.split(","), *re.split(r", or |, and |, | and | và | or | hay |: ", f"{en}, {vi}")])), "in": places})
+    for c in chapters:
+        if c["part"] not in ("study", "look"):
+            errors += [f"topics.yaml: mục {t} chưa thuộc chủ đề nào" for a, t in c["toc"]
+                       if re.match(r"m\d", a) and (c["number"], a) not in seen and not re.search(r"Updates and further notes|Cập nhật", t)]
+    if errors:
+        sys.exit("\n".join(errors))
+    for t in out:  # chủ đề gần: có nhiều mục chung nhất
+        mine = {(c["url"], a) for c, a, _ in t["in"]}
+        common = lambda o: len(mine & {(c["url"], a) for c, a, _ in o["in"]})
+        t["near"] = sorted((o for o in out if o is not t and common(o)), key=lambda o: -common(o))[:5]
+    return out
+
+
+def topic_link(t):
+    return f'<a href="{T["topics"]}#{t["id"]}">{esc(t["name"])}</a>'
+
+
+def topics_page(chapters, topics):
+    names, body = {**T["parts"], "lock": T["lock"]}, ""
+    for group in dict.fromkeys(t["group"] for t in topics):
+        rows = ""
+        for t in (t for t in topics if t["group"] == group):
+            places = "".join(f'<li><a href="{c["url"]}{"#" + a if a else ""}">{esc(title)}</a>{f" <small>{esc(c['title'])}</small>" if a else ""}</li>' for c, a, title in t["in"])
+            near = f'<p>{T["tp_near"]} ' + " ".join(topic_link(o) for o in t["near"]) + "</p>" if t["near"] else ""
+            rows += f'<details id="{t["id"]}" data-words="{esc("|".join(t["words"]))}"><summary>{esc(t["name"])} <small>{len(t["in"])}</small></summary><ul>{places}</ul>{near}</details>'
+        body += f'<section><h2>{names[group]}</h2><div>{rows}</div></section>'
+    main = f"""<article class="topics"><h1>{T["tp_h1"]}</h1><p>{T["tp_lead"]}</p>
+<p><input id="tq" type="search" placeholder="{T["tp_find"]}" aria-label="{T["tp_h1"]}" autocomplete="off"></p>
+<p id="tnone" role="status" hidden>{T["tp_none"]}</p>{body}</article>"""
+    return page(f'{T["tp_h1"]} | Base Knowledge', main, chapters, alt=(EN if T is VI else VI)["topics"], cls="chapter", desc=T["tp_desc"])
 
 
 def changes_page(chapters, changes):
@@ -347,12 +407,15 @@ def main():
         folder.mkdir(exist_ok=True)
         write = lambda name, text: (folder / name).write_text(text, encoding="utf-8", newline="\n")
         changes = yaml.safe_load((CONTENT / T["content"] / "changes.yaml").read_text(encoding="utf-8"))
+        topics = load_topics(chapters)
         for c in chapters:
-            write(c["url"], chapter_page(c, chapters, changes))
+            write(c["url"], chapter_page(c, chapters, changes, topics))
+        write(T["topics"], topics_page(chapters, topics))
         write("index.html", home(chapters))
         write(T["changes"], changes_page(chapters, changes))
         write(T["review"], review_page(chapters))
-        write("search.js", "window.INDEX=" + dump(search_index(chapters)))
+        write("search.js", "window.INDEX=" + dump(search_index(chapters)) + ";window.TOPICS=" + dump(
+            [[f'{T["topics"]}#{t["id"]}', t["name"], t["words"], [c["url"] + ("#" + a if a else "") for c, a, _ in t["in"]]] for t in topics]))
         write("cards.js", "window.CARDS=" + dump(
             [{"id": q["id"], "p": c["part"], "u": c["url"], "t": c["title"], "q": inline(q["q"]), "a": inline(q["a"])}
              for c in chapters for q in c["quiz"]]))

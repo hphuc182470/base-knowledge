@@ -1,7 +1,6 @@
 ---
 number: 6
 title: OOP, SOLID, Exception, Generics, String
-part: A
 core: "OOP and SOLID aim at one thing: when requirements change, you edit few places and break nothing else."
 ideas:
 - "**Prefer composition over inheritance**; inherit only when it is genuinely an \"is-a\" relationship."

@@ -1,7 +1,6 @@
 ---
 number: 28
 title: 'Debug production: JFR & memory leak'
-part: F
 core: "Collect evidence first, restart second. Heap dumps and JFR show who holds the memory and where the CPU goes."
 ideas:
 - "**JFR** runs in production at low cost, so it can stay on all the time."

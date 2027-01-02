@@ -1,7 +1,6 @@
 ---
 number: 30
 title: Nền tảng hệ phân tán
-part: G
 core: Khi mạng đứt, hệ phân tán phải chọn giữa trả lời ngay và trả lời đúng. Mọi pattern ở đây là cách sống với lựa chọn đó.
 ideas:
 - '**CAP** chỉ nói về lúc mạng đứt; **PACELC** thêm: lúc bình thường vẫn phải chọn giữa độ trễ và nhất quán.'

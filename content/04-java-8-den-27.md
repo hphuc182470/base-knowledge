@@ -1,7 +1,6 @@
 ---
 number: 4
 title: 'Java 8 → 27: tính năng cần biết'
-part: A
 core: Java 8 đưa vào phong cách hàm, 17 làm gọn mô hình dữ liệu, 21 đổi cách viết code đồng thời bằng virtual thread, và 25 là LTS mới nhất.
 ideas:
 - '**Stream** lười: không có terminal operation thì không có gì chạy. Dùng cho biến đổi dữ liệu, không dùng để gây side effect.'

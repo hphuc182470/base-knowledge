@@ -1,7 +1,6 @@
 ---
 number: 14
 title: Redis & Cache
-part: D
 core: "A cache trades freshness for speed. The hard question is not \"how do I store it\" but \"when is this data wrong, and who pays for it\"."
 ideas:
 - "**Cache-aside** is the default pattern: read the cache, on a miss read the DB and fill the cache; write the DB, then **delete** the cache entry."

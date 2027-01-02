@@ -1,7 +1,6 @@
 ---
 number: 6
 title: OOP, SOLID, Exception, Generics, String
-part: A
 core: 'OOP và SOLID nhắm tới một việc: thay đổi yêu cầu thì chỉ phải sửa ít chỗ và không làm hỏng chỗ khác.'
 ideas:
 - '**Ưu tiên composition hơn inheritance**; kế thừa chỉ khi đúng quan hệ "là một".'

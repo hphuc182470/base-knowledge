@@ -1,7 +1,6 @@
 ---
 number: 5
 title: Collections
-part: A
 core: 'Chọn collection là chọn thao tác nào cần nhanh: truy cập theo vị trí, tìm theo key, giữ thứ tự, hay an toàn với nhiều thread.'
 ideas:
 - '**HashMap** O(1) trung bình nhờ hash; bucket quá dài thì chuyển thành cây đỏ-đen để tệ nhất là O(log n).'

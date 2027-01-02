@@ -1,7 +1,6 @@
 ---
 number: 52
 title: "Tính năng AI trong backend"
-part: G
 core: "Hãy coi mô hình ngôn ngữ như một service đối tác: chậm, tốn tiền, và đôi khi trả lời sai một cách rất tự tin."
 ideas:
 - "**RAG** = tìm trong tài liệu của mình trước, rồi để mô hình trả lời dựa trên phần tìm được."

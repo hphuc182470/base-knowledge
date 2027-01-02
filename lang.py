@@ -1,8 +1,13 @@
 """Chữ trên giao diện, mỗi ngôn ngữ một bảng. Thêm chữ mới thì thêm vào cả hai."""
 VI = {
     "code": "vi", "dir": "", "content": "", "changes": "thay-doi.html", "review": "on-tap.html",
-    "parts": {"A": "Java Core", "B": "Spring Boot", "C": "Database", "D": "Kafka, Redis, Microservice",
-              "E": "System Design", "F": "Bài code và debug", "G": "Kiến thức nền bổ sung", "H": "Phụ lục"},
+    "parts": {"java": "Java", "spring": "Spring", "security": "Bảo mật", "data": "Database và SQL", "kafka": "Kafka và message queue",
+              "redis": "Redis và cache", "arch": "Microservice và kiến trúc", "ops": "Mạng, triển khai, vận hành", "team": "Kiểm thử và làm việc nhóm",
+              "ai": "AI", "design": "System design", "code": "Bài code", "study": "Phỏng vấn và lộ trình học", "look": "Tra nhanh"},
+    "lock": "Concurrency và transaction", "topics": "chu-de.html", "nav_topics": "Chủ đề", "topic": "Chủ đề", "tp_h1": "Tìm theo công nghệ",
+    "tp_lead": "Mỗi chủ đề gom mọi mục nói về nó, dù nằm ở chương nào. Mục nên đọc trước đứng trước.",
+    "tp_find": "Gõ tên công nghệ, ví dụ: redis, khoá, k8s", "tp_near": "Gần với chủ đề này:", "tp_none": "Không có chủ đề nào khớp. Thử ô tìm kiếm ở đầu trang, ô đó tìm trong toàn bộ nội dung.",
+    "tp_desc": "Mọi công nghệ trong sổ tay và các mục nói về nó.", "tp_here": "Chủ đề trong chương này", "tp_home": "Cần tìm một công nghệ? Xem theo chủ đề",
     "short": {34: "Mạng và giao thức", 22: "Rate limiter", 11: "Session, Spring Security", 32: "OAuth2, bảo mật",
               8: "IoC, DI, Bean", 9: "AOP, @Transactional", 10: "JPA, N+1, khoá", 15: "Microservice, Saga",
               14: "Redis, cache", 12: "Database", 13: "Kafka", 1: "Bộ nhớ", 2: "GC", 3: "ClassLoader",
@@ -11,7 +16,7 @@ VI = {
     "board": [("Người dùng", "gửi request"), ("Cửa vào", "chặn bớt, hỏi bạn là ai"),
               ("Ứng dụng Spring", "xử lý nghiệp vụ"), ("Dữ liệu", "nhớ nhanh, nhớ lâu, báo tin")],
     "jvm": "chạy trên JVM",
-    "ref": r"[Mm]ục (?:<strong>)?|\(xem ",   # chữ đứng trước số mục để tự thành link
+    "ref": r"[Mm]ục (?:<strong>)?|[Cc]hương (?:<strong>)?|\(xem ",   # chữ đứng trước số mục để tự thành link
     "skip": "Tới nội dung", "menu": "Mục lục", "find": "Tìm, gõ không dấu cũng được", "find_label": "Tìm trong sổ tay",
     "main_nav": "Trang chính", "nav_review": "Ôn tập", "nav_changes": "Đã sửa gì", "theme": "Đổi nền sáng hoặc tối",
     "chapters": "Các chương", "ideas": "Ý chính", "fixed": "{n} chỗ đã sửa so với bản gốc", "source": "Nguồn",
@@ -33,8 +38,13 @@ VI = {
 }
 EN = {
     "code": "en", "dir": "en/", "content": "en", "changes": "changes.html", "review": "review.html",
-    "parts": {"A": "Java Core", "B": "Spring Boot", "C": "Database", "D": "Kafka, Redis, Microservices",
-              "E": "System Design", "F": "Coding and debugging", "G": "Wider foundations", "H": "Appendix"},
+    "parts": {"java": "Java", "spring": "Spring", "security": "Security", "data": "Databases and SQL", "kafka": "Kafka and message queues",
+              "redis": "Redis and caching", "arch": "Microservices and architecture", "ops": "Networking, deployment, operations", "team": "Testing and teamwork",
+              "ai": "AI", "design": "System design", "code": "Coding problems", "study": "Interview and study plan", "look": "Quick lookup"},
+    "lock": "Concurrency and transactions", "topics": "topics.html", "nav_topics": "Topics", "topic": "Topic", "tp_h1": "Find a technology",
+    "tp_lead": "Each topic gathers every section about it, whichever chapter it is in. The best one to read first comes first.",
+    "tp_find": "Type a technology, for example: redis, lock, k8s", "tp_near": "Close to this topic:", "tp_none": "No topic matches. Try the search box at the top of the page, which looks through all of the text.",
+    "tp_desc": "Every technology in the handbook and the sections about it.", "tp_here": "Topics in this chapter", "tp_home": "Looking for one technology? Browse by topic",
     "short": {34: "Networking, protocols", 22: "Rate limiter", 11: "Session, Spring Security", 32: "OAuth2, security",
               8: "IoC, DI, Beans", 9: "AOP, @Transactional", 10: "JPA, N+1, locks", 15: "Microservices, Saga",
               14: "Redis, cache", 12: "Database", 13: "Kafka", 1: "Memory", 2: "GC", 3: "ClassLoader",
@@ -43,7 +53,7 @@ EN = {
     "board": [("User", "sends a request"), ("Front door", "limits traffic, asks who you are"),
               ("Spring application", "does the business work"), ("Data", "remembers fast, remembers long, passes news on")],
     "jvm": "running on the JVM",
-    "ref": r"\b[Ss]ections? (?:<strong>)?|\([Ss]ee |\b[Ss]ee (?=\d+\.\d)",
+    "ref": r"\b[Ss]ections? (?:<strong>)?|\b[Cc]hapters? (?:<strong>)?|\([Ss]ee |\b[Ss]ee (?=\d+\.\d)",
     "skip": "Skip to content", "menu": "Contents", "find": "Search the handbook", "find_label": "Search the handbook",
     "main_nav": "Main pages", "nav_review": "Review", "nav_changes": "Corrections", "theme": "Switch light or dark",
     "chapters": "Chapters", "ideas": "Main ideas", "fixed": "Corrected from the original: {n}", "source": "Source",

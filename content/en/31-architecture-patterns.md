@@ -1,7 +1,6 @@
 ---
 number: 31
 title: "Architecture & design patterns"
-part: G
 core: "Architecture is choosing where to put boundaries. Boundaries drawn around the business last long; those drawn around technology keep forcing cross-cutting changes."
 ideas:
 - "Start with a **modular monolith**, and split out services when there is a clear reason: a different team, a different deploy rhythm, a different load."

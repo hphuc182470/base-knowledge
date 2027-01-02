@@ -1,7 +1,6 @@
 ---
 number: 32
 title: "Modern authentication, authorisation & application security"
-part: G
 core: "OAuth2 grants access; OIDC says who the user is. Most real vulnerabilities come from forgetting to check permissions on each object."
 ideas:
 - "Apps with users: **Authorization Code + PKCE**. Between services: **Client Credentials**."

@@ -1,7 +1,6 @@
 ---
 number: 19
 title: Parking Lot Booking
-part: E
 core: "Parking is a problem of overlapping time ranges: two ranges must not overlap on the same spot."
 ideas:
 - "Two ranges overlap when `start1 < end2 AND start2 < end1`."

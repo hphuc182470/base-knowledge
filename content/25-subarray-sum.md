@@ -1,7 +1,6 @@
 ---
 number: 25
 title: 'Bài code: Longest subarray sum = T'
-part: F
 core: Tổng đoạn con bằng hiệu hai tổng tiền tố; nhớ lại tổng đã gặp thì mỗi vị trí chỉ cần một lần tra.
 ideas:
 - '`sum(i..j) = prefix[j] − prefix[i−1]`, nên tìm `prefix[j] − T` trong map.'

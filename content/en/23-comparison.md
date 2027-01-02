@@ -1,7 +1,6 @@
 ---
 number: 23
 title: "Comparing the problems"
-part: E
 core: "The booking problems share a skeleton; they differ in the unit of inventory and how much overselling is acceptable."
 ideas:
 - "Ask first: **what is the contended unit?** A seat, a (room type, night), or a time range."

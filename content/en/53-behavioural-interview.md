@@ -1,7 +1,6 @@
 ---
 number: 53
 title: "The behavioural interview"
-part: H
 core: "They are not asking whether you are a good person. They want one real example, what you did yourself, and what changed."
 ideas:
 - "Prepare **eight stories** and reuse them for many questions."

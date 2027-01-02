@@ -1,7 +1,6 @@
 ---
 number: 47
 title: "News feed"
-part: E
 core: "Do the work when someone posts, or when someone reads? Most real systems do both, depending on how many followers the author has."
 ideas:
 - "**Fan-out on write**: fast reads, expensive for authors with many followers."

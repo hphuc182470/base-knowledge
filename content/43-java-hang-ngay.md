@@ -1,7 +1,6 @@
 ---
 number: 43
 title: "Java hằng ngày: tiền, thời gian, stream, file"
-part: A
 core: "Những chuyện nhỏ gây nhiều lỗi production: làm tròn tiền, lẫn múi giờ, và đọc cả file vào bộ nhớ."
 ideas:
 - "Tạo `BigDecimal` từ **chuỗi**, so sánh bằng `compareTo`, và luôn nói rõ cách làm tròn."

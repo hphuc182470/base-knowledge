@@ -1,7 +1,6 @@
 ---
 number: 21
 title: Payment System
-part: E
 core: 'Với thanh toán, đúng quan trọng hơn nhanh: mỗi đồng phải truy được nguồn, và mỗi lệnh chỉ có tác dụng một lần.'
 ideas:
 - '**Idempotency key** cho mọi lệnh tạo thanh toán, từ client tới tận gateway.'

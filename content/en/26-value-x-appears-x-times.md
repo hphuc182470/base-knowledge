@@ -1,7 +1,6 @@
 ---
 number: 26
 title: "Coding: Value X appears X times"
-part: F
 core: "For each value X, count how often it appears and choose the cheaper option: remove them all, or add/remove until there are exactly X."
 ideas:
 - "Count frequencies with a map, O(N)."

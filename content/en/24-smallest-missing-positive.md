@@ -1,7 +1,6 @@
 ---
 number: 24
 title: "Coding: Smallest Missing Positive"
-part: F
 core: "Use the values themselves as indexes: with N elements, the answer is certainly in 1…N+1."
 ideas:
 - "Values ≤ 0 or > N do not affect the answer and can be skipped."

@@ -1,7 +1,6 @@
 ---
 number: 32
 title: Xác thực & phân quyền hiện đại, bảo mật ứng dụng
-part: G
 core: OAuth2 cấp quyền truy cập, OIDC nói người dùng là ai. Phần lớn lỗ hổng thật là quên kiểm tra quyền trên từng đối tượng.
 ideas:
 - 'Ứng dụng có người dùng: **Authorization Code + PKCE**. Giữa các service: **Client Credentials**.'

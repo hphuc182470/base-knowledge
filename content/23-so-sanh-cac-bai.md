@@ -1,7 +1,6 @@
 ---
 number: 23
 title: Bảng so sánh các bài
-part: E
 core: Các bài booking giống nhau ở bộ xương; khác nhau ở đơn vị tồn kho và mức chấp nhận bán vượt.
 ideas:
 - 'Hỏi đầu tiên: **đơn vị bị tranh chấp là gì?** Một ghế, một (loại phòng, đêm), hay một khoảng thời gian.'

@@ -1,7 +1,6 @@
 ---
 number: 15
 title: Microservice, REST, Saga, Resilience, Observability, CDC
-part: D
 core: Tách service thì mỗi lời gọi hàm thành một lời gọi mạng có thể chậm, mất hoặc lặp. Phần lớn pattern ở đây để sống chung với ba điều đó.
 ideas:
 - Mọi lời gọi ra ngoài cần **timeout**, retry có **backoff + jitter**, và **circuit breaker**. Chỉ retry thứ idempotent.

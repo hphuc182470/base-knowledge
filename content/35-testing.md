@@ -1,7 +1,6 @@
 ---
 number: 35
 title: Testing
-part: G
 core: Test tồn tại để bạn dám sửa code. Test hành vi thì bền, test cách cài đặt thì vỡ mỗi lần refactor.
 ideas:
 - Nhiều unit test nhanh, vừa đủ integration test, rất ít end-to-end.

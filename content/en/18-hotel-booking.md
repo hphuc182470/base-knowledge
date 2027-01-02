@@ -1,7 +1,6 @@
 ---
 number: 18
 title: Hotel Booking
-part: E
 core: "Unlike flights, hotels sell each night in a date range, so one booking must succeed on every night or on none."
 ideas:
 - "The date range is **half-open**, `[check_in, check_out)`: the checkout night does not count."

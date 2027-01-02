@@ -1,7 +1,6 @@
 ---
 number: 39
 title: "Study plans: two weeks or six"
-part: H
 core: "Two weeks is enough to review what you already know. Six weeks is enough to learn it."
 ideas: []
 quiz: []
@@ -12,12 +11,12 @@ sources: []
 
 | Day | What to study |
 | --- | --- |
-| 1–3 | Part A (Java Core): JVM/GC, Collections, Concurrency; quickly 43 |
-| 4–5 | Part B (Spring): IoC, @Transactional, JPA/N+1, Locks, 42 |
-| 6 | Part C (Database): Index, Isolation, Partition; write the SQL of chapter 40 yourself |
-| 7–8 | Part D: Kafka, Redis, Microservices/Saga/Resilience |
-| 9–11 | Part E: the framework (16) → Flight (17) → two others; practise aloud with a 45-minute timer |
-| 12 | Part F: chapters 24–26, then the table in 44.8 |
+| 1–3 | Java Core: JVM/GC, Collections, Concurrency; quickly 43 |
+| 4–5 | Spring: IoC, @Transactional, JPA/N+1, Locks, 42 |
+| 6 | Databases: Index, Isolation, Partition; write the SQL of chapter 40 yourself |
+| 7–8 | Kafka, Redis, Microservices/Saga/Resilience |
+| 9–11 | System design: the framework (16) → Flight (17) → two others; practise aloud with a 45-minute timer |
+| 12 | Coding: chapters 24–26, then the table in 44.8 |
 | 13 | Your eight stories (53.2), the ⚠️ traps, the flashcards you got wrong |
 | 14 | A full mock interview, then rest |
 

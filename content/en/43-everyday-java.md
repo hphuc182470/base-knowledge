@@ -1,7 +1,6 @@
 ---
 number: 43
 title: "Everyday Java: money, time, streams, files"
-part: A
 core: "These small things cause many production bugs: rounding money, mixing up time zones, and reading a whole file into memory."
 ideas:
 - "Create `BigDecimal` from a **string**, compare it with `compareTo`, and always say how to round."

@@ -1,7 +1,6 @@
 ---
 number: 41
 title: "NoSQL and search in practice"
-part: C
 core: "With SQL you model the data and then ask anything. With NoSQL you list the questions first and shape the data to answer them."
 ideas:
 - "MongoDB: **embed** what you read together and what stays small; **reference** what grows without limit."

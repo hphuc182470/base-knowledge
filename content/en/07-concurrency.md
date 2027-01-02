@@ -1,7 +1,6 @@
 ---
 number: 7
 title: Concurrency
-part: A
 core: "Concurrent code breaks for three reasons: operations that are not atomic, threads that do not see each other's changes, and locks that wait for one another."
 ideas:
 - "Sharing less is the safest approach: immutable data, local variables, or passing data through a queue."

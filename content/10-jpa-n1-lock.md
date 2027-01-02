@@ -1,7 +1,6 @@
 ---
 number: 10
 title: JDBC / ORM / JPA, N+1, Lock
-part: B
 core: ORM tiết kiệm công viết SQL nhưng không miễn cho bạn việc biết nó đang chạy câu SQL nào.
 ideas:
 - '**N+1**: 1 query lấy danh sách, thêm N query cho từng phần tử. Chữa bằng `LEFT JOIN FETCH`, `@EntityGraph`, batch size hoặc DTO projection.'

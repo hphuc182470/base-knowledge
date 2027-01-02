@@ -1,7 +1,6 @@
 ---
 number: 34
 title: "Networking & protocols"
-part: G
 core: "Every round trip on the network costs real time. Most protocol optimisation is about fewer round trips."
 ideas:
 - "**TCP** is reliable and ordered; **UDP** is fast and promises nothing. HTTP/3 rebuilds reliability on top of UDP (QUIC)."

@@ -1,7 +1,6 @@
 ---
 number: 13
 title: Kafka
-part: D
 core: "Kafka is an append-only log split into partitions; order exists only within one partition, and consumers must cope with duplicate messages themselves."
 ideas:
 - "The **key decides the partition**, and the partition decides the order. Same order ID, same key."

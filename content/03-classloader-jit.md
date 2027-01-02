@@ -1,7 +1,6 @@
 ---
 number: 3
 title: ClassLoader & JIT
-part: A
 core: ClassLoader quyết định class nào được nạp và từ đâu; JIT biến đoạn code chạy nhiều thành mã máy tối ưu.
 ideas:
 - '**Parent delegation**: hỏi cha trước, tự nạp sau. Nhờ vậy class lõi không bị giả mạo.'

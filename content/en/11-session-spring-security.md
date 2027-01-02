@@ -1,7 +1,6 @@
 ---
 number: 11
 title: Session & Spring Security
-part: B
 core: "Authentication asks \"who are you\", authorization asks \"what may you do\"; Spring Security answers both with a chain of filters in front of the controller."
 ideas:
 - "A **session** keeps state on the server, so it can be revoked at once; a **JWT** carries its own information, so it scales easily but is hard to revoke."

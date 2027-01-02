@@ -1,7 +1,6 @@
 ---
 number: 38
 title: "Points that are easy to confuse"
-part: H
 core: "Places where the original text was unclear or easy to misread."
 ideas: []
 quiz: []

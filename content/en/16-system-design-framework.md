@@ -1,7 +1,6 @@
 ---
 number: 16
 title: "A framework for system design interviews"
-part: E
 core: "A system design interview grades how you make decisions, not how many boxes you draw. Every choice needs its reason and its price."
 ideas:
 - "Follow the order: **requirements → estimates → API → data → high level → deep dive**."

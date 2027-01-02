@@ -1,7 +1,6 @@
 ---
 number: 41
 title: "NoSQL và tìm kiếm thực hành"
-part: C
 core: "Với SQL, bạn mô hình hoá dữ liệu rồi hỏi gì cũng được. Với NoSQL, bạn liệt kê câu hỏi trước rồi sắp dữ liệu để trả lời chúng."
 ideas:
 - "MongoDB: **nhúng** thứ đọc cùng nhau và luôn nhỏ; **tham chiếu** thứ tăng không giới hạn."

@@ -1,7 +1,6 @@
 ---
 number: 53
 title: "Phỏng vấn hành vi"
-part: H
 core: "Họ không hỏi bạn có phải người tốt không. Họ cần một ví dụ thật, chính bạn đã làm gì, và điều gì đã thay đổi."
 ideas:
 - "Chuẩn bị **tám câu chuyện** rồi dùng lại cho nhiều câu hỏi."

@@ -1,7 +1,6 @@
 ---
 number: 22
 title: Rate Limiter
-part: E
 core: Rate limiter bảo vệ hệ thống khỏi quá tải và lạm dụng; cái khó là đếm đúng khi có nhiều server cùng đếm.
 ideas:
 - '**Token bucket** cho phép bùng nổ ngắn và là lựa chọn mặc định; **sliding window counter** gần đúng và rẻ.'

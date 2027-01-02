@@ -1,7 +1,6 @@
 ---
 number: 33
 title: Docker, Kubernetes & triển khai
-part: G
 core: Container đóng gói app cùng môi trường; Kubernetes giữ cho số bản chạy thực tế luôn khớp với số bạn khai báo.
 ideas:
 - Image nhỏ, chạy bằng user thường, và **layer ít đổi đặt trước** để tận dụng cache.

@@ -1,7 +1,6 @@
 ---
 number: 44
 title: "Dạng bài code 1: mảng, chuỗi, khoảng thời gian"
-part: F
 core: "Phần lớn bài về mảng thuộc một trong sáu dạng. Nhận ra dạng trước thì code sẽ ngắn."
 ideas:
 - "Đầu vào đã sắp xếp gợi ý **tìm kiếm nhị phân** hoặc **hai con trỏ**."

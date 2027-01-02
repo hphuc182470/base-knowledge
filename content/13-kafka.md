@@ -1,7 +1,6 @@
 ---
 number: 13
 title: Kafka
-part: D
 core: Kafka là nhật ký chỉ ghi thêm, chia thành partition; thứ tự chỉ có trong một partition, và consumer phải tự chịu được message trùng.
 ideas:
 - '**Key quyết định partition**, partition quyết định thứ tự. Cùng đơn hàng thì cùng key.'

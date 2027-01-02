@@ -1,7 +1,6 @@
 ---
 number: 17
 title: Flight Booking
-part: E
 core: "The problem is not finding flights; it is that two people must never buy the same seat, even when payments arrive late or twice."
 ideas:
 - "There are many **reads**, so serve them from a cache/Elasticsearch and accept slightly old data; for **booking**, the DB is the source of truth."

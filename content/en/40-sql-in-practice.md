@@ -1,7 +1,6 @@
 ---
 number: 40
 title: "SQL in practice"
-part: C
 core: "Most SQL interview questions are five patterns: top N per group, running totals, finding what is missing, removing duplicates, and walking a tree."
 ideas:
 - "`ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` answers every \"latest / top N per group\" question."

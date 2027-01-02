@@ -1,7 +1,6 @@
 ---
 number: 46
 title: "Hệ thống chat và thông báo"
-part: E
 core: "Cái khó của chat không phải là gửi. Cái khó là thứ tự, trùng lặp và những người đang offline."
 ideas:
 - "**Lưu** tin nhắn trước, rồi mới giao. Giao lại được nhiều lần; tin đã mất thì không lấy lại được."

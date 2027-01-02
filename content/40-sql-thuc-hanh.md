@@ -1,7 +1,6 @@
 ---
 number: 40
 title: "SQL thực hành"
-part: C
 core: "Phần lớn câu hỏi SQL khi phỏng vấn rơi vào năm dạng: top N mỗi nhóm, tổng cộng dồn, tìm cái không có, xoá trùng và đi theo cây."
 ideas:
 - "`ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` giải được mọi câu \"mới nhất / top N của mỗi nhóm\"."

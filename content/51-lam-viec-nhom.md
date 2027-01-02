@@ -1,7 +1,6 @@
 ---
 number: 51
 title: "Làm việc nhóm: Git, build, phát hành, sự cố, dữ liệu cá nhân"
-part: G
 core: "Thay đổi nhỏ, phát hành thường xuyên, dễ quay lui. Phần lớn thói quen tốt đều giúp một trong ba điều đó dễ hơn."
 ideas:
 - "**Deploy** code và **phát hành** tính năng là hai việc khác nhau. Feature flag tách chúng ra."

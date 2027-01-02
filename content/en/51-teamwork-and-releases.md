@@ -1,7 +1,6 @@
 ---
 number: 51
 title: "Teamwork: Git, builds, releases, incidents, personal data"
-part: G
 core: "Small changes, released often, easy to undo. Most good engineering habits make one of those three easier."
 ideas:
 - "**Deploying** code and **releasing** a feature are two different things. A feature flag separates them."

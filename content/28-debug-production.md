@@ -1,7 +1,6 @@
 ---
 number: 28
 title: 'Debug production: JFR & memory leak'
-part: F
 core: Thu bằng chứng trước, restart sau. Heap dump và JFR cho biết ai giữ bộ nhớ và CPU đi đâu.
 ideas:
 - '**JFR** chạy được trên production với chi phí thấp, hợp để bật liên tục.'

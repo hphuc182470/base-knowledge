@@ -1,7 +1,6 @@
 ---
 number: 48
 title: "File storage, autocomplete, job scheduler"
-part: E
 core: "Three short designs that appear often, and whose parts you will reuse in bigger ones."
 ideas:
 - "Files go **directly** from the client to object storage. Your API only gives permission and keeps the metadata."

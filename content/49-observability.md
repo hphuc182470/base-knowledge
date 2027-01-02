@@ -1,7 +1,6 @@
 ---
 number: 49
 title: "Observability và hiệu năng"
-part: G
 core: "Metric cho biết có chuyện, trace cho biết ở đâu, log cho biết vì sao. Đo trước rồi mới tối ưu."
 ideas:
 - "Số trung bình che mất chỗ đau. Hãy nhìn **p95 và p99**."

@@ -1,7 +1,6 @@
 ---
 number: 54
 title: "Tự làm: một service đặt ghế"
-part: H
 core: "Đọc cho bạn từ ngữ. Tự xây một hệ thống nhỏ rồi cố tình làm nó hỏng mới cho bạn câu trả lời của riêng mình."
 ideas:
 - "Tám bước. Mỗi bước kết thúc bằng thứ bạn **nhìn thấy** được: một request lỗi, một test, một biểu đồ."

@@ -1,7 +1,6 @@
 ---
 number: 44
 title: "Coding patterns 1: arrays, strings, intervals"
-part: F
 core: "Most array problems are one of six patterns. Recognise the pattern first, then the code is short."
 ideas:
 - "Sorted input suggests **binary search** or **two pointers**."
