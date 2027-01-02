@@ -1,10 +1,10 @@
 ---
 number: 52
 title: "AI features in a backend"
-core: "Treat a language model as a slow, expensive partner service that sometimes gives a wrong answer with full confidence."
+core: "A language model is like a partner service that is slow, costs money, and sometimes gives a wrong answer and sounds very sure."
 ideas:
 - "**RAG** = search your own documents first, then let the model answer from what was found."
-- "Model output is **untrusted input**. Validate it like a form sent by a stranger."
+- "What the model writes is **input you cannot trust**. Check it like a form that a stranger sent you."
 - "**Prompt injection** cannot be fixed by wording alone. Limit what the model is allowed to do."
 - "Without a fixed set of test questions, you do not know whether a change made it better."
 quiz:

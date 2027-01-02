@@ -1,21 +1,21 @@
 ---
 number: 33
 title: "Docker, Kubernetes & deployment"
-core: "A container packages the app with its environment; Kubernetes keeps the number of copies actually running equal to the number you declared."
+core: "A container packs your app together with everything it needs. Kubernetes makes sure that as many copies are running as you asked for."
 ideas:
-- "Small images, running as a normal user, with **rarely changed layers first** to make the most of the cache."
-- "**Readiness** asks whether it can take traffic; **liveness** asks whether it needs a restart; **startup** shields slow-starting apps."
-- "Always set **memory request = limit** for Java apps; a CPU limit that is too low causes throttling and slow startup."
-- "A rolling update that drops no requests needs **graceful shutdown** and time for the pod to leave the Service."
+- "Make the image small, run it as a normal user, and put **what rarely changes first**, so the build can use its cache."
+- "**Readiness**: can it take requests now? **Liveness**: is it stuck, must it restart? **Startup**: give a slow app time to start."
+- "For Java, set **memory request = limit**. If the CPU limit is too low, the app is slowed down and starts slowly."
+- "To lose no request in a rolling update, the pod must **finish its work before it stops**, and it needs a moment to leave the Service."
 quiz:
 - q: "What happens when a liveness probe fails? And a readiness probe?"
-  a: "Liveness: the container is restarted. Readiness: the pod is removed from the Service but not restarted."
+  a: "Liveness: the container restarts. Readiness: the pod gets no requests for a while, but it does not restart."
 - q: "Why does a Java app without JAVA_OPTS use only 1/4 of the container's RAM?"
-  a: "MaxRAMPercentage defaults to 25%. Set 70–75 for a container that runs only that app."
+  a: "By default MaxRAMPercentage is 25%. Set it to 70–75 if only this app runs in the container."
 - q: "How do requests and limits differ?"
-  a: "Requests let the scheduler choose a node and reserve room. Limits are a ceiling: exceed CPU and you are throttled, exceed RAM and you are killed."
+  a: "The request is what the pod gets for sure, and Kubernetes uses it to choose a machine. The limit is the most it may use. Too much CPU: it is slowed down. Too much RAM: it is killed."
 - q: "How do blue-green and canary differ?"
-  a: "Blue-green switches all traffic between two environments. Canary shifts it gradually while watching the metrics."
+  a: "Blue-green: two full copies, and all users move at once. Canary: a few users first, and you watch the numbers."
 sources:
 - title: 'Kubernetes: Ingress'
   url: https://kubernetes.io/docs/concepts/services-networking/ingress/
@@ -39,7 +39,7 @@ sources:
  Container ≠ VM: shares the host's kernel, isolated by namespaces + cgroups (CPU/RAM limits)    ⇒ light, starts in seconds.
 ```
 
-- **Multi-stage build:** stage 1 has the JDK + Maven to build, stage 2 only copies `app.jar` into a small JRE image → a compact image with less attack surface.
+- **Multi-stage build:** step 1 has the JDK and Maven and builds the app. Step 2 takes only `app.jar` and puts it into a small JRE image. The result is small, and there is less to attack.
 
 ### 33.2 📊 Kubernetes architecture
 
@@ -54,7 +54,7 @@ sources:
  You declare the DESIRED STATE (3 replicas) ─▶ K8s keeps comparing it with reality and corrects the difference.
 ```
 
-### 33.3 📊 K8s objects and how they relate
+### 33.3 📊 The objects in Kubernetes and how they fit together
 
 ```
  Deployment (manages copies + rolling updates)
@@ -80,7 +80,7 @@ sources:
     Think twice about readiness too: a slow SHARED DB ⇒ ALL pods leave the Service at once. Spring Boot leaves the DB out by default.
 ```
 
-- **Graceful shutdown:** receive `SIGTERM` → stop accepting new requests → finish those in progress → exit (`server.shutdown=graceful`, **the default since Spring Boot 3.4**, with `terminationGracePeriodSeconds`). Avoids losing requests during a deploy.
+- **Graceful shutdown:** the pod gets `SIGTERM`. It takes no new requests, finishes the ones it has, and then stops. Set `server.shutdown=graceful` (**the default since Spring Boot 3.4**) and `terminationGracePeriodSeconds`. So you lose no request in a deploy.
 
 ### 33.5 📊 Deployment strategies
 
@@ -94,7 +94,7 @@ sources:
  Con: slower rollback                  Con: twice the resources                   Con: needs routing + good monitoring
 ```
 
-- **Safe DB migrations during a rolling update:** stay **backward compatible** at each step (add a nullable column → deploy code that writes both → backfill → deploy code that reads the new column → drop the old column in a later release).
+- **Changing a table in a rolling update:** the old and the new version of the app run together for a while, so **every step must work for both**. Add a column that may be null. Deploy code that writes both columns. Copy the old rows. Deploy code that reads the new column. Drop the old column in a later release.
 
 ### 33.6 📊 Pipeline CI/CD
 
@@ -107,22 +107,22 @@ sources:
  Any step fails    ⇒ the pipeline stops. Everything is code (Dockerfile, manifests, pipeline), so it can be repeated.
 ```
 
-### 33.7 The Twelve-Factor App (condensed)
+### 33.7 The Twelve-Factor App, in short
 
 | Principle | In practice |
 | --- | --- |
-| Config in the environment | No hardcoded configuration; use environment variables/ConfigMaps |
-| Stateless processes | No sessions in an instance's RAM → easy to scale out |
-| Backing services are attached resources | DB, Redis and Kafka can be swapped by changing a URL |
-| Logs are streams | Write to `stdout`; the infrastructure collects logs (do not write files yourself) |
-| Dev/Prod parity | Use the same kind of DB/Docker locally (Testcontainers) |
-| Disposability | Start fast, stop gracefully |
+| Config in the environment | No settings in the code. Use environment variables or a ConfigMap |
+| Stateless processes | Keep no session in the RAM of one server. Then you can add more servers easily |
+| Backing services are attached resources | DB, Redis and Kafka: change the URL, and you use another one |
+| Logs are streams | Write to `stdout`. Somebody else collects the logs |
+| Dev/Prod parity | Use the same kind of DB on your laptop (Docker, Testcontainers) |
+| Disposability | Start fast, stop cleanly |
 
 ### 33.8 Updates and further notes
 
-**Ingress and the Gateway API.** The Ingress API still works but is **frozen**; Kubernetes recommends the **Gateway API** for new systems. **ingress-nginx** in particular (the most popular community controller) has been **unmaintained since March 2026**: no more security fixes, so plan to move.
+**Ingress or the Gateway API?** Ingress still works, but it gets **no new features**. Kubernetes says: use the **Gateway API** for new systems. And be careful with **ingress-nginx**, the most popular controller: **nobody maintains it since March 2026**, so there are no more security fixes. Plan to move.
 
-**Why do you need `preStop`?** K8s sends SIGTERM and removes the pod from the Service **in parallel**. In that moment requests still reach a pod that is shutting down. A `preStop` that sleeps 5–10 seconds lets the system catch up:
+**Why do you need `preStop`?** Kubernetes does two things **at the same time**: it tells the pod to stop, and it takes it out of the Service. For a moment requests still come to a pod that is stopping. Let it sleep 5–10 seconds first:
 
 ```yaml
 lifecycle:
@@ -131,4 +131,4 @@ lifecycle:
 terminationGracePeriodSeconds: 45    # preStop + graceful shutdown time + a margin
 ```
 
-**A layered Dockerfile for Spring Boot** (3.3 and later) uses `java -Djarmode=tools -jar app.jar extract --layers`. The old `-Djarmode=layertools` has been replaced.
+**Dockerfile with layers for Spring Boot** (3.3 and later): `java -Djarmode=tools -jar app.jar extract --layers`. The old `-Djarmode=layertools` is gone.

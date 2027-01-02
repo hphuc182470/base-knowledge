@@ -1,19 +1,19 @@
 ---
 number: 31
 title: "Architecture & design patterns"
-core: "Architecture is choosing where to put boundaries. Boundaries drawn around the business last long; those drawn around technology keep forcing cross-cutting changes."
+core: "Architecture means deciding where the walls go. Walls around a business area last for years. Walls around a technology break with every new feature."
 ideas:
-- "Start with a **modular monolith**, and split out services when there is a clear reason: a different team, a different deploy rhythm, a different load."
-- "**Hexagonal / Clean**: the business sits in the middle and knows nothing of the framework or DB."
-- "**CQRS** separates the read and write models; it does **not** require event sourcing."
-- "**Strangler fig** replaces an old system piece by piece instead of rewriting it from scratch."
+- "Start with **one app with clear walls inside** (a modular monolith). Take out a service only for a good reason: another team, another release time, much more load."
+- "**Hexagonal / Clean**: your business rules are in the middle. They know nothing about Spring or the database."
+- "**CQRS**: one model for writing, another one for reading. You do **not** need event sourcing for it."
+- "**Strangler fig**: replace the old system piece by piece. Do not write everything new at once."
 quiz:
 - q: "When should you not use microservices yet?"
-  a: "With a small team, an unsettled business, and no solid CI/CD and monitoring. A modular monolith is cheaper and can be split later."
+  a: "When the team is small, the business still changes a lot, and you have no good CI/CD and monitoring. One app with clear walls is cheaper, and you can split it later."
 - q: "Does CQRS need two databases?"
-  a: "No. The simplest form just separates read classes and write classes on the same DB."
+  a: "No. In the simplest form you only have separate classes for reading and for writing, on the same DB."
 - q: "What is an aggregate in DDD?"
-  a: "A group of objects that must always be consistent together, changed through a single root and in one transaction."
+  a: "A group of objects that belong together. You change them only through the main one, and in one transaction."
 sources:
 - title: 'Martin Fowler: Monolith First'
   url: https://martinfowler.com/bliki/MonolithFirst.html
@@ -50,7 +50,7 @@ HEXAGONAL (business in the middle, independent of infrastructure)
  Benefit: test the business without a DB/Spring; changing the DB/gateway only changes an adapter (this is Dependency Inversion).
 ```
 
-### 31.2 📊 CQRS (separating the Write path and the Read path)
+### 31.2 📊 CQRS: one way to write, one way to read
 
 ```
  Command (write)                                 Query (read)
@@ -62,7 +62,7 @@ HEXAGONAL (business in the middle, independent of infrastructure)
  In exchange: the read model is SYNCED LATER (eventual). Fits when reads far outnumber writes (exactly Search + Booking).
 ```
 
-### 31.3 📊 Event Sourcing (store EVENTS instead of state)
+### 31.3 📊 Event Sourcing: store what happened, not only how it is now
 
 ```
  Traditional: table account(balance=70)  (only the final result)
@@ -75,7 +75,7 @@ HEXAGONAL (business in the middle, independent of infrastructure)
  (The double-entry ledger in section 21 has the same spirit: INSERT only, no UPDATE.)
 ```
 
-### 31.4 📊 Strangler Fig (moving a monolith to microservices step by step)
+### 31.4 📊 Strangler Fig: from one big app to services, step by step
 
 ```
  Stage 1:      Client ─▶ [Proxy/Gateway] ────────▶ Monolith (does everything)
@@ -85,7 +85,7 @@ HEXAGONAL (business in the middle, independent of infrastructure)
  Rule: no "big bang" rewrite; every step runs and can be rolled back.
 ```
 
-### 31.5 📊 Load Balancers and their algorithms
+### 31.5 📊 Load balancers: who gets the next request?
 
 ```
  Client ─▶ [Load Balancer] ─┬─▶ Server 1 (health ✔)
@@ -95,13 +95,13 @@ HEXAGONAL (business in the middle, independent of infrastructure)
 
 | Algorithm | How it chooses | Good when |
 | --- | --- | --- |
-| **Round-robin** | In turn 1,2,3,1,2,3… | Equal servers, equal requests |
-| **Weighted RR** | Stronger servers get more | Unequal servers |
-| **Least connections** | The server with the fewest connections | Requests with uneven processing times |
-| **IP hash / Consistent hash** | Same client/key → same server | You need **stickiness** (local cache, sessions) |
+| **Round-robin** | One after the other: 1,2,3,1,2,3… | All servers and all requests are about the same |
+| **Weighted RR** | A strong server gets more | The servers are different |
+| **Least connections** | The server with the least work now | Some requests take much longer than others |
+| **IP hash / Consistent hash** | The same client always goes to the same server | This server remembers something about the client (a local cache, a session) |
 
-- **L4** (TCP, fast, does not read the content) vs **L7** (HTTP, routes by path/header, TLS termination).
-- Active **health checks** (`/health`) and passive ones (based on real errors) take broken servers out.
+- **L4** works with TCP: fast, but it does not look inside. **L7** understands HTTP: it can choose by path or header, and it can handle TLS.
+- **Health checks** find sick servers and send them no more requests. Either it asks `/health` from time to time, or it notices that real requests fail.
 
 ### 31.6 📊 Caching at several levels
 
@@ -121,6 +121,6 @@ HEXAGONAL (business in the middle, independent of infrastructure)
 
 ### 31.8 Updates and further notes
 
-**Signs that services were split in the wrong place:** one feature requires changing and deploying several services together, two services share tables, or one request makes synchronous calls through five services. Then you have a "distributed monolith": the drawbacks of both worlds.
+**How to see that you split in the wrong place.** For one feature you must change and deploy several services together. Two services use the same tables. One request has to ask five services, one after the other. Then you have a "distributed monolith": the bad sides of both worlds.
 
-**Checking module boundaries automatically.** Spring Modulith and ArchUnit let you write tests so that one module does not call into the internals of another.
+**Let a test watch your walls.** With Spring Modulith or ArchUnit you write a test that fails when one module uses the inside of another.

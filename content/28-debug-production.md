@@ -1,19 +1,19 @@
 ---
 number: 28
 title: 'Debug production: JFR & memory leak'
-core: Thu bằng chứng trước, restart sau. Heap dump và JFR cho biết ai giữ bộ nhớ và CPU đi đâu.
+core: "Lưu bằng chứng trước, rồi mới khởi động lại. Heap dump cho biết ai giữ bộ nhớ. JFR cho biết CPU chạy vào đâu."
 ideas:
-- '**JFR** chạy được trên production với chi phí thấp, hợp để bật liên tục.'
-- '**Heap dump** dừng app và chứa dữ liệu thật của người dùng: lấy pod ra khỏi tải trước, cất giữ cẩn thận.'
-- So **hai** heap dump cách nhau một thời gian, rồi lần theo **dominator tree** tới GC Root.
-- Leak thường là cache không giới hạn, `ThreadLocal` không dọn, listener không gỡ.
+- "**JFR** tốn rất ít, nên có thể bật suốt trên production."
+- "**Heap dump** làm app dừng một lúc, và chứa dữ liệu người dùng thật. Nên trước hết ngừng gửi request vào pod đó, và giữ file cẩn thận."
+- "Lấy **hai** heap dump cách nhau một lúc rồi so sánh. Cái gì đã tăng? Rồi lần theo **dominator tree** tới GC Root."
+- "Nguyên nhân quen thuộc: cache không giới hạn, `ThreadLocal` không ai dọn, listener không ai gỡ."
 quiz:
 - q: RAM tăng đều sau mỗi Full GC. Nghĩa là gì?
-  a: 'Lượng object sống sót tăng dần: dấu hiệu memory leak. Lấy hai heap dump để so.'
+  a: "Ngày càng nhiều object sống sót. Đó là dấu hiệu leak. Lấy hai heap dump rồi so sánh."
 - q: Shallow size và retained size khác nhau thế nào?
-  a: Shallow là bản thân object. Retained là tổng bộ nhớ được giải phóng nếu object đó biến mất; đây mới là số cần nhìn.
+  a: "Shallow size: chỉ bản thân object. Retained size: toàn bộ bộ nhớ được trả lại nếu object này biến mất. Hãy nhìn con số thứ hai."
 - q: Container dùng image distroless, không có jcmd. Làm sao?
-  a: Dùng kubectl debug gắn ephemeral container có JDK vào cùng process namespace, chạy cùng UID.
+  a: "Dùng kubectl debug để gắn thêm một container có JDK bên cạnh. Nó thấy cùng các process. Nhớ dùng đúng user (UID)."
 sources:
 - title: jcmd
   url: https://docs.oracle.com/en/java/javase/25/docs/specs/man/jcmd.html
@@ -33,10 +33,10 @@ sources:
 java -XX:StartFlightRecording=filename=app.jfr,maxsize=250MB,maxage=1d,dumponexit=true -jar app.jar
 ```
 
-- Thêm `duration=60s` nếu muốn tự dừng.
-- `maxsize`/`maxage` → **circular buffer** chạy 24/7 (ghi đè dữ liệu cũ).
+- Thêm `duration=60s` nếu muốn nó tự dừng.
+- Với `maxsize`/`maxage` nó chạy được ngày đêm (24/7): dữ liệu mới **ghi đè lên dữ liệu cũ nhất**.
 
-**Attach khi app đang chạy (không restart):**
+**Bật khi app đang chạy (không khởi động lại):**
 
 ```bash
 jcmd -l                                   # 1. lấy PID
@@ -46,7 +46,7 @@ jcmd <PID> JFR.stop name=x                # dừng
 jcmd <PID> JFR.dump filename=snap.jfr     # dump snapshot
 ```
 
-- `settings=default`: ~**1%** overhead, chạy liên tục. `settings=profile`: ~**2%**, chi tiết hơn để điều tra.
+- `settings=default`: tốn ~**1%**, để bật suốt được. `settings=profile`: ~**2%**, chi tiết hơn khi đang tìm lỗi.
 
 **Trong Kubernetes:**
 
@@ -56,13 +56,13 @@ jps -l && jcmd ...                        # chạy JFR như trên
 kubectl cp <pod>:/tmp/x.jfr ./x.jfr       # kéo file về máy
 ```
 
-- ⚠️ Image cần **JDK đầy đủ** (không phải distroless/JRE) mới có `jcmd`. Không muốn đổi image thì dùng ephemeral container: `kubectl debug -it <pod> --image=eclipse-temurin:25-jdk --target=<container>` (cùng UID với app mới attach được).
-- `kubectl cp` cần có `tar` trong container.
-- Nếu dùng **distroless**: bật JFR **ngay từ lúc start** và **mount volume** để lấy file.
+- ⚠️ Bạn cần `jcmd`, mà chỉ image có **đủ JDK** mới có (distroless và JRE thì không). Không muốn đổi image? Gắn thêm một container phụ: `kubectl debug -it <pod> --image=eclipse-temurin:25-jdk --target=<container>` (cùng UID với app).
+- `kubectl cp` chỉ chạy khi trong container có `tar`.
+- **Image distroless?** Bật JFR **ngay lúc app khởi động**, và ghi file ra **volume**.
 
 **Phân tích:** **JDK Mission Control (JMC)**; CLI: `jfr summary`, `jfr print --events jdk.GCHeapSummary`.
 
-### 28.2 Trigger bằng API
+### 28.2 Bật từ chính app
 
 - **`jdk.jfr` API (Java 9+, và 8u262+):**
 
@@ -71,11 +71,11 @@ Recording r = new Recording(Configuration.getConfiguration("profile"));
 r.start();  /* ...chờ... */  r.stop();  r.dump(Path.of("/tmp/x.jfr"));
 ```
 
-Bọc thành REST: `/admin/jfr/start`, `/admin/jfr/stop/{id}`, `/admin/jfr/list`.
-⚠️ **Phải bảo vệ** (internal + role admin) vì JFR có thể chứa **dữ liệu nhạy cảm** và có overhead.
+Làm endpoint REST cho nó: `/admin/jfr/start`, `/admin/jfr/stop/{id}`, `/admin/jfr/list`.
+⚠️ **Chỉ admin trong mạng nội bộ được dùng.** Bản ghi có thể chứa **dữ liệu nhạy cảm**, và tốn chút CPU.
 
 - **JMX:** `FlightRecorderMXBean` (`newRecording`, `startRecording`, `stopRecording`, `copyTo`); bật `-Dcom.sun.management.jmxremote.port=9010` (production cần **auth/SSL**). Hoặc dùng **jconsole/VisualVM** bằng GUI.
-- **Tự động:** `@Scheduled` check heap **> 85%** rồi **tự bắt đầu recording** để **bắt đúng thời điểm sự cố**.
+- **Tự động:** một job `@Scheduled` xem heap. **Quá 85%** chưa? Rồi thì nó bật ghi, và bạn **có được đúng lúc sự cố xảy ra**.
 
 ### 28.3 📊 Quy trình xử lý sự cố memory trong production
 
@@ -106,7 +106,7 @@ Bọc thành REST: `/admin/jfr/start`, `/admin/jfr/stop/{id}`, `/admin/jfr/list`
 
 ### 28.5 Cập nhật và mở rộng
 
-**Bật sẵn trước khi có sự cố**
+**Bật sẵn từ hôm nay, trước khi có chuyện**
 
 ```bash
 java -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps \
@@ -114,11 +114,11 @@ java -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps \
      -jar app.jar
 ```
 
-**Lấy dump khi app đang chạy.** `jcmd` là công cụ nên dùng; mặc định chỉ lấy object còn sống (có chạy Full GC trước).
+**Lấy heap dump khi app đang chạy.** Dùng `jcmd`. Nó chạy Full GC trước rồi chỉ lấy object còn sống.
 
 ```bash
 jcmd <pid> GC.heap_dump /dumps/heap.hprof
 jcmd <pid> Thread.dump_to_file -format=json /dumps/threads.json   # Java 21+, có cả virtual thread
 ```
 
-**JFR mới hơn.** Java 25 thêm đo thời gian CPU chính xác hơn trên Linux (JEP 509, thử nghiệm) và đo thời gian method không cần sửa code (JEP 520). Java 27 tự che dữ liệu nhạy cảm như biến môi trường trong bản ghi (JEP 536).
+**JFR mới có gì.** Java 25 đo thời gian CPU chính xác hơn trên Linux (JEP 509, thử nghiệm), và đo được một hàm mà không sửa code (JEP 520). Java 27 tự che dữ liệu nhạy cảm như biến môi trường trong bản ghi (JEP 536).

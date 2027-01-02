@@ -1,21 +1,21 @@
 ---
 number: 41
 title: "NoSQL và tìm kiếm thực hành"
-core: "Với SQL, bạn mô hình hoá dữ liệu rồi hỏi gì cũng được. Với NoSQL, bạn liệt kê câu hỏi trước rồi sắp dữ liệu để trả lời chúng."
+core: "Với SQL, bạn lưu dữ liệu trước, sau đó hỏi gì cũng được. Với NoSQL, bạn viết ra các câu hỏi trước, rồi lưu dữ liệu sao cho trả lời được chúng."
 ideas:
-- "MongoDB: **nhúng** thứ đọc cùng nhau và luôn nhỏ; **tham chiếu** thứ tăng không giới hạn."
-- "DynamoDB và Cassandra: partition key quyết định cả chỗ nằm của dữ liệu lẫn query nào rẻ."
-- "Quorum: `R + W > N` thì nhóm đọc và nhóm ghi luôn có phần chung."
-- "Elasticsearch là **bản sao** để tìm kiếm, không bao giờ là nguồn dữ liệu gốc."
+- "MongoDB: **nhét vào trong** nếu đọc cùng nhau và luôn nhỏ (embed). Chỉ giữ **id** nếu danh sách lớn mãi (reference)."
+- "DynamoDB và Cassandra: partition key quyết định dữ liệu nằm ở máy nào, và câu hỏi nào rẻ."
+- "Quorum: với `R + W > N`, lần đọc luôn gặp lần ghi mới nhất."
+- "Elasticsearch chỉ là **bản sao** để tìm kiếm. Dữ liệu thật nằm ở chỗ khác."
 quiz:
 - q: "Trong MongoDB khi nào nhúng, khi nào tham chiếu?"
-  a: "Nhúng khi phần con luôn đọc cùng phần cha và danh sách luôn nhỏ (các dòng của đơn hàng). Tham chiếu khi danh sách tăng không giới hạn hoặc phần con được dùng chung. Một document tối đa 16 MiB."
+  a: "Embed: đọc cùng nhau, và danh sách luôn nhỏ (các dòng của đơn hàng). Reference: danh sách lớn mãi, hoặc nơi khác cũng dùng nó. Một document tối đa 16 MiB."
 - q: "Hot partition là gì, sửa thế nào?"
-  a: "Phần lớn lưu lượng dồn vào một partition key, ví dụ ngày hôm nay, nên một máy làm hết còn máy khác ngồi chơi. Chọn key có nhiều giá trị và dùng đều, hoặc thêm hậu tố (`2026-01-01#7`) rồi đọc đủ các hậu tố."
+  a: "Gần như ai cũng dùng cùng một partition key, ví dụ ngày hôm nay. Một máy làm hết việc, các máy khác ngủ. Hãy chọn key có nhiều giá trị, hoặc thêm một con số (`2026-01-01#7`) rồi đọc hết các số đó."
 - q: "Với N = 3, vì sao hay chọn R = 2 và W = 2?"
-  a: "2 + 2 > 3 nên nhóm đọc nào cũng có ít nhất một bản sao nằm trong nhóm ghi thành công gần nhất, và hệ thống vẫn chạy khi một bản sao chết."
+  a: "2 + 2 > 3. Nên lần đọc nào cũng gặp ít nhất một bản có lần ghi mới nhất. Và một bản hỏng thì vẫn chạy."
 - q: "Document vừa index xong mà tìm không thấy. Có phải lỗi không?"
-  a: "Thường là không. Elasticsearch tìm kiếm gần thời gian thực: document mới chỉ hiện sau một lần refresh, mặc định mỗi giây với index đang được tìm kiếm."
+  a: "Thường là không. Elasticsearch chỉ hiện document mới sau khi refresh, bình thường là mỗi giây."
 sources:
 - title: 'MongoDB: Data Modeling'
   url: https://www.mongodb.com/docs/manual/data-modeling/
@@ -31,7 +31,7 @@ sources:
 
 ### 41.1 Có thật sự cần NoSQL không?
 
-Hãy bắt đầu bằng PostgreSQL hoặc MySQL. Một máy chủ có index tốt xử lý được hàng nghìn transaction mỗi giây, và `jsonb` lo được phần lớn nhu cầu "schema linh hoạt". Chỉ chuyển **một phần** dữ liệu khi bạn nêu được lý do:
+Bắt đầu với PostgreSQL hoặc MySQL. Một server có index tốt làm được hàng nghìn transaction mỗi giây, và `jsonb` đủ cho nhiều dữ liệu "tự do". Chỉ chuyển **một phần** dữ liệu, và chỉ khi nói được vì sao:
 
 | Lý do | Có thể chọn |
 | --- | --- |
@@ -57,13 +57,13 @@ Hãy bắt đầu bằng PostgreSQL hoặc MySQL. Một máy chủ có index t�
 
 - `lines` được **nhúng**: luôn đọc cùng đơn hàng và luôn nhỏ.
 - `customerId` là **tham chiếu**: một khách có nhiều đơn và tự thay đổi riêng.
-- `customerName` là **bản sao có chủ đích**. Phải quyết định trước: khách đổi tên thì sao? Với hoá đơn, giữ tên cũ mới là đúng.
+- `customerName` là **cố ý chép lại**. Khách đổi tên thì sao? Với hoá đơn thì giữ tên cũ là đúng.
 
 **Cần nhớ:**
 
-- Ghi **một** document là nguyên tử, gồm mọi thứ nhúng bên trong. Transaction nhiều document có hỗ trợ nhưng tốn hơn, nên hãy thiết kế để hiếm khi cần tới.
+- Ghi **một** document là được hết hoặc không gì cả, gồm mọi thứ bên trong. Transaction trên nhiều document vẫn có, nhưng tốn hơn. Nên hãy thiết kế document sao cho ít khi cần tới.
 - Một document không được vượt **16 MiB**. Mảng tăng mãi (bình luận, sự kiện) rồi sẽ chạm trần, và chậm từ trước đó rất lâu.
-- Thứ tự cột trong compound index, quy tắc **ESR**: cột so sánh bằng (**E**quality), rồi cột sắp xếp (**S**ort), rồi cột lọc khoảng (**R**ange).
+- Các field vào index theo thứ tự nào? **ESR**: trước là so sánh bằng (**E**quality), rồi field sắp xếp (**S**ort), rồi khoảng (**R**ange).
 - Dữ liệu không được phép mất thì ghi với `w: "majority"`.
 
 ### 41.3 DynamoDB: thiết kế từ câu hỏi
@@ -118,7 +118,7 @@ CREATE TABLE messages_by_conversation (
 | W = 2, R = 2 | Mức `QUORUM` thường dùng; một bản chết vẫn chạy |
 | W = 3, R = 1 | Đọc nhanh, nhưng một bản chết là ghi lỗi |
 
-⚠️ Có phần chung không có nghĩa là có transaction. Hai người ghi cùng lúc thì **ai ghi sau thắng**, một bên mất dữ liệu. Lệnh xoá ghi lại một dấu mộ (**tombstone**); bảng dùng làm hàng đợi sẽ đầy tombstone và chậm dần.
+⚠️ Đây không phải transaction. Hai người ghi cùng lúc thì **người ghi sau thắng**, và lần ghi kia bị mất. Còn xoá chỉ là ghi một dấu (**tombstone**). Dùng bảng làm hàng đợi thì nó đầy tombstone và chậm dần.
 
 ### 41.5 Elasticsearch: tìm kiếm hoạt động ra sao
 
@@ -131,19 +131,19 @@ documents                          inverted index
 tìm "flights hanoi" → tách thành [flight, hanoi] → 1 khớp cả hai → điểm cao nhất
 ```
 
-- Document và chữ người dùng gõ phải qua cùng một **analyzer** (chữ thường, dấu, đuôi từ).
+- Document và chữ tìm kiếm phải đi qua cùng một **analyzer** (chữ thường, dấu, đuôi từ). Không thì chúng không khớp nhau.
 - `text` để tìm theo từ, `keyword` để lọc chính xác, sắp xếp và đếm (15.7).
 - Document mới hiện ra sau một lần **refresh**, mặc định khoảng một giây. Vì vậy mới gọi là *gần* thời gian thực.
-- Không đổi được kiểu của field đã có. Tạo index mới, reindex, rồi chuyển **alias**. Ứng dụng luôn gọi qua alias.
+- Không đổi được kiểu của field về sau. Tạo index mới, chép hết sang, rồi chuyển **alias** sang đó. Vì vậy app nên luôn dùng alias, không dùng tên thật.
 - Dữ liệu thật nằm ở database, thay đổi được đẩy sang qua CDC hoặc outbox (15.17, 15.22). Lúc nào cũng phải dựng lại được index từ đầu.
 
 ### 41.6 Lỗi hay gặp
 
 | Lỗi | Hậu quả | Nên làm |
 | --- | --- | --- |
-| Chọn NoSQL "vì nó scale" | Phải tự viết lại JOIN và ràng buộc trong code | Chỉ ra query nào SQL không đáp ứng được |
+| Chọn NoSQL "vì nó scale được" | Phải tự viết lại join và ràng buộc trong code | Nói rõ câu query nào SQL không làm nổi |
 | Lấy ngày làm partition key | Mọi lượt ghi hôm nay dồn vào một partition | Key có nhiều giá trị, kèm ngày |
 | Mảng không giới hạn trong document | Cập nhật chậm, rồi chạm trần 16 MiB | Tách collection riêng, hoặc chia bucket |
 | Đọc Elasticsearch để quyết định về tiền hay tồn kho | Dữ liệu cũ, quyết định sai | Hỏi database chính |
 
-🎤 **"Sao không dùng MongoDB cho đặt vé?"** "Đặt vé cần luật trên nhiều dòng: một ghế một chủ, thanh toán phải khớp. Database quan hệ cho em ràng buộc và transaction để làm việc đó. Em sẽ dùng document store cho danh mục sản phẩm, nơi mỗi món có thuộc tính khác nhau và luôn được đọc nguyên khối."
+🎤 **"Sao không dùng MongoDB cho đặt chỗ?"** "Đặt chỗ có luật trải trên nhiều dòng: một ghế, một chủ, một khoản tiền khớp. SQL cho tôi ràng buộc và transaction để làm việc đó. Tôi sẽ dùng MongoDB cho danh mục sản phẩm, nơi mỗi sản phẩm có field khác nhau và luôn đọc nguyên cả cái."

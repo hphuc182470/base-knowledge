@@ -1,7 +1,7 @@
 ---
 number: 50
 title: "AWS cho người làm backend"
-core: "Không cần biết 200 dịch vụ. Cần biết ai được làm gì (IAM), cái gì gọi được cái gì (VPC), và dịch vụ nào làm thay việc cho mình."
+core: "Không cần biết cả 200 dịch vụ. Hãy biết ba điều: ai được làm gì (IAM), cái gì tới được cái gì (VPC), và dịch vụ nào đỡ việc cho bạn."
 ideas:
 - "Cấp **role** cho ứng dụng, không bao giờ dùng access key sống lâu."
 - "Database nằm ở subnet **private**. Chỉ load balancer là công khai."
@@ -11,7 +11,7 @@ quiz:
 - q: "Ứng dụng trên AWS truy cập S3 thế nào mà không cần mật khẩu?"
   a: "Nó chạy với một IAM role (instance profile của EC2, task role của ECS, Pod Identity hoặc IRSA của EKS, execution role của Lambda). SDK nhận thông tin đăng nhập tạm thời và tự làm mới."
 - q: "Security group hay network ACL?"
-  a: "Security group bảo vệ một tài nguyên và có nhớ trạng thái: request được phép thì câu trả lời cũng được phép. Network ACL bảo vệ cả subnet và không nhớ trạng thái: phải mở cả hai chiều. Phần lớn trường hợp dùng security group."
+  a: "Security group bảo vệ một tài nguyên, ví dụ một server hay một database. Request được vào thì câu trả lời được ra (stateful). Network ACL bảo vệ cả subnet, và phải cho phép cả hai chiều (stateless). Đa số trường hợp dùng security group."
 - q: "Visibility timeout của SQS là gì?"
   a: "Sau khi một consumer nhận message, trong khoảng đó consumer khác không thấy nó (mặc định 30 giây). Không xoá kịp thì message hiện lại. Hãy đặt dài hơn thời gian xử lý và làm handler idempotent."
 - q: "Khi nào Lambda không phải lựa chọn tốt?"

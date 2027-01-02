@@ -1,10 +1,10 @@
 ---
 number: 48
 title: "Lưu file, gợi ý tìm kiếm, lập lịch job"
-core: "Ba bài thiết kế ngắn rất hay gặp, và các mảnh của chúng sẽ được dùng lại trong bài lớn hơn."
+core: "Ba thiết kế ngắn. Rất hay được hỏi, và bạn sẽ dùng lại các phần của chúng trong bài lớn hơn."
 ideas:
 - "File đi **thẳng** từ client tới object storage. API của bạn chỉ cấp quyền và giữ metadata."
-- "Gợi ý tìm kiếm là một phép tra cứu: chuẩn bị sẵn kết quả tốt nhất cho từng tiền tố."
+- "Autocomplete chỉ là tra cứu. Gợi ý tốt nhất cho mỗi phần đầu đã được chuẩn bị trước khi bạn gõ."
 - "Bộ lập lịch job là một bảng, một khoá có hạn, và các worker có thể chết bất cứ lúc nào."
 - "Worker đã mất khoá thì không được phép hoàn tất job: kiểm tra **fencing token** khi ghi."
 quiz:

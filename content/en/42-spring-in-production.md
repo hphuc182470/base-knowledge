@@ -1,21 +1,21 @@
 ---
 number: 42
 title: "Spring in production"
-core: "The code is the easy half. The other half is validation, clear errors, timeouts, caches that expire, and jobs that do not run twice."
+core: "Writing the code is the easy half. The other half: check the input, give clear errors, set timeouts, and make sure a job does not run twice."
 ideas:
-- "Every call to another system needs a connect timeout **and** a read timeout."
-- "One `@RestControllerAdvice` turns exceptions into the same error format for the whole API."
-- "`@Cacheable` and `@Scheduled` have traps that only show when you run more than one instance."
-- "With virtual threads, ordinary blocking code is enough for most services. WebFlux is for streaming and backpressure."
+- "Every call to another system needs two timeouts: one to connect **and** one to wait for the answer (read)."
+- "One class with `@RestControllerAdvice` gives the whole API the same error format."
+- "`@Cacheable` and `@Scheduled` have traps. You see them only when more than one copy of your app is running."
+- "With virtual threads, normal code is fast enough for most services. Use WebFlux for streams of data and backpressure."
 quiz:
 - q: "In which order does Spring Boot read configuration?"
   a: "From weak to strong: `application.yml` inside the jar, the profile file, files outside the jar, environment variables, Java system properties, command line arguments. The later one wins."
 - q: "An app with 3 instances sends the same report three times. Why, and how do you fix it?"
   a: "`@Scheduled` runs in every instance. Use a shared lock (ShedLock), a Kubernetes CronJob, or a job table with `FOR UPDATE SKIP LOCKED`. Also make the job idempotent, because a lock can expire."
 - q: "Why must every outgoing call have a timeout?"
-  a: "Without one, a slow partner holds your threads and connections until your own service stops answering. The failure spreads."
+  a: "Without one, a slow partner holds your threads and connections, until your own service stops too. So the failure spreads."
 - q: "When is WebFlux worth it?"
-  a: "When you stream data, need backpressure, or the whole path is already non-blocking. For ordinary request–response with a JDBC database, MVC with virtual threads is simpler and scales well."
+  a: "When data flows all the time, when you need backpressure, or when nothing on the way blocks. For a normal API with a JDBC database, MVC with virtual threads is simpler and fast enough."
 sources:
 - title: 'Spring Framework: Error Responses'
   url: https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html
@@ -71,7 +71,7 @@ class ApiErrors extends ResponseEntityExceptionHandler {       // handles Spring
 }
 ```
 
-- Validation annotations check the **shape** of the input. Business rules ("the seat is free") belong in the service, and the last guard is a database constraint.
+- These annotations check the **form** of the input (is it empty? too long?). Business rules ("is the seat free?") belong in the service. And the last guard is a rule in the database.
 - For a nested object, put `@Valid` on the field too, or its content is not checked.
 - Never send stack traces or SQL to the client.
 - ⚠️ A handler for `Exception` also catches `AccessDeniedException` thrown by `@PreAuthorize`, so the client gets 500 instead of 403. Add a handler that rethrows it, and Spring Security will answer correctly.
@@ -93,7 +93,7 @@ public record BookingProperties(
         @NotNull Duration paymentTimeout) {}
 ```
 
-- Settings in one typed object are checked **at startup**. A wrong value stops the deploy instead of failing at 2 a.m.
+- All settings are in one object and are checked **when the app starts**. A wrong value stops the deploy. That is better than an error at 2 a.m.
 - Do not put secrets in Git, not even in a "private" repository. Take them from Vault, AWS Secrets Manager or Kubernetes Secrets (32.5).
 - Use profiles for **environments** (`prod`, `test`), not for business features.
 
@@ -110,7 +110,7 @@ RestClient paymentClient(RestClient.Builder builder) {
 ```
 
 1. **Timeout** first. Set both connect and read.
-2. **Retry** only errors that may pass, only for safe or idempotent calls, with backoff and jitter (15.14).
+2. **Retry** only errors that can go away, and only calls that you may safely do twice. Wait longer each time, plus a random bit (15.14).
 3. **Circuit breaker** when the other side is down for longer (15.13).
 4. Add up the worst case: 3 attempts × 3 seconds = 9 seconds, which is longer than most gateways wait.
 5. Never call it inside a database transaction: the connection is held the whole time (9.13).
@@ -129,8 +129,8 @@ public void update(Airport airport) { repository.save(airport); }
 | --- | --- |
 | A call inside the same class is not cached | Move the method to another bean (9.1) |
 | The default in-memory map never expires and has no limit | Use Caffeine or Redis with a TTL and a maximum size |
-| Every instance has its own local cache | Accept a short TTL, or use Redis |
-| Returning a mutable object from a local cache | Another caller may change it. Return records |
+| Every copy of the app has its own cache | Use a short TTL and accept small differences, or use Redis |
+| You return an object that can be changed | Somebody else can change what is in your cache. Return records |
 | `@CacheEvict` runs before the transaction commits | Another request can put the old value back. Evict after the commit (9.13) |
 | Many threads load the same key together | `sync = true` limits it to one **per instance** if the cache supports it (14.5) |
 
@@ -147,7 +147,7 @@ public void releaseExpiredSeats() {
 ```
 
 - ShedLock makes sure at most one instance runs the job at a time. The others **skip** the run, they do not wait.
-- `lockAtMostFor` frees the lock if the machine dies. Make it longer than the job normally takes: if the job runs past it, a second copy may start. So the job must be **idempotent** anyway.
+- `lockAtMostFor` opens the lock when the machine dies. Make it longer than the job normally needs. If the job takes even longer, a second copy can start. So the job must be **idempotent** anyway.
 - Write down the time zone in `cron`.
 
 ### 42.6 Large batch jobs
@@ -173,7 +173,7 @@ fails at row 3,200,500? → start again from the last committed chunk, not from 
 | Backpressure, streaming | Limited | Built in |
 | Debugging | Normal stack traces | Harder |
 
-⚠️ Never block inside WebFlux (`Thread.sleep`, JDBC, `.block()`): a few event-loop threads serve everybody, so one blocked thread stops many users. With virtual threads the limit moves to the **connection pool**, so still cap calls to weak partners (4.11).
+⚠️ Never block inside WebFlux (`Thread.sleep`, JDBC, `.block()`). Only a few threads serve everybody there, so one blocked thread stops many users. And with virtual threads, the narrow point is the **connection pool**. So still limit the calls to weak partners (4.11).
 
 ### 42.8 Actuator
 

@@ -1,23 +1,23 @@
 ---
 number: 15
 title: Microservice, REST, Saga, Resilience, Observability, CDC
-core: "Once services are split, every function call becomes a network call that can be slow, lost or repeated. Most patterns here exist to live with those three facts."
+core: "When you split an app into services, a simple method call becomes a call over the network. It can be slow, get lost, or come twice. Almost every pattern in this chapter exists because of these three problems."
 ideas:
-- "Every outbound call needs a **timeout**, retries with **backoff + jitter**, and a **circuit breaker**. Only retry what is idempotent."
-- "A **Saga** replaces a distributed transaction with a chain of local steps, each with a compensating step. A Saga **has no isolation**."
-- "The **Outbox** solves writing to the DB and publishing an event together; the **Inbox** solves receiving duplicates."
-- "Observe with three signals: **metrics** say something is wrong, **traces** show where, **logs** say why."
+- "Every call to another system needs a **timeout**, a retry that **waits longer each time (backoff + jitter)**, and a **circuit breaker**. Retry only what you may safely do twice."
+- "A **Saga** replaces one big transaction with many small steps. Each step has an undo step. But a Saga **has no isolation**: others can see the half-finished work."
+- "The **Outbox** saves the data and the event together. The **Inbox** throws away messages that come twice."
+- "Three signals: **metrics** tell you something is wrong, **traces** tell you where, **logs** tell you why."
 quiz:
 - q: "Choreography or Orchestration?"
-  a: "Choreography for short flows with few services. Orchestration for flows with many steps and branches that need central tracking."
+  a: "Choreography: a short flow with few services. Orchestration: many steps and branches, and you want to see the whole flow in one place."
 - q: "Why an outbox instead of saving to the DB and then sending to Kafka?"
-  a: "The two systems share no transaction. Dying between the steps loses the event or creates a ghost event. An outbox writes both in one DB transaction."
+  a: "The database and Kafka do not share a transaction. If the app dies between the two, the event is lost, or there is an event for something that never happened. An outbox writes both in one DB transaction."
 - q: "With an outbox, are duplicates gone?"
-  a: "No. The relay can send and then die before marking the row, so it sends again. Consumers must still be idempotent."
+  a: "No. The relay can send the event, die before it writes \"sent\", and send it again. The consumer must still be idempotent."
 - q: "Should a liveness probe check the DB?"
-  a: "No. A slow DB would make every pod restart at once. Checking the DB belongs in readiness, and even there think twice."
+  a: "No. If the DB is slow, all pods would restart at the same time. Checking the DB belongs in readiness, and even there, think twice."
 - q: "What does retrying without jitter cause?"
-  a: "Clients that failed together retry together, producing waves of load that keep the service from recovering."
+  a: "All clients failed at the same time, so they all try again at the same time. The service gets wave after wave and cannot recover."
 sources:
 - title: 'Microsoft: Saga pattern'
   url: https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
@@ -37,33 +37,33 @@ sources:
 
 **How to split services:**
 
-- By **DDD Bounded Context** (business boundaries).
-- **High cohesion** (tight inside) / **low coupling** (loose outside).
-- **Data ownership:** each service **owns its own DB**; others must **go through its API**.
+- By **business area** (in DDD: a **Bounded Context**).
+- What belongs together stays together (**high cohesion**). Services know little about each other (**low coupling**).
+- **Each service has its own database.** Everybody else must **ask through its API**.
 
 **Common mistakes:**
 
-- Splitting **by technical layer** (`UserService`, `ValidationService`…).
-- Splitting **too small** (nano-services).
-- **A hidden shared database**: coupling at the data layer.
+- Splitting **by technical job** (`UserService`, `ValidationService`…).
+- Making the services **too small** (nano-services).
+- **Two services secretly use the same database.** Then they are not really separate.
 
-**A shared DB/Redis does more harm than breaking ownership:**
+**What goes wrong when services share a DB or Redis:**
 
-1. **Noisy neighbour:** one bad service hogs the connection pool/locks → the others slow down.
-2. **Schema migrations need coordination** → you lose **independent deploys**.
-3. The temptation of **ACID across services** (hidden coupling; splitting later is painful, and only then do you need a Saga).
-4. **No independent scaling**, and no freedom to choose the right technology (**polyglot persistence**).
-5. **Security:** one shared credential → if it leaks, so does the `payments` table.
-6. **Backup / retention / compliance** cannot be separated by sensitivity.
-7. **Cross-eviction in a shared Redis:** one service's important keys are pushed out by another's pressure.
-8. **Heavy testing / CI-CD:** Testcontainers must know other services' schemas.
-   → **A shared DB rebuilds the monolith at the data layer.**
+1. **One bad service slows down all the others** (noisy neighbour): it takes the connections and the locks.
+2. To change a table, you must ask every team. So you can **no longer deploy alone**.
+3. It is tempting to write **one ACID transaction over several services**. Later, when you want to split, this hurts, and only then do you learn that you need a Saga.
+4. You cannot **make one service bigger alone**, or choose the best database for each one (**polyglot persistence**).
+5. **Security:** everybody uses the same password. If it gets out, the table `payments` is open too.
+6. Secret data and normal data get the **same backup and the same rules**.
+7. **In a shared Redis, one service can push out the keys of another** when the memory is full.
+8. **Tests get heavy:** you need the tables of other services too.
+   → **With a shared DB you have built a monolith again, only in the database.**
 
-**No FK across DBs:** `payments.booking_id` is only a **logical reference**. To JOIN, **call the API + merge in a BFF/read model**; accept the risk of **orphan references** and protect against them with events/code.
+**No foreign key between two databases.** `payments.booking_id` is only a number that you trust. To join the data, **call the API and put it together** in a BFF or a read model. The booking may be gone while the payment is still there (an **orphan**). Your code and your events must take care of that.
 
 ### 15.2 REST API
 
-**Resources are nouns:**
+**A URL names a thing (a noun):**
 
 ```
 GET    /orders          → list
@@ -81,15 +81,15 @@ GET    /orders/{id}/items   → nested for a relationship
 
 | Way | Pros / cons |
 | --- | --- |
-| **URI** (`/v1/orders`) | Easy to route/audit, common in banking |
-| **Header** | Clean URLs but harder to test |
-| **Query param** | Easy to get wrong |
+| **URI** (`/v1/orders`) | Easy to see and to route. Banks often use it |
+| **Header** | Clean URLs, but harder to test |
+| **Query param** | People forget it easily |
 
-**Idempotency:** GET/PUT/DELETE are idempotent by nature (many calls = the effect of one). **POST is not**, and **PATCH is not guaranteed to be** either (e.g. "add 1") → use an **`Idempotency-Key`** (a UUID from the client): the server stores the key + result, and a repeated key **returns the old result**. A `UNIQUE` constraint in the DB is the last line of defence.
+**Idempotency:** you may call GET, PUT and DELETE many times, and the result is the same as calling once. **POST is different**: two calls make two things. **PATCH** can be different too (for example "add 1"). So the client sends an **`Idempotency-Key`** (a UUID). The server stores the key with the result. If the key comes again, it **returns the old result**. A `UNIQUE` rule in the DB is the last guard.
 
 **Errors:**
 
-- Use **HTTP statuses for what they mean:** 400 (bad request), 401 (not authenticated), 403 (not allowed), 404, 409 (conflict), 422 (invalid for the business), 500.
+- Use **the right HTTP status:** 400 (bad request), 401 (who are you?), 403 (you may not), 404 (not found), 409 (conflict), 422 (I understand, but the business says no), 500 (our mistake).
 - ❌ **Never** return `200` with `success:false`.
 - The body follows **RFC 9457** (Problem Details, which replaced RFC 7807 in 2023), `Content-Type: application/problem+json`:
 
@@ -102,102 +102,102 @@ GET    /orders/{id}/items   → nested for a relationship
 | | Offset | Cursor |
 | --- | --- | --- |
 | Form | `?offset=100&limit=20` | `?cursor=<token>&limit=20` |
-| Pros | Simple | **Stable**, fast with large data/high traffic |
-| Cons | **Shifts** when data changes (rows added/removed midway), **slow at large offsets** | Cannot jump to an arbitrary page |
+| Good | Simple | **Nothing jumps around**, and it stays fast with a lot of data |
+| Bad | If rows are added or deleted, you see some twice or miss some. **Slow on far pages** | You cannot jump to page 50 |
 
-- Always have a **default and a maximum** `limit`.
+- Always set a **default and a maximum** for `limit`.
 
 ### 15.3 Sync vs Async
 
-- **Sync (REST):** when you need the **result now**; but it brings **coupling in time**, and **cascading failures** without a circuit breaker.
-- **Async (Kafka):** **decouples** time & availability.
-  - **Event Notification:** the event **carries only an ID**; the consumer **calls back** for the data (small messages, one more call).
-  - **Event-Carried State Transfer:** the event **carries all the data** (fewer calls; you must manage **schema evolution**).
+- **Sync (REST):** when you need the answer **now**. But both sides must be up at the same time. And if one is slow, **the trouble spreads** to all who wait for it, unless you have a circuit breaker.
+- **Async (Kafka):** the other side can be slow or even down. It reads the message later.
+  - **Event Notification:** the event has **only an id**. The reader **calls you back** for the data. Small message, one more call.
+  - **Event-Carried State Transfer:** the event **has all the data**. Fewer calls, but you must be careful when you **change its schema**.
 
 ### 15.4 Data consistency: Saga, Outbox, Eventual Consistency
 
-#### 15.4.1 The problem: no single ACID transaction across services
+#### 15.4.1 The problem: services cannot share one transaction
 
-Each microservice has its **own database**, so you cannot open one `BEGIN ... COMMIT` around Order, Seat and Payment. Two-phase commit (**2PC / XA**) exists, but it holds locks across services, is slow, and if one side does not answer the whole group hangs. So distributed systems usually use a **Saga**.
+Every service has its **own database**. So you cannot put Order, Seat and Payment into one `BEGIN ... COMMIT`. There is a way to commit several databases together, two-phase commit (**2PC / XA**). But it holds locks in all of them, it is slow, and if one side does not answer, everybody waits. So people usually use a **Saga**.
 
-> **Saga** = a chain of **local transactions**. Each step **commits** in its own service's database. If a later step fails, the Saga runs **compensating transactions** to undo, in business terms, the steps already committed.
+> **Saga** = a chain of **small transactions**. Each step **commits** in its own service. If a later step fails, the Saga runs an **undo step (compensating transaction)** for every step that was already done.
 
-💡 **A Saga has only ACD; the I is missing.** Each local transaction is still Atomic, Consistent and Durable on its own. But there is **no Isolation across the whole saga**: data from a committed step is immediately visible to others while the saga is unfinished. All of section **15.4c** (race conditions in a Saga) follows directly from this.
+💡 **A Saga has A, C and D, but no I.** Each small step is a real transaction. But there is **no Isolation for the whole chain**: as soon as one step commits, everybody can see it, although the Saga is not finished. All the problems in section **15.4c** come from this.
 
-🧪 **Ticket booking example** (used throughout):
+🧪 **Our example: booking a ticket** (we use it in the whole section):
 
-| Step | Local transaction committed | Compensating transaction if a later step fails |
+| Step | What is saved | How to undo it if a later step fails |
 | --- | --- | --- |
 | 1. Order | Create the order as `PENDING` | `CancelOrder` |
 | 2. Seat | `ReserveSeat` (seat `AVAILABLE` → `RESERVED`) | `ReleaseSeat` |
 | 3. Payment | `ChargePayment` (charge 150,000 VND) | `RefundPayment` |
 | 4. Order | `ConfirmOrder` (`CONFIRMED`) | No later step |
 
-#### 15.4.2 Three kinds of transaction in a Saga (they decide the step order)
+#### 15.4.2 Three kinds of steps (they decide the order)
 
 | Kind | Meaning | Example |
 | --- | --- | --- |
-| **Compensable transaction** | Can be undone by a compensating transaction | `ReserveSeat`, `CreateOrder` |
-| **Pivot transaction** | The point of no return: once it commits, the saga must run to the end (go/no-go) | `ChargePayment` |
-| **Retriable transaction** | Comes after the pivot, **can be retried until it succeeds**, needs no compensation | `ConfirmOrder`, sending email, issuing tickets |
+| **Compensable transaction** | You can undo it | `ReserveSeat`, `CreateOrder` |
+| **Pivot transaction** | The point of no return. After it, the Saga must go on to the end | `ChargePayment` |
+| **Retriable transaction** | Comes after the pivot. You **try it again until it works**. No undo needed | `ConfirmOrder`, sending the email, making the ticket |
 
-✅ **Ordering rule:** compensable steps (contended, easy to undo) go **first** → pivot → retriable steps (cannot be undone) go **last**.
+✅ **The order:** steps you can undo come **first**. Then the pivot. Steps you cannot undo come **last**.
 
 #### 15.4.3 Two styles of Saga: Choreography and Orchestration
 
-**Choreography**: each service **listens for events** and **publishes the next event** itself (through Kafka). Nobody coordinates.
+**Choreography** works like dancers who know their steps. Each service **hears an event**, does its part, and **sends the next event** (through Kafka). Nobody is the boss.
 
-- ✅ No **SPOF**, **loose coupling**: adding Notification only takes **one more consumer**, with no change to Payment.
-- ❌ Hard to see the **whole flow** (logic is scattered across services); hard to test and debug; a risk of **cyclic dependencies** between topics.
-- 💡 You need a **saga log / tracking service** just for observation (it controls nothing).
+- ✅ No single point that can stop everything (**SPOF**). Services know little about each other. Want to add Notification? Just **add one consumer**. Payment does not change.
+- ❌ Nobody can see the **whole flow**, because it is spread over many services. It is hard to test and to debug. And topics can start to run in a **circle**.
+- 💡 So add a small service that only **writes down what happened** (a saga log). It gives no orders.
 
-**Orchestration**: an **orchestrator** calls each step and decides the **next step or compensation**. It stores the **saga state** in **its own database** (not just a cache, because **durability** is needed) and **writes the state before calling the next step**, so it can resume after a crash midway.
+**Orchestration** works like an orchestra with a conductor. The **orchestrator** calls each step and decides what comes next, or what to undo. It keeps the **state of the Saga** in **its own database** (a cache is not safe enough). It **writes down the state before each call**, so after a crash it knows where to go on.
 
-- ✅ Logic is **in one place**, easy to audit, easy to test.
-- ❌ One more service to operate; a new step (e.g. Notification) means **changing the orchestrator**; stuffing business logic into it creates a **God object** (an orchestrator should only coordinate; business rules stay in each service).
+- ✅ The logic is **in one place**. Easy to follow, easy to test.
+- ❌ One more service to run. A new step means **changing the orchestrator**. And it must not learn all the business rules, or it becomes a **God object**. It should only lead. The rules stay in each service.
 
 | | Choreography | Orchestration |
 | --- | --- | --- |
 | Who decides the next step | Each service itself | The orchestrator |
-| Coupling | Low (through events) | Higher (the orchestrator knows its services) |
+| Do they know each other? | Little (only events) | More (the orchestrator knows all services) |
 | Seeing the whole flow | Hard | Easy |
-| Adding a step | Add a consumer, existing services unchanged | Change the orchestrator |
-| Good for | **Simple flows, few services** (2–4 steps), or just publishing an event to many listeners | **Complex flows, many steps/conditional branches**, central tracking and error handling |
+| To add a step | Add a consumer. Nothing else changes | Change the orchestrator |
+| Good for | **Simple flows with few services** (2–4 steps), or one event for many listeners | **Long flows with many steps and branches**, when you want to see everything in one place |
 
-**A design you might come up with yourself**, "A produces to topic A, B consumes it and produces to B's state topic, A consumes that", is exactly **standard Choreography**.
+Maybe you already thought of this: "A sends to topic A. B reads it and sends to topic B. A reads that." This is exactly **Choreography**.
 
-#### 15.4.4 Compensation (compensating transaction)
+#### 15.4.4 The undo step (compensation)
 
-- Runs in **reverse order (LIFO)** of the committed steps.
-- Is a **reverse business action** (refund, cancel order, release seat), **not a rollback** of the database.
-- Compensation **can fail too** → **retry with exponential backoff** → if it still fails, push to a **Dead Letter Queue (DLQ)** and alert a person. You need a **dashboard for stuck sagas**.
-- Compensation must be **idempotent** (running twice = running once) and **retryable** (safe to run any number of times).
-- You need a **timeout for each step**. The risk of a timeout: compensating a step that is in fact still running → handled in **Case 5** (15.4c).
+- Undo in the **opposite order**: the last step first (LIFO).
+- It is a **new business action** (give the money back, cancel the order, free the seat). It is **not a database rollback**.
+- **The undo can fail too.** Try again, and wait longer each time. Still not working? Put it in a **Dead Letter Queue (DLQ)** and call a person. You need a **screen that shows Sagas that are stuck**.
+- It must be **idempotent**: doing it twice gives the same result as doing it once.
+- **Every step needs a timeout.** But be careful: you undo a step because it was slow, and then it finishes after all. See **Case 5** (15.4c).
 
 #### 15.4.5 Outbox, delivery semantics, eventual consistency
 
-- **Dual write problem:** writing the database and then `kafka.send()` are **two operations that are not atomic together**. The database commits, the app dies → **the event is lost**. The solution is the **Transactional Outbox** (see **Case 4**, diagram **15.12**).
-- **Delivery semantics:** a message broker only guarantees **at-least-once** (it may deliver twice). At the business level we reach **effectively-once** with an **idempotent consumer** (see **Case 3**). Pure "exactly-once" between services practically does not exist.
-- **Eventual consistency:** the services' data becomes consistent **after some time**, not immediately. The UI needs an intermediate state such as **"Processing…"**.
-- **Saga in Booking:** reserve resource → initiate payment → success: confirm; failure: compensation (release seat). With Choreography, the diagram has **no separate "box"** for the Saga: the logic lives in the two consumers.
+- **Dual write problem:** you save to the database, then you call `kafka.send()`. These are **two separate things**. The app dies in between, and **the event is lost**. The answer is the **Transactional Outbox** (**Case 4**, picture in **15.12**).
+- **How often does a message come?** Kafka promises only **at least once**, so sometimes twice. We make the work **idempotent** (**Case 3**), and then it has the effect of once (**effectively-once**). A real "exactly once" between services does not exist.
+- **Eventual consistency:** the services do not agree at every moment, but **after a short time** they do. So the screen needs a word for the time in between, such as **"Processing…"**.
+- **The Saga when you book:** hold the seat, start the payment. It worked? Confirm. It failed? Free the seat. With Choreography there is **no box called "Saga"** in your picture. The logic is inside the two consumers.
 
-### 15.4b Choosing Orchestration or Choreography when you present
+### 15.4b Orchestration or Choreography: what to say in the interview
 
-🎤 Choose **Choreography** when the flow is short and linear and you want to show **decoupling** (Booking ↔ Payment is a neat example). Choose **Orchestration** when there are many steps and branches and you need to see the state of the whole flow in one place. **What matters is stating the reason** for your choice.
+🎤 "This flow is short, Booking and Payment, so I choose **Choreography**. The services stay separate. If there were many steps and branches, I would choose **Orchestration**, to see the whole flow in one place." **The reason is more important than the choice.**
 
 *(Note: in the original this section was titled "Distributed lock & at the boundary", but its content is about Orchestration vs Choreography; the title has been corrected.)*
 
-### 15.4c Race conditions in a Saga (8 common cases, each with the most widely used solution)
+### 15.4c Race conditions in a Saga (8 common cases, one good solution for each)
 
-**In one sentence:** a race condition in a Saga is when the result is right or wrong depending on the **interleaving** of commits, messages and requests. Each step is a committed local transaction. The next step only runs when a message arrives. Between two commits, the data is already visible while the business outcome is not final.
+**In one sentence:** the result is right or wrong depending on **who comes first**. Each step of a Saga is saved at once. The next step runs only when a message arrives. In between, everybody can already see the data, although nothing is final.
 
-💡 In Java, a race is two threads slipping in between the **read** and the **write** of a shared variable (`count++`). In a Saga, the "two threads" are **two sagas** (or a saga and a job, or a message delivered twice), and the "shared variable" is a seat, a balance, or an order's status. The race window is **much longer**, because it spans a message queue.
+💡 You know this from Java: two threads do `count++`, and one comes in between the **read** and the **write** of the other. In a Saga, the "threads" are **two Sagas** (or a Saga and a job, or one message that comes twice). The "variable" is a seat, some money, or the status of an order. And the gap is **much longer**, because a message has to travel.
 
-✅ **The rule for this section:** each case keeps only **one** solution, the **most common and most recommended** in practice. Alternatives are left out so you do not have to hesitate.
+✅ **In this section each case has only one solution:** the one that **most people use**. So you do not have to choose.
 
-#### The setting used throughout
+#### Our story
 
-There is **exactly 1 seat left, A1**, priced at **150,000 VND**. Two customers, **An** and **Binh**, both press book. A Seat has three statuses: `AVAILABLE` → `RESERVED(holder=sagaId)` → `CONFIRMED`.
+There is **exactly 1 seat left: A1**. It costs **150,000 VND**. Two customers, **An** and **Binh**, both press "Book". A seat can be `AVAILABLE`, then `RESERVED(holder=sagaId)`, then `CONFIRMED`.
 
 ```
  Order          Seat            Payment          Order
@@ -209,31 +209,31 @@ There is **exactly 1 seat left, A1**, priced at **150,000 VND**. Two customers, 
            yet the saga may still fail and run compensation
 ```
 
-#### The 8 cases at a glance (one solution each)
+#### All 8 cases at a glance
 
 | # | Race condition | The one solution | Where it is stopped |
 | - | --- | --- | --- |
-| 1 | **Duplicate request** from the client (double click, retry) creates 2 sagas | **Idempotency-Key** + `UNIQUE` constraint | The API of the service that starts the saga |
-| 2 | **Lost update / oversell** (2 sagas both read 1 seat left) | **Conditional UPDATE** (`WHERE status = 'AVAILABLE'`) | Seat's database |
-| 3 | **Duplicate message** (at-least-once delivers twice) | **Idempotent Consumer** with an **Inbox table** | Consumer |
-| 4 | **Dual write** (DB commits but the message is lost) | **Transactional Outbox** + **Debezium** | Producer |
-| 5 | **Out-of-order / late reply** (Cancel arrives before Reserve, success arrives after the timeout) | **State machine guard** (conditional UPDATE by status) | Every handler |
-| 6 | **Business dirty read** (acting on data from an unfinished saga) | **Semantic Lock** (status `PENDING`/`RESERVED`, act only when `CONFIRMED`) | Every reader/job |
-| 7 | **Late compensation** (`Release` arrives after the seat belongs to another saga) | **Owner-conditioned compensation** (`WHERE holder = :sagaId`) | The compensation handler |
-| 8 | **Concurrent commands on the same aggregate** (the user cancels just as Payment succeeds) | **Optimistic Locking** (`@Version`) | Aggregate (Order) |
+| 1 | **The client sends the request twice** (double click, retry), and you get 2 Sagas | **Idempotency-Key** + `UNIQUE` | The API of the first service |
+| 2 | **One seat is sold twice** (2 Sagas both read "1 left") | **Conditional UPDATE** (`WHERE status = 'AVAILABLE'`) | The database of Seat |
+| 3 | **A message comes twice** (at-least-once) | **Idempotent Consumer** with an **Inbox table** | The consumer |
+| 4 | **Saved in the DB, but the message is lost** (dual write) | **Transactional Outbox** + **Debezium** | The producer |
+| 5 | **Messages come in the wrong order, or too late** (Cancel before Reserve, "paid" after the timeout) | **State machine guard** (UPDATE only if the status allows it) | Every handler |
+| 6 | **Somebody uses data of a Saga that is not finished** | **Semantic Lock** (act only when `CONFIRMED`, not when `PENDING`/`RESERVED`) | Every reader and job |
+| 7 | **The undo comes too late** (`Release` arrives when the seat already belongs to somebody else) | **Check the owner** (`WHERE holder = :sagaId`) | The undo handler |
+| 8 | **Two commands for one order at the same time** (the user cancels while the payment arrives) | **Optimistic Locking** (`@Version`) | The Order |
 
 ---
 
-#### Case 1: Duplicate request from the client
+#### Case 1: The client sends the request twice
 
-**Situation:** An presses "Book" twice, or the mobile app times out and **retries**. Two identical `POST /bookings` requests arrive. Without protection, the system creates **two orders and two sagas**, holding seats and charging twice.
+**What happens:** An presses "Book" twice. Or the app gets no answer and **tries again**. Two identical `POST /bookings` arrive. Without protection you get **two orders and two Sagas**, and An pays twice.
 
 ```
  t1  POST /bookings (1st)   ──▶ creates order #1, starts saga #1
  t2  POST /bookings (2nd, retry)   ──▶ creates order #2, starts saga #2  ← 2 sagas for 1 intention
 ```
 
-✅ **Solution: an Idempotency-Key.** The client generates a UUID for each booking intention and sends it in the `Idempotency-Key` header. The server stores the key in a table with a **`PRIMARY KEY`/`UNIQUE`** constraint **in the same transaction** that creates the order. The second request inserts the same key → 0 rows → the **stored response** is returned.
+✅ **Solution: an Idempotency-Key.** For each booking, the client creates a UUID and sends it in the header `Idempotency-Key`. The server saves the key in a table with a **`PRIMARY KEY`/`UNIQUE`** rule, **in the same transaction** as the order. The second request tries to save the same key and changes 0 rows. So it gets **the saved answer**.
 
 ```java
 @Transactional
@@ -251,15 +251,15 @@ public BookingResponse create(String idempotencyKey, CreateBooking req) {
 
 ⚠️ **Notes:**
 
-- Why a **database UNIQUE constraint** rather than check-then-insert or Redis `SETNX`: when two requests arrive **at the same moment**, check-then-insert still races (TOCTOU). `UNIQUE` is atomic and sits **in the same transaction** as writing the order.
-- The same `Idempotency-Key` with a **different payload** → return `422`. The first request is **still in progress** → return `409`, or `202` with an "in progress" status.
-- Keys need a **TTL/cleanup** (for example 24–48 hours).
+- **Why a `UNIQUE` rule, and not "look first, then insert", or Redis `SETNX`?** Two requests can come **at the same moment**, and both see "not there". `UNIQUE` is one single step, and it is **in the same transaction** as the order.
+- Same `Idempotency-Key`, **different content**: answer `422`. The first request is **still running**: answer `409`, or `202` with "in progress".
+- Delete old keys after some time (for example 24–48 hours).
 
 ---
 
-#### Case 2: Lost update / oversell (two sagas fight for the last seat)
+#### Case 2: One seat is sold twice
 
-**Situation:** the Seat Service **reads into the application and then writes back**:
+**What happens:** the Seat Service **reads the seat, decides in Java, and then writes**:
 
 ```java
 // ❌ read-then-write: TOCTOU
@@ -270,7 +270,7 @@ seat.setHolder(sagaId);
 repo.save(seat);
 ```
 
-`findById` and `save` are in one transaction, but **the transactions of two sagas can still interleave**. With `READ COMMITTED`, An and Binh both read `AVAILABLE` before either has written.
+`findById` and `save` are in one transaction. But **two transactions can still run at the same time**. With `READ COMMITTED`, An and Binh both read `AVAILABLE` before one of them has written.
 
 ```
  t1  An      reads A1 = AVAILABLE
@@ -280,7 +280,7 @@ repo.save(seat);
  t5     Payment charges An; t6 Payment charges Binh     → 1 seat, 2 charges
 ```
 
-✅ **Solution: a Conditional UPDATE** (an atomic check-and-set in **one SQL statement**). Checking the condition and writing happen **atomically** in the database.
+✅ **Solution: a conditional UPDATE.** Ask and write in **one SQL statement**. Nobody can come in between.
 
 ```sql
 UPDATE seat
@@ -302,17 +302,17 @@ if (seatRepo.reserveIfAvailable("A1", cmd.sagaId()) == 0) {
 }
 ```
 
-💡 **Why it is correct:** when two `UPDATE`s hit the same row at once, **the second waits for the row lock**; after the first commits, it **re-evaluates** the `WHERE` and sees that `status` is no longer `AVAILABLE` → **0 rows affected**. The losing saga gets `0` and ends as `SOLD_OUT` at once, **before** calling Payment. (This is `READ COMMITTED`. At `REPEATABLE READ`, PostgreSQL raises error `40001` instead of returning 0 rows, so you must retry.)
+💡 **Why it works:** two `UPDATE`s want the same row, so **the second one waits**. When the first has committed, the database **checks the `WHERE` again**. The `status` is not `AVAILABLE` any more, so **0 rows** change. The losing Saga gets `0` and stops with `SOLD_OUT`, **before** anybody pays. (This is `READ COMMITTED`. At `REPEATABLE READ`, PostgreSQL gives error `40001` instead, and you must try again.)
 
-⚠️ **Note:** always check **rows affected**. For **several seats in one booking** (multi-seat), run several `UPDATE`s in **one transaction** and roll back if any returns `0`.
+⚠️ **Always look at how many rows changed.** Several seats in one booking? Put all `UPDATE`s in **one transaction**. If one of them returns `0`, roll back everything.
 
 ---
 
-#### Case 3: Duplicate message (at-least-once delivers twice)
+#### Case 3: A message comes twice
 
-**Situation:** Kafka delivers **at-least-once**. The consumer finishes `ReserveSeat` but crashes **before committing the offset** (or a rebalance happens) → the message is delivered again. If the consumer does not notice, the second run may repeat the side effect (charge again, send the email again).
+**What happens:** the consumer finishes `ReserveSeat` and dies **before it commits the offset** (or there is a rebalance). Kafka sends the message again. If the consumer does not notice, it does the work again: a second payment, a second email.
 
-✅ **Solution: an Idempotent Consumer with an Inbox table.** Write the `messageId` to an **inbox** table (`PRIMARY KEY`) **in the same local transaction** as the business change. The second delivery hits the existing key → skip it.
+✅ **Solution: an Inbox table.** Save the `messageId` in the table **inbox** (`PRIMARY KEY`), **in the same transaction** as the real work. When the message comes again, the id is already there. Skip it.
 
 ```sql
 CREATE TABLE inbox (
@@ -334,22 +334,22 @@ public void on(ReserveSeat cmd) {
 
 ⚠️ **Notes:**
 
-- The inbox insert and the business change **must be in one transaction**. If they are separate, a crash in between breaks idempotency.
-- **Idempotency does not pick the winner** between two customers (An and Binh have different `sagaId`s, and both messages are valid). That is the job of **Case 2**.
-- The inbox needs time-based **cleanup/retention** (for example 7 days).
-- The result: **at-least-once delivery + idempotent consumer = effectively-once**.
+- The inbox and the real work **must be in one transaction**. If not, a crash in between breaks it.
+- **The inbox does not choose between two customers.** An and Binh have different `sagaId`s, and both messages are fine. That is **Case 2**.
+- Delete old rows after some time (for example 7 days).
+- **The message comes at least once + the consumer skips doubles = the effect of exactly once.**
 
 ---
 
-#### Case 4: Dual write (the DB commits but the message is lost)
+#### Case 4: Saved in the DB, but the message is lost
 
-**Situation:** the Seat Service commits `RESERVED` to the database and then calls `kafka.send(SeatReserved)`. The app dies **between the two** → the seat is `RESERVED` but **Payment never receives the message**. The saga hangs and the seat is held for nothing. The other way round, sending first and then failing to commit → a message about a change that **never happened**.
+**What happens:** the Seat Service saves `RESERVED`. Then it calls `kafka.send(SeatReserved)`. The app dies **between the two**. The seat is `RESERVED`, but **Payment never hears about it**. The Saga hangs, and nobody can buy the seat. The other way round is bad too: you send first, and then the commit fails. Now there is a message about something that **never happened**.
 
 ```
  WRONG (dual write): BEGIN; UPDATE seat ...; COMMIT;   then  kafka.send(event)   ← dies in between = event lost
 ```
 
-✅ **Solution: Transactional Outbox + Debezium (CDC).** Write the event to an **outbox** table **in the same transaction** as the data change. Debezium reads the database's **WAL** and publishes to Kafka (with the **Outbox Event Router**).
+✅ **Solution: Transactional Outbox + Debezium (CDC).** Save the event in a table called **outbox**, **in the same transaction** as the seat. Debezium reads the log of the database (**WAL**) and sends the event to Kafka (with the **Outbox Event Router**).
 
 ```java
 @Transactional
@@ -363,22 +363,22 @@ public void reserve(ReserveSeat cmd) {
 
 ⚠️ **Notes:**
 
-- Message **key = aggregate id** (for example `sagaId` or `orderId`) so that events of one aggregate go to **the same partition** and stay in order.
-- Debezium delivers **at-least-once**, so consumers must be **idempotent** (Case 3). These two cases always go together.
+- Message **key = aggregate id** (for example `sagaId` or `orderId`). Then all events of one order are in **one partition**, in the right order.
+- Debezium can send an event twice. So the consumer needs an **inbox** (Case 3). These two always go together.
 - The outbox table needs regular cleanup.
-- Debezium and the Outbox Event Router in detail: **15.21 and 15.22**; diagram: **15.12**.
+- More about Debezium and the Event Router: **15.21 and 15.22**. The picture: **15.12**.
 
 ---
 
-#### Case 5: Out-of-order messages and late replies
+#### Case 5: Messages come in the wrong order, or too late
 
-Messages in a Saga are **not guaranteed to arrive in the order** things happened (retries, several topics, timeouts). Two common variants:
+In a Saga, messages **do not always arrive in the order** in which things happened. Two common cases:
 
-**5a. A late reply after a timeout.** Payment takes more than 30 seconds. The saga **times out** → the order becomes `CANCELLED` and the seat is released. Then `PaymentSucceeded` arrives. If the handler blindly moves the order to `CONFIRMED`, the customer **is charged for a cancelled ticket**.
+**5a. The answer comes after the timeout.** Payment needs more than 30 seconds. The Saga **gives up**, the order is `CANCELLED`, the seat is free again. Then `PaymentSucceeded` arrives. If your code just sets the order to `CONFIRMED`, the customer **has paid for a cancelled ticket**.
 
-**5b. Compensation arrives before the action.** `CancelSaga` reaches Seat **before** `ReserveSeat` (because of a retry or delay). There is nothing to release → it is ignored. Then `ReserveSeat` arrives and **holds a seat for a cancelled saga** → the seat is stuck forever.
+**5b. The undo comes before the action.** `CancelSaga` reaches Seat **before** `ReserveSeat`. There is nothing to free, so nothing happens. Then `ReserveSeat` arrives and **holds a seat for a Saga that is already cancelled**. Nobody will ever free it.
 
-✅ **Solution: a state machine guard.** Every status change is a **conditional UPDATE on the current status** (only valid transitions are allowed). A message that is not valid in the current state affects **0 rows** → treat it as "arrived late", and no data is damaged.
+✅ **Solution: a state machine guard.** Write down which changes are allowed (for example `PENDING` to `PAID`). Every change is an UPDATE **that also checks the old status**. A message that does not fit changes **0 rows**. Then you know: it came too late. Nothing is broken.
 
 ```
  PENDING ──▶ RESERVED ──▶ PAID ──▶ CONFIRMED
@@ -410,13 +410,13 @@ INSERT INTO saga_state(saga_id, state) VALUES (:id, 'RESERVING')
 ON CONFLICT (saga_id) DO NOTHING;           -- 0 rows if present (CANCELLED) → skip Reserve
 ```
 
-⚠️ **Note:** using **partition key = aggregate id** to keep order within **one topic** is a necessary base, but **not enough** (timeouts and multiple topics still reorder things). The status guard is the real protection.
+⚠️ Using the **aggregate id as the key** keeps the order inside **one topic**. You need that, but it is **not enough**: there are timeouts, and there are several topics. Checking the status is the real protection.
 
 ---
 
-#### Case 6: Business dirty read
+#### Case 6: Somebody uses data of an unfinished Saga
 
-**Situation:** Payment has committed a charge of 150,000 VND to An. The "charged" message to Order is **slow**, and the order is still `PENDING`. A **ticketing job** sees "seat assigned to An, money charged" → prints the ticket and sends the email. Then a later step fails → compensation: refund, release the seat. An holds an email saying "you have a ticket", but the seat has gone back to stock.
+**What happens:** Payment took 150,000 VND from An. The message to Order is **slow**, so the order is still `PENDING`. A **ticket job** looks at the data: the seat belongs to An, the money is paid. It prints the ticket and sends the email. Then a later step fails, and everything is undone: money back, seat free. Now An has an email that says "you have a ticket", but the seat is on sale again.
 
 ```
  t1              Payment commits: An's balance -150k, order still PENDING
@@ -425,9 +425,9 @@ ON CONFLICT (saga_id) DO NOTHING;           -- 0 rows if present (CANCELLED) →
  t4        An has a "ticket confirmed" email, but the seat was released
 ```
 
-💡 This is a **dirty read at the business level**. **The database's isolation level cannot catch it**, because Payment really did commit.
+💡 This is a dirty read, but **in the business, not in the database**. **No isolation level can stop it**, because Payment really did commit.
 
-✅ **Solution: a Semantic Lock.** The status `PENDING` / `RESERVED` acts as a **semantic lock**: it marks "this data belongs to an unfinished saga and may be compensated". The rule for **every reader and every job**: take **irreversible actions** (issuing tickets, sending the final email, shipping) only when the status is **`CONFIRMED`**.
+✅ **Solution: a Semantic Lock.** The status itself is the lock. `PENDING` or `RESERVED` means: "careful, this is not finished and can still be undone". The rule for **every reader and every job**: do things you **cannot take back** (make the ticket, send the last email, ship the goods) only when the status is **`CONFIRMED`**.
 
 ```
  AVAILABLE ────reserve──▶ RESERVED(saga-An) ──charge OK──▶ CONFIRMED
@@ -444,14 +444,14 @@ SELECT id FROM orders WHERE status = 'CONFIRMED' AND ticket_issued = false;   --
 
 ⚠️ **Notes:**
 
-- The semantic lock must be **released**: when the saga ends (`CONFIRMED`, or compensation returns it to `AVAILABLE`), or when a job **expires** it. The expiry job uses the same owner condition as **Case 7**.
-- Order the steps as in **15.4.2**: compensable → pivot → retriable. Emails and ticketing are **retriable**, so they come **after** `CONFIRMED`.
+- This lock must **end** some time. Either the Saga finishes (`CONFIRMED`, or back to `AVAILABLE`), or a job **frees it after a while**. That job must check the owner too, as in **Case 7**.
+- Remember the order from **15.4.2**. The email and the ticket cannot be undone, so they come **after** `CONFIRMED`.
 
 ---
 
-#### Case 7 — Late compensation
+#### Case 7: The undo comes too late
 
-**Situation:** An holds A1. An's payment fails → `ReleaseSeat(A1)` is sent. The message sits in the queue for a long time. Meanwhile the **expiry job** releases A1, and **Binh** reserves A1 and pays. Then An's old `ReleaseSeat` arrives. If the handler says "set `AVAILABLE`, clear the holder" **without asking who holds the seat**, it **wipes out Binh's seat**.
+**What happens:** An holds A1, but An's payment fails. `ReleaseSeat(A1)` is sent, and it waits in the queue for a long time. Meanwhile the **expiry job** frees A1. **Binh** takes the seat and pays. Now An's old `ReleaseSeat` arrives. If the code says "free the seat" **and does not ask whose seat it is**, **Binh loses the seat**.
 
 ```
  t1  An holds A1                            status=RESERVED  holder=An
@@ -461,7 +461,7 @@ SELECT id FROM orders WHERE status = 'CONFIRMED' AND ticket_issued = false;   --
  t5  An's Release arrives and runs          status=AVAILABLE holder=NULL   ← wipes Binh's ticket
 ```
 
-✅ **Solution: owner-conditioned compensation.** Compensation always carries the `sagaId` and only takes effect if the seat **still belongs to that saga**.
+✅ **Solution: check the owner.** The undo message always carries its `sagaId`. It works only if the seat **still belongs to this Saga**.
 
 ```sql
 UPDATE seat
@@ -480,15 +480,15 @@ public void on(ReleaseSeat cmd) {
 
 ⚠️ **Notes:**
 
-- **0 rows affected is a normal result** for compensation (already released, or the seat belongs to someone else). The handler **must not throw**, because that causes endless retries.
-- **The expiry job uses the same condition** `holder = :sagaId`.
-- Compensation is therefore **idempotent and safe when it arrives late**.
+- **0 rows is normal here.** The seat is already free, or it belongs to somebody else. **Do not throw an error**, or the message comes back for ever.
+- **The expiry job checks** `holder = :sagaId` too.
+- Now the undo is safe, even when it comes late or twice.
 
 ---
 
-#### Case 8: Concurrent commands on the same aggregate
+#### Case 8: Two commands for one order at the same time
 
-**Situation:** An presses **Cancel order** just as the `PaymentSucceeded` event reaches the Order Service. Both handlers read the order (`RESERVED`, `version = 5`) and decide from what they saw: one writes `CANCELLED`, the other writes `PAID`. The later write **overwrites** the earlier one, leaving the order in the wrong state.
+**What happens:** An presses **Cancel**, and at the same moment `PaymentSucceeded` arrives. Both handlers read the order (`RESERVED`, `version = 5`). One writes `CANCELLED`, the other writes `PAID`. The second write **covers** the first. The order is now wrong.
 
 ```
  t1  Handler Cancel  reads the order (RESERVED, v5)
@@ -497,7 +497,7 @@ public void on(ReleaseSeat cmd) {
  t4  The Payment handler writes PAID         ← overwrites CANCELLED if there is no version check
 ```
 
-✅ **Solution: Optimistic Locking** (`@Version`). Each write checks that the `version` has not changed since it was read. The loser gets **0 rows / `OptimisticLockException`**, **re-reads** the order and **re-evaluates** with the state machine from **Case 5**.
+✅ **Solution: Optimistic Locking** (`@Version`). Each write checks: is the `version` still the same as when I read it? The loser gets **0 rows / `OptimisticLockException`**. It **reads the order again** and **decides again**, with the rules of **Case 5**.
 
 ```java
 @Entity
@@ -522,73 +522,73 @@ public void on(PaymentSucceeded e) {
 
 ⚠️ **Notes:**
 
-- **How it differs from Case 2:** Case 2 is **one simple check on one column** (is the seat still free), so it fits in a `WHERE`. Case 8 is a **read-modify-write over several fields of an aggregate**, so it uses `version` to ask "has anyone changed anything since I read it".
-- **Why Optimistic and not Pessimistic:** conflicts are rare, and the steps of a saga are **separate** transactions, so a lock cannot be held across messages.
-- **Limit the number of retries** (2–3), then push to a **DLQ**.
-- The retry must wrap **the outside** of the transaction (each attempt is a new transaction). The surest way is to put `@Retryable` on the calling bean and `@Transactional` on the bean being called. The `@Retryable` above is from Spring Retry; **Spring Framework 7** has its own `@Retryable` in the core, with `maxRetries` instead of `maxAttempts`.
+- **What is the difference to Case 2?** There you check **one simple thing** (is the seat free?), so it fits in a `WHERE`. Here you read several fields, think, and write. So you ask with `version`: "did anybody change anything since I read it?"
+- **Why not a pessimistic lock?** This rarely happens. And the steps of a Saga are **separate** transactions, so you cannot hold a lock from one message to the next.
+- **Try again only 2–3 times.** Then send it to a **DLQ**.
+- The retry must be **outside** the transaction, because each try needs a new one. Safest: `@Retryable` on the bean that calls, and `@Transactional` on the bean that is called. The `@Retryable` above is from Spring Retry. **Spring Framework 7** has its own, with `maxRetries` instead of `maxAttempts`.
 
 ---
 
-#### Common interview questions
+#### Questions you will hear in the interview
 
-Answer in this order: **conclusion → the seat A1 example → how to stop it → the price**.
+Answer in this order: **the short answer, the example with seat A1, how to stop it, what it costs**.
 
 **Q: How does a Saga differ from two-phase commit (2PC)?**
 
-🎤 A Saga splits the work into **local transactions**. Each step commits by itself. If a step fails, **compensating transactions** run. 2PC holds locks and waits for everyone to **vote** before committing together: it has Isolation, but it locks resources across services and copes badly when one side does not answer. A Saga chooses **availability** and gives up **end-to-end Isolation**: it has only ACD. Race conditions are the consequence of that choice, and we handle them with countermeasures such as semantic locks.
+🎤 "A Saga is a chain of **small transactions**. Each one commits alone. If one fails, I run the **undo steps**. In 2PC, everybody holds locks and **votes**, and then all commit together. That gives Isolation. But if one side does not answer, everybody waits. A Saga keeps the system **running**, and the price is that it has **no Isolation**. So I have to handle the race conditions myself, for example with a semantic lock."
 
-**Q: Each service already has transactions, so where is the race?**
+**Q: Each service already has transactions. So where is the race?**
 
-🎤 A local transaction is only correct for **one service at one commit**. The saga commits the seat in Seat, the money in Payment, and only then `CONFIRMED` in Order. Between those commits, other sagas can read the status, jobs can read the charge, and messages can be repeated or reordered. The race lives in the **gaps between commits**.
+🎤 "A transaction is right only **inside one service**. Seat commits, then Payment commits, and only then the order becomes `CONFIRMED`. **Between these commits** other Sagas can read the seat, jobs can see the payment, and messages can come twice or in the wrong order. That is where the race is."
 
 **Q: Two people buy the same seat. How would you design it?**
 
-🎤 Seat uses a **conditional UPDATE** `WHERE status = 'AVAILABLE'` that sets `holder = sagaId`. A saga that gets `0 rows` ends as `SOLD_OUT` and does not call Payment. The change and the event are written in one transaction through the **Transactional Outbox**. Consumers have an **Inbox**, so a repeated message does not hold a second seat. `ReleaseSeat` matches only when `holder = sagaId`, and the expiry job uses the same condition. Emails and ticketing run only when `CONFIRMED`.
+🎤 "I use one **conditional UPDATE**: `WHERE status = 'AVAILABLE'`, and it sets `holder = sagaId`. Whoever gets `0 rows` stops with `SOLD_OUT` and never pays. I save the seat and the event together with the **Transactional Outbox**. The consumer has an **Inbox**, so a message that comes twice does nothing. `ReleaseSeat` works only when `holder = sagaId`, and the expiry job checks the same. And I send the ticket only when the order is `CONFIRMED`."
 
 **Q: Does idempotency stop two people from buying the same seat?**
 
-🎤 No. Idempotency stops **the same message from being processed twice**. Two customers have two different `sagaId`s, and both messages are valid. Picking the winner is the job of the conditional UPDATE.
+🎤 "No. Idempotency stops **the same message from working twice**. Two customers have two different `sagaId`s, and both messages are fine. The conditional UPDATE chooses who wins."
 
 **Q: Is a dirty read in a saga a database isolation problem?**
 
-🎤 No. Payment really did commit. It is the business process that is unfinished. The remedy is a **semantic lock**: the status `PENDING`/`RESERVED` says "inside a saga", and irreversible actions run only when `CONFIRMED`.
+🎤 "No. Payment really did commit. It is the business that is not finished. So I use a **semantic lock**: `PENDING` or `RESERVED` means 'not finished', and I do things that cannot be undone only when the status is `CONFIRMED`."
 
-**Q: What if compensation arrives late?**
+**Q: What if the undo comes too late?**
 
-🎤 Compensation carries the `sagaId` and runs `UPDATE ... WHERE holder = :sagaId`. If the seat already belongs to another saga, it gets `0 rows`, a no-op. Compensation must be **idempotent** and must not throw on `0 rows`.
+🎤 "The undo carries its `sagaId`: `UPDATE ... WHERE holder = :sagaId`. If the seat already belongs to somebody else, it changes `0 rows`, and nothing happens. I do not throw an error for `0 rows`. And doing it twice must be safe."
 
-**Q: How do you make a change and a message go together?**
+**Q: How do you make sure the data and the message go together?**
 
-🎤 The **Transactional Outbox**: write the event to an outbox table in the same transaction as the data, and Debezium publishes it to Kafka. If the relay dies, events are delayed, not lost. Delivery is at-least-once, so consumers must be idempotent.
+🎤 "With the **Transactional Outbox**. I save the event in an outbox table, in the same transaction as the data. Debezium sends it to Kafka. If Debezium is down, the event comes later, but it is not lost. It can come twice, so the consumer must be idempotent."
 
 **Q: Is there such a thing as exactly-once?**
 
-🎤 At the broker level it is **at-least-once**. At the business level we reach **effectively-once** with an Inbox: record the `messageId` and change the data in **one transaction**.
+🎤 "Kafka promises **at least once**. I get the **effect of once** with an Inbox: I save the `messageId` and change the data in **one transaction**."
 
-**Q: Payment replies after the saga has timed out and cancelled the order. What then?**
+**Q: The Saga gave up and cancelled the order. Then Payment says "paid". What now?**
 
-🎤 The handler uses a **state machine guard**: it moves to `PAID` only if the current status allows it. If the order is already `CANCELLED`, it gets `0 rows` and the handler runs the `RefundPayment` compensation.
+🎤 "My UPDATE to `PAID` works only if the old status allows it. The order is already `CANCELLED`, so `0 rows` change. Then I know: give the money back with `RefundPayment`."
 
-**Q: Do race conditions differ between Orchestration and Choreography?**
+**Q: Are the races different in Orchestration and Choreography?**
 
-🎤 The data races are **the same**, because both commit step by step. Orchestration puts the "next step or compensate" decision in one place, so the order is easier to control. Choreography adds the risk that events reach services at different times. Both need an **Inbox, an Outbox, state machine guards and owner-conditioned compensation**.
+🎤 "The races in the data are **the same**, because both commit step by step. With Orchestration, one place decides what comes next, so the order is easier to control. With Choreography, events can reach the services at different times. Both need an **Inbox, an Outbox, a check of the status, and a check of the owner**."
 
 ### 15.5 Resilience
 
-**Put a timeout on every external call.** A sensible scale:
+**Every call to the outside needs a timeout.** Good numbers:
 
 ```
 Redis: 50–100ms  <  DB fallback: 2–3s  <  Gateway: 10–15s
 ```
 
-A long Redis timeout **loses the benefit of failing fast**.
+If you wait long for Redis, a cache **makes no sense** any more.
 
 **Retry:**
 
-- Only for **transient** errors.
-- **Exponential backoff + jitter** (1s, 2s, 4s… + random) → avoids a **retry storm / thundering herd**.
-- Together with an **Idempotency-Key**.
-- ⚠️ **Do not retry automatically** when calling a **payment gateway** if you **do not know whether it charged** → **verify before retry** (ask for the transaction status first).
+- Only when the problem **can go away by itself**.
+- **Wait longer each time, plus a random bit** (1s, 2s, 4s… + random). If not, all clients come back at the same moment (**retry storm / thundering herd**).
+- Send an **Idempotency-Key** with it.
+- ⚠️ **A payment gateway did not answer? Do not just send the payment again.** Maybe it **already took the money**. First **ask for the status** of the payment (verify before retry).
 
 **Circuit Breaker:**
 
@@ -598,70 +598,70 @@ OPEN              → (wait time is over) → HALF-OPEN (tries a few requests)
 HALF-OPEN → success: CLOSED | failure: OPEN
 ```
 
-Use **Resilience4j** (replaces Hystrix). 🧪 Fallback: "The payment system is temporarily unavailable, please try again later", while the booking stays `PENDING`.
+Use **Resilience4j** (Hystrix is old). 🧪 What the user sees: "The payment system is not available at the moment, please try again later." The booking stays `PENDING`.
 
-**Bulkhead:** isolate a **thread pool / connection pool** per dependency (a separate LB/pool for each service) so one failing dependency does not drag everything down.
+**Bulkhead:** give each partner system its **own thread pool or connection pool**. If one of them hangs, it cannot use up everything.
 
-**Dead Letter Queue (DLQ):** move messages that fail processing to a separate queue, avoiding a **"poison pill"** (1 broken message blocking a whole partition).
+**Dead Letter Queue (DLQ):** put messages that always fail into a separate queue. If not, one broken message (**"poison pill"**) stops the whole partition.
 
-**Graceful degradation:**
+**Graceful degradation: do less, but keep working:**
 
-| When... is down | Fallback |
+| What is down | What to do instead |
 | --- | --- |
-| Redis | **Pessimistic DB** |
+| Redis | Lock in the **DB** (pessimistic) |
 | Elasticsearch | **Aurora Reader** |
-| Payment | **Circuit Breaker** |
+| Payment | The **Circuit Breaker** opens |
 | Kafka publish | Call an **internal API** / wait for a **scheduled job** |
-| Reader | The LB switches to another Reader (needs **≥2 Readers**) |
+| Reader | The load balancer uses another Reader (you need **≥2 Readers**) |
 
-**Health check:** an endpoint that checks DB/Redis/Kafka is only for the **LB and `readinessProbe`**. Do **not** use it for `livenessProbe`: a slow DB would make K8s restart pods en masse (see 33.4).
+**Health check:** a check that asks DB, Redis and Kafka is only for the **load balancer and `readinessProbe`**. Do **not** use it for `livenessProbe`. If the DB is slow, Kubernetes would restart all your pods (see 33.4).
 
-**Redis down ≠ "just slower":**
+**Redis is down. That is more than "a bit slower":**
 
-1. There are **2 kinds of failure** to catch: **key miss** (the script returns `-1`) and a **connection exception**.
-2. Under high load, **every request falls through to the DB** → the connection pool runs out → **a real loss of availability** (partial outage). **Correctness** is still preserved by the DB lock.
-3. The **return path** (`INCR`/`SREM`) needs a fallback too.
+1. There are **2 different failures**: the **key is not there** (the script returns `-1`), and **Redis does not answer** (an exception). Handle both.
+2. With many users, **every request now goes to the DB**. Its connections run out, and some users get errors. Nothing is sold twice, because the DB lock still protects you. But the system is **partly down**.
+3. **Giving a seat back** (`INCR`/`SREM`) needs a second way too.
 
 ### 15.6 Observability
 
-**The 3 pillars:**
+**Three signals:**
 
 - **Logs:** Splunk, OpenSearch, Datadog, Loki…
-- **Metrics:** follow **RED**: **R**ate (requests/s), **E**rrors (error rate), **D**uration (latency).
-- **Traces:** the path of 1 request through many services.
+- **Metrics:** remember **RED**. **R**ate (requests per second), **E**rrors (how many fail), **D**uration (how long they take).
+- **Traces:** the way of 1 request through many services.
 
-**Distributed tracing:**
+**How tracing works:**
 
-- The **Trace ID** is created at the gateway; each service creates a **Span** (Span ID + Parent Span ID) → together they form the call tree.
-- **Propagate** it through **HTTP headers** (W3C `traceparent`) and **Kafka message headers**.
-- ⚠️ **Consumers must read the header themselves** and put it in the **MDC**, because **a ThreadLocal does not cross a message queue boundary by itself**.
+- The gateway gives the request a **Trace ID**. Each service adds its own **Span** (with its own id, and the id of the one before). Together they show who called whom.
+- The id travels in the **HTTP header** (`traceparent`, a W3C standard) and in the **header of the Kafka message**.
+- ⚠️ **The consumer must read the header itself** and put the id into the log context (**MDC**). **A ThreadLocal does not travel through a message queue.**
 - Tools: Jaeger, Zipkin, Datadog APM, AppDynamics.
 
-🧪 **Example:** a user reports an error → take the `traceId` from the response (RFC 9457) → search logs/traces → see the chain `Gateway → Booking → Payment` and learn that Payment took 8s.
+🧪 **Example:** a user reports an error. You take the `traceId` from the answer (RFC 9457) and search for it. You see `Gateway → Booking → Payment`, and Payment took 8s. Found it.
 
 ### 15.7 Debezium / CDC
 
-**Debezium** is a **Kafka Connect source connector**. It runs in a **Kafka Connect cluster** and is **not a service you write**.
+**Debezium** reads the changes in your database and sends them to Kafka. It is a ready-made **Kafka Connect connector**. It runs in a **Kafka Connect cluster**. **You do not write it.**
 
 - Needs Postgres with `wal_level=logical` + the `REPLICATION` privilege.
 - Reads the DB's **WAL** → produces **straight to a Kafka topic**.
-- Snapshots, replication slots, the `op = c/u/d/r` event format, and why a stuck slot fills the disk: **15.21**.
+- How it starts (snapshot), how it remembers its place (slot), what an event looks like (`op = c/u/d/r`), and why a stuck slot fills the disk: **15.21**.
 
-**You must write the part that consumes Kafka → indexes Elasticsearch yourself** (a Consumer/Indexer service): parse the event (`op = c/u/d` = create/update/delete), map the document, call ES. Place it in the **Backend boundary**, **separate from the Search Service**, for single responsibility & independent scaling; a small team can merge it in as a background module.
+**You must write the next part yourself:** a small service that reads Kafka and writes to Elasticsearch. It looks at the event (`op = c/u/d` = create/update/delete), makes a document, and calls Elasticsearch. Keep it **separate from the Search Service**, so that each does one job. In a small team it can be a background part of another service.
 
-**3 ways to sync into ES:**
+**3 ways to keep Elasticsearch up to date:**
 
-1. **Dual write** (the app writes DB + ES): risks **mismatched data**.
-2. **CDC with Debezium**: **recommended**, near real time, reads from the **source of truth**.
-3. **Batch `@Scheduled`** by `updated_at`: simple, **slower to catch up**, needs a cursor.
+1. **Your app writes to both** (dual write): sooner or later they are **different**.
+2. **CDC with Debezium**: **the best choice**. Almost at once, and it reads the **real data**.
+3. **A job (`@Scheduled`)** that looks at `updated_at`: simple, but **later**, and it must remember where it stopped.
 
-**ES mapping:**
+**Two kinds of text in Elasticsearch:**
 
-- **`keyword`:** exact match / filter / sort / aggregate, **not split into words** (searching "vietnam" does **not** find "Vietnam Airlines").
-- **`text`:** tokenized, **fuzzy/full-text** search, with scoring.
-- Use **both for one field** (`airline` text + `airline.keyword`). `date` for range queries.
+- **`keyword`:** the whole text, exactly. For filters, sorting and counting. It is **not cut into words**: search "vietnam" and you do **not** find "Vietnam Airlines".
+- **`text`:** cut into words. For searching like in Google, with a score, also with typing mistakes.
+- Use **both for one field** (`airline` and `airline.keyword`). Use `date` for dates.
 
-**ES vs a Read Replica:** ES is strong at complex search/filter/aggregation. Downsides: one more system to operate, a CDC pipeline, **not suited to joins/transactions**, **eventual consistency**.
+**Elasticsearch or a read replica?** Elasticsearch is very good at searching, filtering and counting. But it is one more system to run, it needs a CDC pipeline, it is **bad at joins and has no transactions**, and it is always a little behind.
 
 ### 15.8 📊 A typical microservice architecture
 
@@ -741,7 +741,7 @@ Use **Resilience4j** (replaces Hystrix). 🧪 Fallback: "The payment system is t
    outbox row ─▶ publish to Kafka (key = aggregate id) ⇒ at-least-once ⇒ consumer must be idempotent (Inbox)
 ```
 
-Debezium's Outbox Event Router in detail, and why the key must be the aggregate id: **15.22**. For the pair **Outbox (producer) + Inbox (consumer)** see **15.4c Case 3 and Case 4**.
+More about the Event Router, and why the key must be the aggregate id: **15.22**. The pair **Outbox (sender) + Inbox (reader)**: **15.4c Case 3 and Case 4**.
 
 ### 15.13 📊 Circuit Breaker: the state machine
 
@@ -804,18 +804,18 @@ Debezium's Outbox Event Router in detail, and why the key must be the aggregate 
 
 | Component | Role | Example |
 | --- | --- | --- |
-| **Service Discovery** | Services find each other without hardcoded IPs | Eureka, Consul, **K8s Service/DNS** |
-| **Config Server** | Central configuration | Spring Cloud Config, K8s ConfigMap/Secret |
-| **API Gateway** | The single way in: auth, rate limits, routing | Spring Cloud Gateway, Kong, AWS API Gateway |
-| **BFF** (Backend For Frontend) | A gateway for each kind of client (web/mobile) that combines data |  |
-| **Service Mesh** | Sidecars handle mTLS, retries and tracing between services **with no code changes** | Istio, Linkerd |
+| **Service Discovery** | Services find each other by name, not by IP | Eureka, Consul, **K8s Service/DNS** |
+| **Config Server** | All settings in one place | Spring Cloud Config, K8s ConfigMap/Secret |
+| **API Gateway** | The front door: login, rate limit, routing | Spring Cloud Gateway, Kong, AWS API Gateway |
+| **BFF** (Backend For Frontend) | Its own small backend for the website, another one for the app. It puts data together |  |
+| **Service Mesh** | A helper next to each service does mTLS, retries and tracing, **without changing your code** | Istio, Linkerd |
 
 ### 15.19 Going further: SLI / SLO / SLA
 
-- **SLI** (Indicator): an actual measurement (e.g. % of requests < 200ms).
-- **SLO** (Objective): an internal target (e.g. 99.9% of requests < 200ms).
-- **SLA** (Agreement): a promise to customers + consequences if broken.
-- **Error budget** = 100% − SLO (e.g. 99.9% → 0.1% of failures is "allowed", ≈ 43 minutes/month). Budget spent → reliability comes before new features.
+- **SLI** (Indicator): **what you measure**. For example: % of requests faster than 200ms.
+- **SLO** (Objective): **your own goal**. For example: 99.9% of requests faster than 200ms.
+- **SLA** (Agreement): **a promise to the customer**. If you break it, you pay.
+- **Error budget** = 100% − SLO. With 99.9% you may fail 0.1% of the time, about 43 minutes a month. Is it used up? Then stop new features and make the system stable first.
 
 | Availability | Allowed downtime / year | / month |
 | --- | --- | --- |
@@ -834,31 +834,31 @@ Debezium's Outbox Event Router in detail, and why the key must be the aggregate 
  └──────────────────────────┘   (no object held)      └──────────────────────────┘
 ```
 
-- **Entity:** has an identity (id) and changes over time. **Value Object:** defined by its value, immutable (`Money`). **Aggregate:** a cluster of objects that is always consistent together, accessed **only through the Aggregate Root**; **each transaction changes only 1 aggregate**.
+- **Entity:** has an id, and can change. An order stays the same order even if its status changes. **Value Object:** has no id and never changes. 100 VND is 100 VND (`Money`). **Aggregate:** a group of objects that belong together, such as an order and its items. You change them **only through the main one (the Aggregate Root)**, and **one transaction changes only 1 aggregate**.
 
 ### 15.21 Debezium in depth
 
-**The problem.** The Search service must not read Booking's DB. A job running `SELECT * WHERE updated_at > ?` every minute misses rows changed twice within that minute (it sees only the last state) and does not see `DELETE`s without a soft-delete column. A DB trigger that pushes to Kafka puts the publishing logic in the database, lengthens transactions, and still drifts when the trigger fails. A dual write from the application (write the DB, then call ES) can lose one side.
+**The problem.** The Search service needs the data of Booking, but it must not read Booking's database. What can we do? A job that runs `SELECT * WHERE updated_at > ?` every minute misses things: a row that changed twice in one minute shows only the last state, and a `DELETE` is not seen at all. A trigger in the database makes every transaction longer. And if the app writes to both places, one of them can fail.
 
-**Why read the WAL.** Postgres already writes every commit to the WAL for its own recovery and to feed replicas. Logical decoding reads that log as row changes (insert, update, delete), in commit order, without adding a second write path to business code. Debezium is a Kafka Connect connector that plays the role of that replication client. The short outline is in **15.7**.
+**The idea: read the database's own diary.** Postgres writes every change into a log, the **WAL**. It needs it to recover after a crash, and to feed its replicas. Debezium reads the same log, like a replica does. It sees every insert, update and delete, in the right order. Your business code does not change. (Short version: **15.7**.)
 
-**What you get once it runs.**
+**What you get.**
 
-- Every commit on the chosen tables becomes an event on Kafka, including deletes.
-- If the connector dies and comes back, it continues from the confirmed LSN without rescanning the whole table.
-- Search, audit and the warehouse follow one stream of events; Booking does not call each of them.
+- Every change in the tables you choose becomes an event in Kafka, also deletes.
+- If the connector stops and starts again, it goes on from where it was (it remembers a position, the LSN).
+- Search, audit and the data warehouse all read the same events. Booking does not have to call them.
 
-What you do not get: it is near real time, not the same transaction as someone reading ES. A lag of a few hundred ms to a few seconds in ES is normal. If the connector stays down for long, the WAL cannot be removed.
+It is not the same transaction: Elasticsearch is a few hundred ms or a few seconds behind. That is normal. But if the connector is down for a long time, Postgres cannot delete its old log.
 
 **How it works.**
 
-Physical replication sends disk pages. Logical replication sends "row A1, remaining from 1 to 0". Logical needs `wal_level=logical`, because the default WAL does not carry enough information to rebuild each column. Changing this setting requires a Postgres restart.
+There are two ways to copy a Postgres database. **Physical**: send the disk pages. **Logical**: send sentences like "row A1, remaining from 1 to 0". Debezium needs the logical way, so set `wal_level=logical` and restart Postgres.
 
 | Component | Role |
 | --- | --- |
-| Publication | The set of tables `pgoutput` may publish. Tables outside it produce no events |
-| Replication slot | Remembers the LSN the connector has confirmed. All WAL after that LSN is **retained** |
-| Kafka Connect | Runs the connector and stores its own offsets in an internal topic (`connect-offsets`), separate from the slot |
+| Publication | The list of tables that Debezium may see. Other tables make no events |
+| Replication slot | A bookmark: how far has the connector read? Postgres **keeps** all log after it |
+| Kafka Connect | Runs the connector. It keeps its own bookmark too, in the topic `connect-offsets` |
 
 ```
  COMMIT on the primary
@@ -873,9 +873,9 @@ Physical replication sends disk pages. Logical replication sends "row A1, remain
  Postgres can delete WAL with LSN < 2500 if no other replica still needs it
 ```
 
-The slot is created **before** the snapshot, so WAL produced while tables are being scanned is not lost. The default snapshot, `initial`, reads tables in a repeatable read transaction, emits each row with `op = "r"`, then switches to streaming. An event in the snapshot may also appear at the start of the stream. CDC consumers must tolerate duplicates (upsert by primary key, no blind inserts).
+First Debezium puts its bookmark (the slot). Then it reads all rows that exist already (the **snapshot**, mode `initial`) and sends each one with `op = "r"`. After that it follows the log. So nothing is lost in between. But a row can come twice at the change from one to the other. So write with **upsert** (by primary key), not with a plain insert.
 
-🧪 **A seat update.**
+🧪 **A seat changes:**
 
 ```json
 {
@@ -886,51 +886,51 @@ The slot is created **before** the snapshot, so WAL produced while tables are be
 }
 ```
 
-The example above needs `REPLICA IDENTITY FULL`. With `DEFAULT`, a `u` event has a **null** `before` unless the primary key changed, and a `d` event carries only the primary key. To get every column in `before` (an audit asking "what was the old price"), set `REPLICA IDENTITY FULL` on that table. With no key and identity `NOTHING`, an update/delete does not carry enough to know which row changed.
+Do you want to see the old values (`before`) too? Then the table needs `REPLICA IDENTITY FULL`, as in this example. With the normal setting (`DEFAULT`), `before` is **null** in an update (`u`), unless the primary key changed. And a delete (`d`) carries only the primary key. With `NOTHING` and no key, you cannot even tell which row it was.
 
 | `op` | When |
 | --- | --- |
 | `c` | insert |
 | `u` | update |
-| `d` | delete. `after` is null. A tombstone (key, null value) may follow so that log compaction forgets the key |
+| `d` | delete. `after` is null. Then often comes a second message with the key and null (a **tombstone**), so that log compaction can forget the key |
 | `r` | a row read during the snapshot |
 
-The default topic is `{topic.prefix}.{schema}.{table}`. WAL order is the order on the primary. Kafka only keeps order within a partition, so the message key must be the row's key (`A1`). Two different seats in two partitions is still correct.
+The topic is called `{topic.prefix}.{schema}.{table}`. The log has the right order. But Kafka keeps the order only inside one partition. So the key of the message must be the key of the row (`A1`).
 
-⚠️ **The slot and the disk.** The WAL is one shared stream. If the publication contains only the `outbox` table, the connector only receives `outbox` events, but the slot still prevents removal of the WAL of **every** table until its LSN is confirmed. If the outbox is quiet while the `seat` table is written constantly, the connector receives no events, the slot does not advance, and the disk fills up. `heartbeat.interval.ms` makes the connector confirm the LSN even when its tables have no changes; if the heavy writes are in **another database** on the same server, you also need `heartbeat.action.query` to create a real change. The safety catch on the Postgres side is `max_slot_wal_keep_size` (better to lose a slot than fill the disk). If a connector is retired, drop its slot. Two connectors cannot share a slot: when one confirms, the other loses its position.
+⚠️ **The disk can fill up.** Postgres keeps all its log until Debezium says "I have read this". The log is shared by **all tables**. Say Debezium watches only the table `outbox`, and nothing happens there. But the table `seat` changes all the time. Debezium gets no events, its bookmark does not move, and the log grows and grows. **How to avoid it:** `heartbeat.interval.ms` lets the bookmark move even when nothing happens. Is the busy table in **another database** on the same server? Then you also need `heartbeat.action.query`, which makes a small real change. As a last guard, set `max_slot_wal_keep_size`: better to lose the slot than to fill the disk. If you no longer use a connector, delete its slot. And two connectors must never share one slot.
 
-⚠️ **Snapshots of large tables.** `initial` holds the slot for the whole scan. A scan of several hours keeps several hours of WAL on disk. An outbox has no need to replay history: `snapshot.mode=no_data` (called `schema_only` in older versions) takes only the schema and then streams from the current LSN.
+⚠️ **Big tables.** With `initial`, Debezium first reads the whole table. If that takes hours, Postgres keeps hours of log. For an outbox you do not need the old rows. Use `snapshot.mode=no_data` (older name: `schema_only`), and it starts from now.
 
 **What to learn next.**
 
-- WAL and LSN: a byte pointer in the log, and why replicas and Debezium both rely on it.
-- Logical and physical replication: how pages and rows differ, and what `wal_level` changes.
-- Kafka Connect: source connectors, converters, SMTs, and the three internal topics offsets / configs / status. Here Debezium runs inside Connect rather than on its own.
-- `REPLICA IDENTITY`: the content of `before` depends on it.
-- Heartbeats and monitoring `pg_replication_slots` (LSN lag, amount of WAL retained).
+- WAL and LSN: the log and the position in it. Replicas and Debezium both use them.
+- Logical and physical replication, and what `wal_level` changes.
+- Kafka Connect: source connectors, converters, SMTs (small changes to each message), and its three own topics.
+- `REPLICA IDENTITY`: it decides what you see in `before`.
+- Watching `pg_replication_slots`: how far behind is the slot, and how much log is kept?
 
-🎤 **Q: How is Debezium different from a job scanning `updated_at`?** A scanning job sees the state at the moment it runs, missing intermediate updates and hard deletes. Debezium emits every commit in the WAL and marks where to continue with an LSN. In exchange you must watch the slot, or the primary's disk fills up.
+🎤 **Q: Why Debezium, and not a job that looks at `updated_at`?** "The job sees only how things are when it runs. It misses changes in between, and it never sees a real delete. Debezium reads every change from the log of the database, and it remembers its place. But I have to watch the slot, or the disk fills up."
 
 ### 15.22 The Outbox in depth
 
-**The problem.** A Postgres transaction does not include Kafka. Both direct approaches break:
+**The problem.** A Postgres transaction cannot include Kafka. So both simple ways go wrong:
 
 ```
  A. COMMIT the seat, then kafka.send   → dies between the steps: the seat is held, Payment never finds out
  B. kafka.send first, then COMMIT       → sent, then the seat is rolled back: Payment charges for a seat that does not exist
 ```
 
-2PC (XA) can commit a DB and another resource together, but it holds locks across both systems, leaves heuristic outcomes when the coordinator dies, and is heavy to operate. A Saga needs one reliable event after the seat commits, not two resources locked at the same time. A short diagram is in **15.12**.
+2PC (XA) could commit both together. But it holds locks in both systems, it is hard to run, and when the coordinator dies, nobody knows what is true. A Saga does not need that. It only needs **one event that surely comes** after the seat is saved. A short picture: **15.12**.
 
-**Why add an outbox table.** The outbox row and the seat row commit in **one** local transaction. The event becomes data. A relay reads that table and publishes. The relay only needs at-least-once: if it sends again, the consumer's inbox skips it. The "committed but lost the event" window is gone, and so are ghost events for transactions that rolled back.
+**The idea: write the event into a table.** The row in `outbox` and the row of the seat are saved in **one** transaction. Both or none. Then a helper (the **relay**) reads the table and sends the events to Kafka. It may send one twice. That is fine, because the consumer's inbox skips it. No event gets lost, and there is no event for something that was rolled back.
 
-**What you gain.**
+**What you get.**
 
-- The seat and the intention to "tell Payment" live or die together.
-- If the relay dies, the row is still in the table (polling) or still after the LSN (Debezium). Start it again and it continues, without the customer clicking again.
-- A `SELECT` on the outbox table shows events not yet sent, useful for alerting on stuck sagas.
+- The seat and the message "tell Payment" are saved together, or not at all.
+- If the relay dies, the event is still there. Start it again, and it goes on.
+- A `SELECT` on the outbox shows which events are still waiting. Good for an alert.
 
-What you do not get: the customer has no synchronous confirmation that Payment has charged. It is still eventual consistency. An event may still arrive twice. Exactly once at the business level is the inbox (**13.23**), not the outbox. Nor does the outbox solve two people racing for one seat (**15.4c**).
+What you do not get: the customer does not know at once if the payment worked. An event can still come twice, and the **inbox** handles that (**13.23**). And two people who want the same seat are a different problem (**15.4c**).
 
 **How it works.**
 
@@ -951,11 +951,11 @@ VALUES (
 COMMIT;
 ```
 
-If the `UPDATE` affects 0 rows, the application rolls back. The outbox has no row, and Payment never sees a seat that was not really held.
+Did the `UPDATE` change 0 rows? Then roll back. The outbox stays empty, and Payment never hears of a seat that nobody got.
 
-There are two kinds of relay, with different pointers.
+There are two kinds of relay. They remember their place in different ways.
 
-**Polling.** The pointer is the `published` column, updated by the service itself.
+**Polling:** a job looks into the table again and again. It marks each row with `published`.
 
 ```sql
 SELECT id, aggregatetype, aggregateid, type, payload
@@ -966,7 +966,7 @@ FOR UPDATE SKIP LOCKED
 LIMIT 100;
 ```
 
-`SKIP LOCKED` keeps two instances from taking the same row. Set `published = true` only after the send to Kafka succeeds.
+`SKIP LOCKED`: two instances never take the same row. Set `published = true` only after Kafka has said "OK".
 
 ```
  T1  reads the row, sends to Kafka, broker has written it
@@ -974,16 +974,16 @@ LIMIT 100;
  T3  a new process reads the row again and sends it twice
 ```
 
-Consumers must have an inbox. Several `SKIP LOCKED` workers can also send seats A1 and B2 ahead of an older A1 event if they are not on the same worker. For per-seat order use one thread per aggregate, or drop polling.
+The consumer needs an inbox. And be careful with several workers: a newer event of seat A1 can overtake an older one. To keep the order for each seat, use one thread for each aggregate, or do not use polling.
 
-**Debezium Outbox Event Router.** The pointer is the slot's LSN, not the `published` column. So **do not update** outbox rows after sending; an update is pointless and produces yet another CDC event. The connector watches only the `outbox` table. The SMT `io.debezium.transforms.outbox.EventRouter` strips the `before/after/op` envelope and emits the business event.
+**Debezium Outbox Event Router:** it reads the log, so it needs no `published` column. **Never change a row in the outbox.** It would only make one more event. Debezium watches only the table `outbox`. A small plug-in (`io.debezium.transforms.outbox.EventRouter`) takes away the technical part (`before/after/op`) and sends only your event.
 
 | Column | On Kafka |
 | --- | --- |
-| `aggregatetype` | The topic. `outbox.event.seat` by default; the configuration below changes it to `seat` |
-| `aggregateid` | The key. Every event for seat A1 goes to one partition |
+| `aggregatetype` | The topic. Normally `outbox.event.seat`. The settings below make it `seat` |
+| `aggregateid` | The key. All events of seat A1 go to one partition |
 | `payload` | Value |
-| `type` | The header `eventType=SeatReserved` (must be declared in `additional.placement`) to choose a handler before parsing the body |
+| `type` | A header, `eventType=SeatReserved`. So the consumer knows what it is before it reads the content. (You must add it in `additional.placement`) |
 
 ```
 plugin.name=pgoutput
@@ -1001,7 +1001,7 @@ transforms.outbox.table.field.event.key=aggregateid
 transforms.outbox.table.field.event.payload=payload
 ```
 
-Use `no_data` so that enabling the connector does not replay every row already in the table. Those rows were already published or belong to the old relay; they are not a snapshot of seat state. Delete rows to keep the table from growing: set `tombstones.on.delete=false`, because a delete is housekeeping, not "the seat is gone". The router ignores deletes. Writers may only insert. An update on the outbox is a bug.
+Use `no_data`, or Debezium sends all old rows again when you turn it on. Delete old rows, so that the table stays small, and set `tombstones.on.delete=false`: this delete is only cleaning up. The router ignores deletes. So your app only **inserts** into the outbox. An update there is a bug.
 
 ```
  One transaction: seat + outbox
@@ -1016,29 +1016,29 @@ Use `no_data` so that enabling the connector does not replay every row already i
  Payment: INSERT inbox(saga-An:SeatReserved) + charge, in one transaction
 ```
 
-🧪 **Why the key is `A1` and not the outbox row's UUID.** `SeatReserved` and then `SeatReleased` for the same seat must arrive in order. A UUID per row hashes to different partitions, so `Released` could arrive first. `aggregateid=A1` keeps them in one partition. Within one DB transaction, Debezium keeps the order of that transaction's outbox rows on the same partition.
+🧪 **Why is the key `A1`, and not the id of the outbox row?** `SeatReserved` must come before `SeatReleased`. With a random id as the key, they go to different partitions, and `Released` may come first. With `aggregateid=A1`, both are in one partition, in the right order.
 
 | Relay | Choose it when | The price |
 | --- | --- | --- |
-| Polling | No Connect yet, a few dozen events/second, one service | You write the retries, order is easily broken, there is a sent-but-not-marked window |
-| Debezium router | You already run Connect, have many event types, need order per aggregate | Slots, WAL, heartbeats when the outbox is quiet (**15.21**) |
+| Polling | You have no Kafka Connect, only a few dozen events per second, one service | You write the retries yourself. The order breaks easily. A row can be sent but not marked |
+| Debezium router | You already run Connect, have many kinds of events, and need the order | You must look after the slot, the WAL, and the heartbeat (**15.21**) |
 
 **What to learn next.**
 
-- Transactional outbox (Chris Richardson, microservices.io): the original article on the pattern, including why not to use 2PC for every event.
-- Inbox and unique keys: the mandatory partner of at-least-once. **13.23**.
-- `FOR UPDATE SKIP LOCKED`: lock rows without waiting for rows someone else has locked. You also meet it when taking jobs from a SQL queue.
-- Partition keys per aggregate: connects to Kafka's ordering rule in **13.1**.
-- Cleaning the outbox table: delete published rows, or the table grows forever and an accidental snapshot replays the entire history.
-- Saga choreography (**15.10**): without an outbox, choreography loses events midway and has no compensating transaction to run.
+- "Transactional outbox" by Chris Richardson (microservices.io): the first article about this pattern.
+- The inbox with a unique key. The outbox always needs it: **13.23**.
+- `FOR UPDATE SKIP LOCKED`: take rows that nobody has locked, and do not wait for the others. Also good for a job table.
+- The partition key for each aggregate. See the rule about order in **13.1**.
+- Cleaning the outbox. If you never do it, the table grows for ever, and one wrong snapshot sends everything again.
+- Choreography (**15.10**). Without an outbox, one lost event stops the whole Saga, and nobody starts the undo.
 
-🎤 **Q: With the outbox committed together with the DB, can events still be lost?** Not in the window between the DB and Kafka: the row is already in the table or in the WAL. They are lost if nobody runs the relay, or if the slot is dropped. Arriving twice at the consumer still happens. Once at the business level is the inbox's job.
+🎤 **Q: With an outbox, can an event still be lost?** "Not between the database and Kafka: the event is already in the table. It is lost only if nobody runs the relay, or if somebody deletes the slot. But it can come twice. The inbox takes care of that."
 
 Sources for 13.20–13.24 and 15.21–15.22: [Kafka design](https://kafka.apache.org/38/design/design/) (page cache, `sendfile`, idempotent producer), [KIP-98](https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging), [Avro specification, Schema Resolution](https://avro.apache.org/docs/1.12.0/specification/), [Confluent Avro serializer](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/serdes-avro.html) (magic byte + schema id), [Debezium PostgreSQL](https://debezium.io/documentation/reference/stable/connectors/postgresql.html), [Debezium Outbox Event Router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html).
 
 ### 15.23 Updates and further notes
 
-**OpenTelemetry is the common standard** for traces, metrics and logs. Apps emit data over OTLP, and the backend (Jaeger, Tempo, Prometheus, Datadog…) can be swapped without code changes. `traceparent` is the W3C standard header that links traces across services.
+**OpenTelemetry is now the common language** for traces, metrics and logs. Your app sends them in one format (OTLP). You can change the tool behind it (Jaeger, Tempo, Prometheus, Datadog…) without changing your code. The header `traceparent` (W3C) connects the services.
 
 **Retry is built into Spring Framework 7** (Spring Boot 4):
 
@@ -1048,6 +1048,6 @@ Sources for 13.20–13.24 and 15.21–15.22: [Kafka design](https://kafka.apache
 public Seat reserve(long seatId) { … }      // at most 4 calls: 1 first attempt + 3 retries
 ```
 
-Enable it with `@EnableResilientMethods`. Note that `maxRetries` counts the **retries**, while Spring Retry's `maxAttempts` counts the **total** calls.
+Turn it on with `@EnableResilientMethods`. Careful with the numbers: `maxRetries` counts only the **extra tries**. The old `maxAttempts` of Spring Retry counts **all calls**, also the first one.
 
-**`Idempotency-Key` is still an IETF draft**, not an RFC. The draft recommends: missing key → `400`, same key with different content → `422`, first request still running → `409`.
+**`Idempotency-Key` is still only a draft** of the IETF, not an official RFC. The draft says: no key, answer `400`. Same key, other content: `422`. The first request still runs: `409`.

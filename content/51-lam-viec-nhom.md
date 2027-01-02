@@ -1,9 +1,9 @@
 ---
 number: 51
 title: "Làm việc nhóm: Git, build, phát hành, sự cố, dữ liệu cá nhân"
-core: "Thay đổi nhỏ, phát hành thường xuyên, dễ quay lui. Phần lớn thói quen tốt đều giúp một trong ba điều đó dễ hơn."
+core: "Sửa từng chút nhỏ, phát hành thường xuyên, và luôn có đường lùi. Gần như thói quen tốt nào cũng giúp một trong ba điều này."
 ideas:
-- "**Deploy** code và **phát hành** tính năng là hai việc khác nhau. Feature flag tách chúng ra."
+- "Đưa code lên server (**deploy**) và cho người dùng thấy tính năng (**release**) là hai việc khác nhau. Feature flag đứng ở giữa."
 - "Khi có sự cố: giảm thiệt hại trước, tìm nguyên nhân sau."
 - "Không rebase những commit người khác đang dùng."
 - "Bảng nào chứa dữ liệu của nhiều khách hàng cũng cần bộ lọc tenant mà không ai quên được."

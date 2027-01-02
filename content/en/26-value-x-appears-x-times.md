@@ -1,21 +1,21 @@
 ---
 number: 26
 title: "Coding: Value X appears X times"
-core: "For each value X, count how often it appears and choose the cheaper option: remove them all, or add/remove until there are exactly X."
+core: "For each value X, count how often it is there. Then choose the cheaper way: throw all of them away, or make it exactly X of them."
 ideas:
 - "Count frequencies with a map, O(N)."
-- "If `count < X`: compare `count` (remove all) with `X − count` (add) and take the smaller."
-- "If `count > X`: remove `count − X`."
-- "Clarify the question first: may you **add**, or only **remove**, and is an empty array valid?"
+- "Too few (`count < X`)? Compare: remove all (`count`), or add the missing ones (`X − count`). Take the smaller."
+- "Too many (`count > X`)? Remove `count − X`."
+- "Ask first: may I **add** numbers, or only **remove** them? Is an empty array fine?"
 quiz:
 - q: "The value 5 appears 2 times. How many operations are needed?"
   a: "min(2 to remove all, 3 to add) = 2."
 - q: "Do you need to consider pairs of values together?"
-  a: "No. Each value is independent, so the sum of the minimum costs is the answer."
+  a: "No. One value does not change anything for another value. So you just add up the cheapest ways."
 sources: []
 ---
 
-**Problem:** the array is **sorted**; each move **removes 1** or **inserts 1** element. Goal: every remaining value X must appear **exactly X times**. Find the minimum number of moves.
+**The task:** the array is **sorted**. In one move you **remove 1** number or **add 1** number. At the end, each value X that is left must be there **exactly X times**. How few moves do you need?
 
 **Formula:** for each value X that appears `count` times:
 
@@ -23,9 +23,9 @@ sources: []
 cost(X) = min(|X − count|, count)
 ```
 
-- `|X − count|`: moves to **bring it to exactly X** (insert if too few, remove if too many).
+- `|X − count|`: how many moves to **get exactly X** of them.
 - `count`: moves to **remove every** X.
-- Take the cheaper. The sum of the costs over all values = the answer.
+- Take the cheaper one. Add it up over all values.
 
 🧪 **Example `[1,1,3,4,4,4]`:**
 
@@ -37,10 +37,10 @@ cost(X) = min(|X − count|, count)
 
 **Total = 3.**
 
-⚠️ **Common mistakes when counting occurrences (sorted array, counting consecutive groups):**
+⚠️ **Easy mistakes when you count numbers that stand together:**
 
-- **Resetting `occ = 0`** instead of `1` on a new value (loses the first element of the group).
-- **Forgetting to "close" the last group** after the loop (`put(countingNum, occ)`).
+- At a new value you start again with **`occ = 0`** instead of `1`. Then the first number of the group is lost.
+- You **forget the last group** after the loop (`put(countingNum, occ)`).
 - **A wrong first formula:** `min(occNum, occTimes)`.
 
 ### 26.1 📊 A trace with `[1, 1, 3, 4, 4, 4]`

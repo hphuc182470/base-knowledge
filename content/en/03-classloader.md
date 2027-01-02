@@ -1,19 +1,19 @@
 ---
 number: 3
 title: ClassLoader & JIT
-core: "The ClassLoader decides which class is loaded and from where; the JIT turns frequently run code into optimised machine code."
+core: "The ClassLoader finds classes and brings them into the JVM. The JIT takes the code that runs most often and turns it into fast machine code."
 ideas:
-- "**Parent delegation**: ask the parent first, load it yourself second. This keeps core classes from being impersonated."
-- "A class's identity = **fully qualified name + class loader**. The same name from different loaders means two different classes."
-- "`ClassNotFoundException` means a lookup by name found nothing; `NoClassDefFoundError` means the class was there at compile time but is missing, or failed to initialise, at run time."
-- "Java apps are **slow right after startup** because the JIT has not compiled anything yet. Performance measurements need a warm-up."
+- "**Parent delegation**: ask your parent first, and load the class yourself only if the parent cannot. So nobody can replace Java's own classes with fake ones."
+- "For the JVM, a class is its **full name + the loader that loaded it**. The same name from two loaders is two different classes."
+- "`ClassNotFoundException`: the code looked for a class by its name and did not find it. `NoClassDefFoundError`: the class was there when you compiled, but at run time it is missing or could not start."
+- "A Java app is **slow in its first minutes**, because the JIT has not compiled anything yet. Warm the app up before you measure its speed."
 quiz:
 - q: "Why can't you write your own java.lang.String to replace the real one?"
-  a: "Parent delegation makes the Bootstrap loader load the real one first. The JVM also forbids other loaders from defining classes in java.* packages."
+  a: "Every loader asks its parent first, so the Bootstrap loader gives you the real String. The JVM also does not let other loaders create classes in java.* packages."
 - q: "When does a class's static block run?"
-  a: "In the Initialize step, the first time the class is actively used: creating an instance, calling a static method, or reading a static field that is not a compile-time constant."
+  a: "In the Initialize step, the first time you really use the class: you create an object, call a static method, or read a static field that is not a compile-time constant."
 - q: "How does Tomcat let two apps use two different versions of a library?"
-  a: "Each app has its own WebappClassLoader, and that loader looks in WEB-INF before asking its parent."
+  a: "Each app has its own WebappClassLoader, and this loader looks in WEB-INF first, before it asks its parent."
 sources:
 - title: Tomcat 11 Class Loader How-To
   url: https://tomcat.apache.org/tomcat-11.0-doc/class-loader-howto.html
@@ -25,7 +25,7 @@ sources:
 
 ### 3.1 ClassLoader & Parent Delegation
 
-The **ClassLoader** loads `.class` files into the JVM when they are needed. There are **3 levels**:
+The **ClassLoader** brings `.class` files into the JVM when the program needs them. There are **3 levels**:
 
 ```
 Bootstrap  (core classes: java.lang.*, written in native code → getClassLoader() returns null)
@@ -42,23 +42,23 @@ System.out.println(String.class.getClassLoader());   // null  (Bootstrap, no Jav
 System.out.println(MyApp.class.getClassLoader());    // jdk.internal.loader.ClassLoaders$AppClassLoader@...
 ```
 
-**Parent delegation:** when class `X` must be loaded, a loader **asks its parent first**, the parent asks the grandparent… Only when **nobody above** can find it does the current loader load it itself.
+**Parent delegation:** to load class `X`, a loader **asks its parent first**, and the parent asks its own parent. Only when **nobody above** has the class does the loader load it itself.
 
-**Why is it designed this way?**
+**Why does Java do it this way?**
 
-1. **Security:** nobody can put a fake `java.lang.String` on the classpath to override the core class, because Bootstrap is always asked first and returns the real `String`.
-2. **No duplicate loading:** if 2 different loaders load a class named `com.x.Foo`, the JVM treats them as **2 different types** → a very confusing `ClassCastException`: "`Foo cannot be cast to Foo`".
+1. **Safety:** nobody can put a fake `java.lang.String` on the classpath. Bootstrap is always asked first, and it returns the real `String`.
+2. **No class is loaded twice:** if 2 loaders load the same class `com.x.Foo`, the JVM sees **2 different types**. Then you get a very strange `ClassCastException`: "`Foo cannot be cast to Foo`".
 
-🧪 **A real case of the second problem:** an app server (Tomcat) hosts many web apps, each with its own ClassLoader. If a library is loaded twice by 2 different loaders and objects are passed between them, you see strange cast errors even though the class names are identical.
+🧪 **A real case:** one Tomcat server runs many web apps, and each app has its own ClassLoader. Two loaders load the same library. When one app passes an object to the other, you get a cast error, although the class names are the same.
 
 ### 3.2 JIT – Tiered Compilation
 
-**The problem:** bytecode run by the **interpreter** (one instruction at a time) **starts fast but runs slowly**. Machine code runs fast but takes time to compile.
+**The problem:** the **interpreter** runs bytecode one instruction at a time. It **starts at once but runs slowly**. Machine code runs fast, but it takes time to make.
 
-**The JVM's solution:** watch the code as it runs and **compile only the "hot" parts** (those run many times) to machine code.
+**What the JVM does:** it watches the program and **compiles only the "hot" parts**, the code that runs many times.
 
-- **C1 compiler:** compiles **fast**, optimises **little**.
-- **C2 compiler:** compiles **slowly**, optimises **deeply** (method inlining, *escape analysis*, removing array bounds checks…).
+- **C1 compiler:** compiles **quickly**, and makes the code a **little** faster.
+- **C2 compiler:** compiles **slowly**, and makes the code **much** faster. It copies small methods into their caller (inlining), finds objects that never leave a method (*escape analysis*), and removes array checks it does not need.
 
 **The tiers:**
 
@@ -68,16 +68,16 @@ Tier 1,2,3: C1 (with/without profiling)
 Tier 4: C2 (highest optimisation)
 ```
 
-The JVM **counts method calls** and **loop iterations (loop back-edges)**; past a threshold, the code is promoted.
+The JVM **counts** how often each method is called and how often each **loop** goes round. When the number is high enough, the code moves up one level.
 
-**Deoptimization:** C2 optimises based on **assumptions** (e.g. "this variable is always an `ArrayList`"). If an assumption later proves wrong → the JVM **drops the optimised code, goes back to the interpreter**, then recompiles.
+**Deoptimization:** C2 makes **guesses**, for example "this variable is always an `ArrayList`". When a guess turns out wrong, the JVM **throws the fast code away, goes back to the interpreter**, and compiles again later.
 
-**Practical consequences:**
+**What this means for you:**
 
-- You need a **JIT warm-up**: an app that has just started is usually slower than it is a few minutes later. That is why load tests must warm up first.
-- **Hand-written microbenchmarks** (a `for` loop of a few thousand runs timed with `System.nanoTime`) often give **misleading** results → use **JMH** (Java Microbenchmark Harness), which warms up by itself and prevents optimisations from spoiling the measurement.
+- **Warm-up:** an app that has just started is slower than the same app a few minutes later. So a load test must warm it up first.
+- Do not trust a **speed test you write by hand** (a `for` loop with `System.nanoTime`). The numbers are often **wrong**. Use **JMH** (Java Microbenchmark Harness): it warms up for you and stops the JIT from spoiling the test.
 
-💡 **An analogy:** it is like a new employee. At first they do everything by the manual (interpreter); for work that repeats often they find a shortcut (C1), and eventually become an expert who does it extremely fast (C2). But if the requirements change unexpectedly, it is back to the manual (deopt).
+💡 **Think of a new employee.** At first they follow the manual line by line (interpreter). For work that comes back often, they find a shorter way (C1). After a long time they are an expert and do it very fast (C2). But when the work suddenly changes, they open the manual again (deopt).
 
 ### 3.3 📊 Parent delegation
 
@@ -110,8 +110,8 @@ Loading java.lang.String: Bootstrap already has it → returned at once → your
                                    null)
 ```
 
-🧪 `static int x = 5;`: in **Prepare**, `x = 0`; only at **Initialization** does it become `5`.
-A class is initialised the **first time it is used** (creating an object, calling a static method, accessing a static field), not when the JVM starts → which is why `ExceptionInInitializerError` can appear "out of nowhere" in the middle of a run.
+🧪 Take `static int x = 5;`. In **Prepare**, `x = 0`. Only in **Initialization** does it become `5`.
+A class starts up the **first time you use it** (create an object, call a static method, read a static field), not when the JVM starts. That is why `ExceptionInInitializerError` can suddenly appear in the middle of a run.
 
 ### 3.5 Going further: Tomcat's ClassLoader tree (why each webapp has its own world)
 
@@ -124,9 +124,9 @@ Bootstrap
                     └─ WebappClassLoader of app2   (app2's own libs)
 ```
 
-- App1 and App2 can use **2 different versions** of the same library without clashing.
-- ⚠️ To make that work, WebappClassLoader **reverses** parent delegation: it looks in `WEB-INF/classes` and `WEB-INF/lib` **first**, then asks its parent. The exceptions are JRE classes and the Servlet API (Jakarta EE), which still go to the parent first.
-- The trade-off: an object created by one loader **cannot be cast** to the other loader's type ("`Foo cannot be cast to Foo`").
+- App1 and App2 can use **2 versions** of the same library without any conflict.
+- ⚠️ To make this work, WebappClassLoader **turns the rule around**. It looks in `WEB-INF/classes` and `WEB-INF/lib` **first**, then asks its parent. Only JRE classes and the Servlet API (Jakarta EE) still go to the parent first.
+- The price: you **cannot cast** an object from one loader to the type of the other loader ("`Foo cannot be cast to Foo`").
 
 ### 3.6 📊 JIT tiered compilation
 
@@ -148,7 +148,7 @@ Time:             0 ................ warm-up (seconds to minutes) ..............
 
 ### 3.7 Updates and further notes
 
-**Faster startup with the AOT cache (Project Leyden).** The JVM can save the results of class loading and linking from a trial run and reuse them:
+**Start faster with the AOT cache (Project Leyden).** You run the app once as a trial. The JVM saves the classes it loaded, and uses them again next time:
 
 ```bash
 # Java 25+: one step to create the cache, the next one to run with it
@@ -156,6 +156,6 @@ java -XX:AOTCacheOutput=app.aot -jar app.jar
 java -XX:AOTCache=app.aot -jar app.jar
 ```
 
-Unlike a GraalVM native image, this is **still a full JVM**: the JIT still runs and reflection still works; only startup gets shorter.
+This is not a GraalVM native image. It is **still a normal JVM**: the JIT works, reflection works. Only the start gets shorter.
 
-**Resolve may happen late.** The Resolve step in Linking does not have to finish before Initialize; the JVM may wait until a reference is first used.
+**Resolve may come late.** In Linking, the Resolve step does not have to finish before Initialize. The JVM may wait until the code first needs that reference.

@@ -1,21 +1,21 @@
 ---
 number: 1
 title: JVM, JRE, JDK & bộ nhớ
-core: JVM biến bytecode thành lệnh máy và tự quản lý bộ nhớ; hầu hết sự cố production của Java quy về câu hỏi "vùng nhớ nào đang hết".
+core: "JVM chạy chương trình và trông coi bộ nhớ cho bạn. Đa số sự cố Java quy về một câu hỏi: phần bộ nhớ nào đang đầy?"
 ideas:
-- '**JDK** để viết code, **JRE** để chạy, **JVM** là bộ máy thực thi bytecode nằm bên trong.'
-- '**Heap** chứa object và dùng chung cho mọi thread; **stack** chứa biến cục bộ và riêng cho từng thread.'
-- Heap chỉ là **một phần** RAM của process. Metaspace, thread stack, direct buffer, code cache nằm ngoài heap, nên pod có thể bị OOMKilled dù heap còn trống.
-- 'Đọc đúng **thông báo lỗi** trước khi tăng RAM: mỗi loại OOM chỉ về một vùng nhớ khác nhau.'
+- "Bạn viết code bằng **JDK**. Bạn chạy nó bằng **JRE**. **JVM** là động cơ bên trong, chạy bytecode."
+- "**Heap** chứa object, mọi thread dùng chung. **Stack** chứa biến cục bộ, mỗi thread có một cái riêng."
+- "Heap chỉ là **một phần** của RAM. Metaspace, stack của thread, direct buffer và code cache nằm ngoài nó. Vì vậy pod có thể bị OOMKilled khi heap vẫn còn chỗ."
+- "Đọc kỹ **dòng báo lỗi** trước khi thêm RAM. Mỗi dòng chỉ ra một vùng nhớ khác nhau."
 quiz:
 - q: Pod Java bị OOMKilled nhưng log không có OutOfMemoryError. Vì sao?
-  a: Tổng RAM của process (heap + metaspace + stack + direct buffer + code cache) vượt limit của container, nên kernel giết process. JVM không kịp ném lỗi vì bản thân heap chưa đầy.
+  a: "Tổng RAM (heap, metaspace, stack, direct buffer, code cache) vượt giới hạn container nên Linux giết process. Bản thân heap chưa đầy, nên JVM không có lỗi gì để báo."
 - q: Biến cục bộ kiểu object nằm ở đâu?
-  a: Tham chiếu nằm trên stack của thread, còn object nó trỏ tới nằm trên heap.
+  a: "Tham chiếu nằm trên stack của thread. Object mà nó trỏ tới nằm trên heap."
 - q: Vì sao tăng -Xmx không chữa được "unable to create native thread"?
-  a: Lỗi đó do hết giới hạn thread/process của hệ điều hành hoặc hết bộ nhớ ngoài heap. Heap lớn hơn còn làm phần ngoài heap nhỏ lại.
+  a: "Lỗi này nói rằng hệ điều hành không cho thêm thread nữa, hoặc bộ nhớ ngoài heap đã hết. Heap càng to thì phần ngoài heap càng ít."
 - q: -Xms là gì?
-  a: 'Kích thước heap lúc khởi động, cũng là mức sàn: JVM không thu heap xuống thấp hơn.'
+  a: "Cỡ heap lúc app khởi động. Nó cũng là sàn: JVM không bao giờ thu heap nhỏ hơn mức này."
 sources:
 - title: 'JEP 519: Compact Object Headers'
   url: https://openjdk.org/jeps/519
@@ -27,29 +27,29 @@ sources:
 
 ### 1.1 Quan hệ JDK ⊃ JRE ⊃ JVM
 
-**Nói đơn giản:** JDK chứa JRE, JRE chứa JVM — như ba lớp búp bê Nga lồng nhau.
+**Ngắn gọn:** JDK chứa JRE, JRE chứa JVM, như ba con búp bê Nga lồng nhau.
 
 | Thành phần | Là gì | Dùng để làm gì |
 | --- | --- | --- |
 | **JVM** | Máy ảo chạy bytecode | Chạy chương trình, quản lý bộ nhớ, GC, JIT |
 | **JRE** | JVM + thư viện chuẩn | Chỉ để **chạy** ứng dụng |
-| **JDK** | JRE + công cụ phát triển | Để **viết, build, debug, chẩn đoán** ứng dụng |
+| **JDK** | JRE + công cụ cho lập trình viên | Để **viết, build, debug** chương trình và tìm lỗi |
 
 **JVM chi tiết:**
 
-- JVM là máy ảo chạy **bytecode** (file `.class`). Bạn viết `.java` → `javac` biên dịch ra `.class` → JVM đọc `.class` và chạy.
-- Nhờ vậy mà "**viết 1 lần, chạy mọi nơi**": cùng 1 file `.class` chạy được trên Windows, Linux, Mac vì mỗi hệ điều hành có JVM riêng "dịch" bytecode ra lệnh máy phù hợp.
-- JVM chỉ là một **đặc tả (specification)** — một bản mô tả "JVM phải hành xử thế nào". Có nhiều bản **cài đặt** theo đặc tả đó:
-  - **HotSpot:** bản mặc định của Oracle/OpenJDK, dùng phổ biến nhất.
-  - **GraalVM:** hỗ trợ **AOT** (biên dịch trước ra file chạy native), khởi động rất nhanh → hợp cloud-native, serverless.
-  - **OpenJ9** (IBM): tối ưu để **tốn ít RAM** hơn.
+- JVM là một máy ảo chạy **bytecode** (file `.class`). Bạn viết file `.java`. `javac` biến nó thành file `.class`. JVM đọc và chạy file `.class` đó.
+- Nhờ vậy Java mới có câu "**write once, run anywhere**" (viết một lần, chạy mọi nơi). Cùng một file `.class` chạy được trên Windows, Linux và Mac. Mỗi hệ điều hành có JVM riêng, và JVM đó đổi bytecode thành mã máy phù hợp.
+- "JVM" thật ra là tên một **bản đặc tả**: tài liệu nói JVM phải chạy thế nào. Có nhiều sản phẩm làm theo nó:
+  - **HotSpot:** mặc định trong Oracle JDK và OpenJDK. Hầu như ai cũng dùng nó.
+  - **GraalVM:** có thể biên dịch app **trước khi chạy** (**AOT**) thành chương trình native. Nó khởi động rất nhanh, nên hợp với cloud và serverless.
+  - **OpenJ9** (IBM): làm ra để **tốn ít RAM hơn**.
 
-**JRE chi tiết:** gồm JVM + thư viện chuẩn như `java.lang`, `java.util`, `java.io`… Đủ để chạy app nhưng **không có** trình biên dịch.
+**JRE chi tiết:** JVM cộng thư viện chuẩn như `java.lang`, `java.util`, `java.io`. Đủ để chạy app, nhưng **không có trình biên dịch**.
 
-**JDK chi tiết:** thêm các công cụ:
+**JDK chi tiết:** có thêm các công cụ:
 
-- `javac` (biên dịch), `jar` (đóng gói), `javadoc` (sinh tài liệu), `jdb` (debugger);
-- `jcmd`, `jconsole`, JMC (**JDK Mission Control**) để theo dõi/chẩn đoán JVM đang chạy.
+- `javac` để biên dịch, `jar` để đóng gói, `javadoc` để tạo tài liệu, `jdb` để debug.
+- `jcmd`, `jconsole` và JMC (**JDK Mission Control**) giúp bạn nhìn vào bên trong một JVM đang chạy.
 
 🧪 **Ví dụ vòng đời một chương trình:**
 
@@ -61,22 +61,22 @@ jcmd <pid> Thread.print   # JDK: xem các thread đang chạy của tiến trìn
 
 **Một số sự thật cần nhớ:**
 
-- Từ **Java 11**, Oracle không phát hành JRE riêng nữa. Muốn runtime gọn nhẹ thì dùng `jlink` để tự đóng gói một runtime tối giản chỉ gồm module cần thiết.
-- ✅ **Production thường cài thẳng JDK** (không chỉ JRE) vì khi có sự cố bạn cần `jcmd`, **JFR** để chẩn đoán ngay trên máy đang chạy. Image Docker "distroless/JRE" tuy nhỏ nhưng **không có `jcmd`** → khó debug (xem mục 28).
+- Từ **Java 11**, Oracle không phát hành JRE riêng nữa. Muốn bản chạy nhỏ gọn? Dùng `jlink` để tự đóng gói đúng những module bạn cần.
+- ✅ **Trên production, người ta thường cài cả JDK**, không chỉ JRE. Khi có sự cố, bạn cần `jcmd` và **JFR** để xem app đang chạy. Image Docker nhỏ kiểu "distroless" hay JRE **không có `jcmd`**, nên rất khó debug (xem mục 28).
 
 🎤 **Câu hỏi hay gặp: "JDK, JRE, JVM khác nhau thế nào?"**
 
-> "JVM chạy bytecode và quản lý bộ nhớ. JRE là JVM cộng thư viện chuẩn, đủ để chạy app. JDK là JRE cộng công cụ dev như javac, jcmd. Production em thường cài JDK để có jcmd và JFR khi cần chẩn đoán."
+> "JVM chạy bytecode và quản lý bộ nhớ. JRE là JVM cộng thư viện chuẩn, đủ để chạy app. JDK là JRE cộng công cụ cho lập trình viên, như javac và jcmd. Trên production tôi thường cài JDK, vì khi có sự cố tôi cần jcmd và JFR."
 
 ### 1.2 Các vùng nhớ (Memory areas)
 
 | Vùng | Chứa gì | Dùng chung hay riêng | Ghi chú |
 | --- | --- | --- | --- |
-| **Heap** | Toàn bộ **object** (`new ...`) | Dùng chung mọi thread | Là nơi GC làm việc. Chia **Young** (Eden + 2 Survivor S0/S1) và **Old/Tenured** |
-| **Stack** | **Frame** của mỗi lần gọi hàm: biến cục bộ, tham số | **Mỗi thread 1 stack** | Mặc định ~512KB–1MB (`-Xss`). Hàm trả về thì frame bị bỏ |
-| **Metaspace** (Java 8+, thay PermGen) | **Metadata của class** (tên class, method, hằng số…) | Dùng chung | Nằm **ngoài heap** (native memory), tự lớn dần |
-| **PC register** | Địa chỉ lệnh đang chạy | Mỗi thread 1 | Nhỏ, ít khi phải quan tâm |
-| **Native memory** | Bộ nhớ ngoài heap (direct buffer, thread stack, JIT code cache…) | | Không bị `-Xmx` giới hạn |
+| **Heap** | Mọi **object** (`new ...`) | Mọi thread dùng chung | GC làm việc ở đây. Gồm hai phần: **Young** (Eden + 2 Survivor, S0/S1) và **Old/Tenured** |
+| **Stack** | Mỗi lần gọi hàm là một **frame**: tham số và biến cục bộ | **Mỗi thread một cái** | Mặc định khoảng 512KB–1MB (`-Xss`). Hàm trả về là frame của nó biến mất |
+| **Metaspace** (Java 8+, thay PermGen) | **Thông tin về class**: tên, hàm, hằng số | Dùng chung | Nằm **ngoài heap** (native memory). Tự to lên khi cần |
+| **PC register** | Thread đang chạy tới lệnh nào | Mỗi thread một cái | Rất nhỏ. Gần như không phải nghĩ tới |
+| **Native memory** | Mọi thứ khác ngoài heap: direct buffer, stack của thread, code cache của JIT |  | `-Xmx` không giới hạn được phần này |
 
 🧪 **Ví dụ: biến nằm ở đâu?**
 
@@ -89,21 +89,21 @@ void process() {
     // cho tới khi không ai tham chiếu nữa và GC dọn.
 ```
 
-💡 **Phép ví von:** Stack giống **tờ giấy nháp** của mỗi người (riêng tư, vứt đi khi xong việc). Heap giống **kho chung** của công ty (ai cũng lấy được, cần người dọn kho = GC).
+💡 **Hãy nghĩ tới một văn phòng:** stack là **giấy nháp** trên bàn riêng của bạn, làm xong thì vứt. Heap là **nhà kho** cả công ty dùng chung, nên phải có người dọn. Người dọn đó là GC.
 
-⚠️ **Ba lỗi bộ nhớ thường gặp** (hai lỗi đầu là `OutOfMemoryError`, lỗi cuối là `StackOverflowError` — một lỗi khác loại):
+⚠️ **Ba lỗi bộ nhớ hay gặp.** Hai lỗi đầu là `OutOfMemoryError`. Lỗi cuối, `StackOverflowError`, là loại khác:
 
-- `OutOfMemoryError: Java heap space` → heap đầy.
-- `OutOfMemoryError: Metaspace` → quá nhiều class được load (thường do load class động, hot-reload lặp mãi).
-- `StackOverflowError` → đệ quy quá sâu, stack của 1 thread đầy.
+- `OutOfMemoryError: Java heap space`: heap đầy.
+- `OutOfMemoryError: Metaspace`: nạp quá nhiều class. Thường do app cứ tạo thêm hoặc nạp lại class mãi.
+- `StackOverflowError`: một hàm tự gọi lại chính nó quá nhiều lần, làm đầy stack của một thread.
 
 ### 1.3 Thread & OS thread
 
-**Platform thread** (`new Thread()`) map **1–1** với một **thread của hệ điều hành**:
+Một **platform thread** (`new Thread()`) là **một** **thread thật của hệ điều hành**. Chúng đi theo cặp **1–1**:
 
-- Mỗi thread **đặt trước** ~**1MB địa chỉ ảo** cho stack (Linux x64); RAM thật chỉ bị chiếm dần theo phần stack đã dùng.
-- Chuyển qua lại giữa các thread (**context switch**) tốn CPU.
-- Tạo bừa hàng chục nghìn thread → hết RAM hoặc lỗi `unable to create new native thread`.
+- Mỗi thread **giữ chỗ** khoảng **1MB địa chỉ** cho stack (Linux x64). RAM thật chỉ bị tốn cho phần stack đã dùng tới.
+- Chuyển từ thread này sang thread khác (**context switch**) tốn CPU.
+- Tạo hàng chục nghìn thread thì hết RAM, hoặc gặp lỗi `unable to create new native thread`.
 
 🧪 **Ví dụ (đừng làm ở production):**
 
@@ -113,31 +113,31 @@ for (int i = 0; i < 100_000; i++) {
 }
 ```
 
-**Ngoại lệ — hai loại thread không map 1–1 với OS thread:**
+**Có hai loại thread khác hẳn. Chúng không đi 1–1 với thread của hệ điều hành:**
 
-- **Green thread** (Java 1.0–1.1): JVM tự lập lịch, nhưng không tận dụng được đa core → **đã bỏ**.
+- **Green thread** (Java 1.0–1.1): JVM tự chạy chúng, nhưng chỉ dùng được một core. Java đã **bỏ** loại này.
 - **Virtual thread** (Java 21): xem mục 4.6.
 
-**Vì thế phải dùng thread pool:** tạo sẵn một số thread cố định, tái sử dụng; task dư thì xếp hàng trong queue (xem mục 7.1).
+**Vì vậy ta dùng thread pool.** Tạo sẵn một số thread cố định rồi dùng đi dùng lại. Việc nào chưa tới lượt thì chờ trong hàng đợi (xem mục 7.1).
 
 ### 1.4 `-Xms` / `-Xmx` (sửa hiểu nhầm hay gặp)
 
-- `-Xms`: kích thước heap JVM **xin sẵn** lúc khởi động (heap khởi đầu).
-- `-Xmx`: kích thước heap **tối đa**. Vượt → `OutOfMemoryError: Java heap space`.
+- `-Xms`: cỡ heap JVM **xin ngay lúc khởi động**.
+- `-Xmx`: cỡ **lớn nhất** heap được phép đạt tới. Cần nhiều hơn thì gặp `OutOfMemoryError: Java heap space`.
 
-⚠️ **Hiểu nhầm phổ biến:** "Xms là mức baseline, GC sẽ cố đưa lượng heap **đang dùng** về mức đó". **Sai.** `-Xms` là kích thước heap lúc khởi động và cũng là **sàn**: JVM có thể thu nhỏ heap sau GC (theo `MinHeapFreeRatio`/`MaxHeapFreeRatio`) nhưng không xuống dưới `-Xms`.
+⚠️ **Hiểu lầm hay gặp:** "GC cố đưa phần heap **đang dùng** về lại mức Xms." **Sai.** `-Xms` là cỡ lúc khởi động, và cũng là **sàn**. Sau khi GC, JVM có thể thu heap lại (theo `MinHeapFreeRatio`/`MaxHeapFreeRatio`), nhưng không bao giờ nhỏ hơn `-Xms`.
 
-**GC chạy khi nào?** Chủ yếu khi vùng tương ứng **đầy hoặc chạm ngưỡng**:
+**GC chạy khi nào?** Chủ yếu khi một vùng **đầy, hoặc gần đầy**:
 
-- **Eden đầy** → Minor GC.
-- **Old đầy / gần đầy** → Major / Full GC.
-- Ngoài ra: G1 bắt đầu đánh dấu **sớm** khi Old chạm ngưỡng IHOP (mục 2.2), ZGC chạy chủ động theo tốc độ cấp phát, và `System.gc()` yêu cầu GC trực tiếp.
+- **Eden đầy:** Minor GC.
+- **Old đầy hoặc gần đầy:** Major / Full GC.
+- Có GC khởi động sớm hơn. G1 bắt đầu đánh dấu khi Old chạm mức gọi là IHOP (mục 2.2). ZGC nhìn tốc độ tạo object rồi tự chạy. Còn `System.gc()` là yêu cầu GC trực tiếp.
 
-🧪 **Ví dụ:** `-Xms512m -Xmx2g`. Heap đang dùng 1.5GB — **hoàn toàn bình thường**, vì JVM đã mở rộng heap từ 512MB lên và chưa có lý do dọn. Dùng 1.5GB không có nghĩa là "rò rỉ".
+🧪 **Ví dụ:** bạn đặt `-Xms512m -Xmx2g` và heap đang dùng 1.5GB. Chuyện này **bình thường**. JVM cho heap lớn dần từ 512MB và chưa có lý do để dọn. Dùng 1.5GB không có nghĩa là bị leak.
 
-✅ **Best practice trong container (Docker/K8s):** đặt **`Xms = Xmx`** để JVM không phải xin thêm RAM từ OS dần dần (xin RAM lúc đang chạy tốn chi phí và có thể gây giật).
+✅ **Trong container (Docker/K8s):** đặt **`Xms = Xmx`**. Khi đó JVM xin đủ RAM một lần. Xin thêm lúc app đang chạy thì chậm và có thể làm app khựng lại.
 
-⚠️ Trong container, hãy để `Xmx` **nhỏ hơn** giới hạn memory của container (chừa chỗ cho metaspace, thread stack, native) — nếu không, container bị OOM-kill dù heap chưa đầy.
+⚠️ Trong container, để `Xmx` **nhỏ hơn** giới hạn bộ nhớ. Metaspace, stack của thread và native memory cũng cần chỗ. Quên điều này thì container bị giết dù heap chưa đầy.
 
 ### 1.5 📊 Sơ đồ tổng quan: từ file `.java` tới lúc chạy
 
@@ -182,7 +182,7 @@ for (int i = 0; i < 100_000; i++) {
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-**Cách đọc:** hàm `A()` gọi `B()` gọi `C()` thì stack có 3 frame chồng lên nhau (C ở trên cùng). `C()` xong thì frame C bị bỏ. Đệ quy không có điểm dừng → stack đầy → `StackOverflowError`.
+**Cách đọc:** `A()` gọi `B()`, rồi `B()` gọi `C()`. Lúc này stack có 3 frame, C nằm trên cùng. `C()` xong thì frame của nó biến mất. Nếu một hàm tự gọi mình mãi không dừng, stack đầy và bạn gặp `StackOverflowError`.
 
 ### 1.7 📊 Bộ nhớ của một container Java (hay bị hỏi khi chạy K8s)
 
@@ -194,20 +194,20 @@ Giới hạn của container (VD 2 GiB)  ── vượt là bị OOM-Kill bởi 
 └───────────────────────────────────────────────────────────────┘
 ```
 
-- ✅ Đặt `-XX:MaxRAMPercentage=70` (JVM tự tính Xmx theo % RAM của container) thay vì hardcode `-Xmx`.
-- ⚠️ Heap chưa đầy mà pod vẫn bị `OOMKilled` → thường do **native memory** (thread quá nhiều, direct buffer, metaspace) chứ không phải heap.
+- ✅ Dùng `-XX:MaxRAMPercentage=70` thay vì ghi cứng `-Xmx`. JVM sẽ tự tính cỡ heap từ RAM của container.
+- ⚠️ Heap chưa đầy mà pod vẫn bị `OOMKilled`? Hãy xem **native memory**: quá nhiều thread, direct buffer, hoặc metaspace.
 
 ### 1.8 Bảng cờ JVM hay gặp
 
 | Cờ | Ý nghĩa |
 | --- | --- |
-| `-Xms` / `-Xmx` | Heap khởi đầu / tối đa |
-| `-Xss` | Kích thước stack mỗi thread |
+| `-Xms` / `-Xmx` | Cỡ heap lúc đầu / cỡ lớn nhất |
+| `-Xss` | Cỡ stack của mỗi thread |
 | `-XX:MaxMetaspaceSize` | Giới hạn metaspace (mặc định không giới hạn) |
 | `-XX:MaxRAMPercentage` | Heap tối đa theo % RAM container |
 | `-XX:+UseG1GC` / `-XX:+UseZGC` | Chọn GC |
-| `-XX:MaxGCPauseMillis` | Mục tiêu pause của G1 |
-| `-XX:+HeapDumpOnOutOfMemoryError` | Tự dump heap khi OOM |
+| `-XX:MaxGCPauseMillis` | Bạn chấp nhận app dừng tối đa bao lâu (G1 cố giữ theo) |
+| `-XX:+HeapDumpOnOutOfMemoryError` | Tự chụp lại heap khi hết bộ nhớ |
 | `-XX:HeapDumpPath=/dumps` | Nơi lưu heap dump |
 | `-Xlog:gc*` | Ghi log GC (Java 9+) |
 
@@ -215,16 +215,16 @@ Giới hạn của container (VD 2 GiB)  ── vượt là bị OOM-Kill bởi 
 
 | Thông báo | Nghĩa là | Hướng xử lý |
 | --- | --- | --- |
-| `Java heap space` | Heap đầy | Tìm leak / tăng Xmx |
-| `GC overhead limit exceeded` | GC chạy liên tục mà dọn được rất ít | Thường là leak |
-| `Metaspace` | Quá nhiều class | Kiểm tra load class động, hot-reload |
-| `unable to create native thread` (JDK cũ: `unable to create new native thread`) | Hết quyền/RAM tạo thread OS | Giảm số thread, dùng pool, virtual thread |
-| `Direct buffer memory` | Hết bộ nhớ direct (Netty, NIO) | Giới hạn `-XX:MaxDirectMemorySize`, kiểm tra release buffer |
+| `Java heap space` | Heap đầy | Tìm leak, hoặc tăng Xmx |
+| `GC overhead limit exceeded` | GC làm việc liên tục mà gần như không dọn được gì | Thường là leak |
+| `Metaspace` | Quá nhiều class | Tìm xem cái gì cứ tạo hoặc nạp lại class |
+| `unable to create native thread` (JDK cũ: `unable to create new native thread`) | Hệ điều hành không cho thêm thread, hoặc hết RAM cho chúng | Dùng ít thread hơn, dùng pool, hoặc virtual thread |
+| `Direct buffer memory` | Hết direct memory (Netty, NIO) | Đặt `-XX:MaxDirectMemorySize` và kiểm tra buffer có được trả lại không |
 
 ### 1.10 Cập nhật và mở rộng
 
-**Đặt heap trong container.** Không đặt `-Xmx` thì JVM chỉ lấy tối đa **25%** RAM của container (`MaxRAMPercentage` mặc định). Container chỉ chạy một app Java thì thường đặt `-XX:MaxRAMPercentage=70` tới `75`, phần còn lại dành cho vùng ngoài heap.
+**Trong container, heap nên to bao nhiêu?** Nếu không đặt gì, JVM chỉ dùng tối đa **25%** RAM của container (mặc định của `MaxRAMPercentage`). Khi container chỉ chạy một app Java, người ta thường đặt `-XX:MaxRAMPercentage=70` tới `75`. Phần còn lại dành cho bộ nhớ ngoài heap.
 
-**Compact object headers.** Header của object trên JVM 64-bit giảm từ 12 byte xuống **8 byte**. Là tính năng chính thức từ Java 25 (bật bằng `-XX:+UseCompactObjectHeaders`) và **bật mặc định từ Java 27**. App có nhiều object nhỏ được giảm heap mà không phải sửa code.
+**Phần đầu của object nhỏ lại.** Object nào cũng có một phần đầu (header). Trên JVM 64-bit, giờ nó chỉ còn **8 byte** thay vì 12. Java 25 đưa vào chính thức (`-XX:+UseCompactObjectHeaders`), và **từ Java 27 được bật sẵn**. App có nhiều object nhỏ sẽ tốn ít heap hơn mà không phải sửa code.
 
-**JRE ngày nay.** Từ JDK 11, Oracle không còn phát hành JRE riêng. Muốn bản chạy gọn thì dùng `jlink` để tự đóng gói runtime chỉ gồm module cần thiết, hoặc dùng image JRE của các bản phân phối như Eclipse Temurin.
+**JRE ngày nay.** Từ JDK 11, Oracle không phát hành JRE riêng. Bạn có thể dùng `jlink` để đóng gói đúng module cần dùng, hoặc lấy image JRE của nhà khác như Eclipse Temurin.

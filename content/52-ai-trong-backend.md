@@ -1,10 +1,10 @@
 ---
 number: 52
 title: "Tính năng AI trong backend"
-core: "Hãy coi mô hình ngôn ngữ như một service đối tác: chậm, tốn tiền, và đôi khi trả lời sai một cách rất tự tin."
+core: "Mô hình ngôn ngữ giống một service đối tác: chậm, tốn tiền, và đôi khi trả lời sai mà nghe rất chắc chắn."
 ideas:
 - "**RAG** = tìm trong tài liệu của mình trước, rồi để mô hình trả lời dựa trên phần tìm được."
-- "Kết quả của mô hình là **đầu vào không đáng tin**. Kiểm tra nó như form do người lạ gửi."
+- "Thứ mô hình viết ra là **đầu vào không đáng tin**. Hãy kiểm tra nó như form do người lạ gửi."
 - "**Prompt injection** không sửa được chỉ bằng câu chữ. Hãy giới hạn những gì mô hình được phép làm."
 - "Không có bộ câu hỏi kiểm tra cố định thì không biết thay đổi có làm tốt hơn hay không."
 quiz:

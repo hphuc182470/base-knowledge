@@ -1,19 +1,19 @@
 ---
 number: 36
 title: Design Patterns thường gặp
-core: Pattern là tên gọi chung cho lời giải quen thuộc. Giá trị nằm ở chỗ nhận ra vấn đề, không phải ở chỗ dùng cho nhiều.
+core: "Pattern là tên gọi ngắn cho một bài toán quen và cách giải của nó. Hãy học cách nhận ra bài toán. Đừng cố dùng thật nhiều pattern."
 ideas:
-- '**Strategy** thay chuỗi `if-else` theo loại. Trong Spring, tiêm `Map<String, Interface>` là xong.'
-- '**Decorator** thêm hành vi, **Proxy** kiểm soát truy cập, **Adapter** đổi giao diện. Cấu trúc giống nhau, mục đích khác nhau.'
-- '**Singleton** để Spring lo; tự viết thì dùng `enum`.'
-- Lambda thay được nhiều class nhỏ của Strategy và Template Method.
+- "**Strategy** thay cho chuỗi `if-else` dài. Trong Spring chỉ cần inject một `Map<String, Interface>`."
+- "**Decorator** thêm một thứ. **Proxy** gác cửa. **Adapter** đổi đầu cắm. Nhìn code thì giống nhau, nhưng mục đích khác nhau."
+- "Để Spring tạo **Singleton** cho bạn. Buộc phải tự viết thì dùng `enum`."
+- "Với Strategy hay Template Method nhỏ, thường chỉ cần một lambda, không cần cả class."
 quiz:
 - q: Decorator và Proxy khác nhau thế nào?
-  a: Decorator thêm hành vi và client thường chủ động bọc. Proxy kiểm soát truy cập và client thường không biết, như @Transactional.
+  a: "Decorator thêm một thứ, và bạn cố ý tự bọc nó. Proxy kiểm soát ai được vào, và thường bạn còn không biết có nó, như với @Transactional."
 - q: Vì sao Singleton bằng enum an toàn nhất?
-  a: JVM bảo đảm chỉ tạo một lần, an toàn đa luồng, và không bị phá bằng serialization hay reflection.
+  a: "JVM chỉ tạo nó một lần, nhiều thread cũng không sao, và serialization hay reflection cũng không tạo ra cái thứ hai được."
 - q: Khi nào không nên dùng pattern?
-  a: Khi chỉ có một cách làm và chưa có dấu hiệu thay đổi. Thêm tầng trừu tượng là thêm thứ phải đọc.
+  a: "Khi chỉ có một cách làm và không có gì sắp thay đổi. Mỗi lớp thêm vào là thêm code phải đọc."
 sources:
 - title: 'Refactoring.Guru: Design Patterns'
   url: https://refactoring.guru/design-patterns
@@ -29,7 +29,7 @@ sources:
 | **Structural** (cấu trúc) | Ghép class/object | Adapter, Decorator, Proxy, Facade |
 | **Behavioral** (hành vi) | Cách object phối hợp | Strategy, Observer, Template Method |
 
-### 36.2 📊 Strategy (đổi thuật toán lúc runtime) — nền của DI và `PaymentGateway`
+### 36.2 📊 Strategy: đổi cách làm ngay khi app đang chạy (`PaymentGateway` chạy kiểu này)
 
 ```
  ┌──────────────┐ dùng  ┌─────────────────────┐
@@ -51,15 +51,15 @@ class NotifierFactory {
 }
 ```
 
-Giấu việc `new` cụ thể sau một hàm; trong Spring, container **chính là factory khổng lồ**.
+Bạn xin một hàm đưa cho object, và không thấy `new` đâu. Bản thân Spring **là một nhà máy (factory) rất lớn**.
 
-### 36.4 📊 Builder (object nhiều tham số tuỳ chọn)
+### 36.4 📊 Builder (object có nhiều phần không bắt buộc)
 
 ```java
 Order o = Order.builder().userId(1).items(items).coupon("SALE").build();   // rõ nghĩa hơn constructor 8 tham số
 ```
 
-(Lombok `@Builder` sinh sẵn.) Kết hợp với **immutable** để object an toàn.
+(Lombok viết hộ đoạn này bằng `@Builder`.) Hợp nhất với object **không đổi** sau khi tạo.
 
 ### 36.5 📊 Singleton
 
@@ -109,7 +109,7 @@ Order o = Order.builder().userId(1).items(items).coupon("SALE").build();   // r�
 
 | Tình huống | Nên dùng |
 | --- | --- |
-| Tập loại **cố định**, hay thêm **thao tác** mới | `sealed interface` + pattern `switch`: thêm loại mới thì compiler báo chỗ thiếu |
-| Tập thao tác cố định, hay thêm **loại** mới | Strategy: thêm một class, không sửa code cũ |
+| Các **loại** cố định, nhưng hay thêm **hành động** mới | `sealed interface` + `switch`. Sau này thêm loại thì trình biên dịch chỉ ra mọi chỗ bạn quên |
+| Các hành động cố định, nhưng hay thêm **loại** mới | Strategy: thêm một class, không đụng code cũ |
 
 **`RestTemplate` là ví dụ kinh điển của Template Method** trong tài liệu cũ, nhưng nó đã deprecated từ Spring Framework 7.1. Code mới dùng `RestClient`.

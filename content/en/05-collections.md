@@ -1,21 +1,21 @@
 ---
 number: 5
 title: Collections
-core: "Choosing a collection means choosing which operation must be fast: access by position, lookup by key, keeping order, or safety across threads."
+core: "To choose a collection, ask: what must be fast? Reading by position, finding by key, keeping an order, or being safe with many threads?"
 ideas:
-- "**HashMap** is O(1) on average thanks to hashing; an overlong bucket turns into a red-black tree so the worst case is O(log n)."
-- "Keys need **consistent** `equals` and `hashCode`, and must not change value once in the map."
-- "**ConcurrentHashMap** locks only the bucket being written; reads are almost lock-free. A separate `get` then `put` is still a race, so use `merge`/`compute`."
-- "Start with `ArrayList`, `HashMap` and `ArrayDeque` by default; switch when you have a measured reason."
+- "A **HashMap** finds a key in O(1) on average. If too many keys land in one bucket, that bucket becomes a red-black tree, so the worst case is O(log n)."
+- "A key needs `equals` and `hashCode` that **agree with each other**. Never change a key after you put it in the map."
+- "**ConcurrentHashMap** locks only the one bucket you write to. Reading needs almost no lock. But `get` and then `put` are two steps, so another thread can come in between. Use `merge`/`compute`."
+- "Start with `ArrayList`, `HashMap` and `ArrayDeque`. Change only when you have measured a problem."
 quiz:
 - q: "What happens if you change a field used in hashCode after putting the key into a HashMap?"
-  a: "The key sits in its old bucket while the new hash points to another, so get returns null even though the object is still in the map. That is a form of leak."
+  a: "The key still sits in its old bucket, but the new hash points to another one. So get returns null, although the object is still in the map. It is also a kind of leak."
 - q: "How do you create a HashMap that holds 1000 entries without resizing?"
-  a: "HashMap.newHashMap(1000) since Java 19, or new HashMap<>(1334). The constructor argument is the capacity, not the number of entries."
+  a: "Use HashMap.newHashMap(1000) since Java 19, or new HashMap<>(1334). The number in the constructor is the number of buckets, not the number of entries."
 - q: "Why does ConcurrentHashMap forbid null?"
-  a: "A null from get would be ambiguous: is there no key, or a key with a null value? With several threads you cannot safely call containsKey to find out."
+  a: "If get returned null, you could not tell what it means: no such key, or a key with the value null? With many threads, asking containsKey does not help, because the map may change in between."
 - q: "When should you use CopyOnWriteArrayList?"
-  a: "When reads are very frequent and writes very rare, such as a listener list. Every write copies the whole array."
+  a: "When you read very often and write very rarely, for example a list of listeners. Every write copies the whole array."
 sources:
 - title: Javadoc HashMap
   url: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/HashMap.html
@@ -35,27 +35,27 @@ sources:
 
 **Common implementations:**
 
-**ArrayList**: backed by an **array**.
+**ArrayList** keeps its elements in an **array**.
 
-- `get(i)` is **O(1)** (jumps straight to the position).
-- Insert/remove in the **middle is O(n)** because the elements after it must be **shifted**.
+- `get(i)` is **O(1)**: it jumps straight to the place.
+- Adding or removing in the **middle is O(n)**, because everything after it must **move**.
 - Good when you **read a lot**.
 
 **LinkedList**: a **doubly linked list** (each node points to the previous and next node).
 
 - Insert/remove at the **head/tail is O(1)**.
-- In the **middle it is still O(n)** because you must **walk** to that position. `get(i)` is O(n) too.
-- Rarely needed in practice; **`ArrayDeque`** is usually better for queues and stacks thanks to *cache locality* (the data sits side by side in RAM).
+- In the **middle it is still O(n)**, because you must **walk** there first. `get(i)` is O(n) too.
+- You rarely need it. For a queue or a stack, **`ArrayDeque`** is usually faster: its data lies side by side in RAM, and the CPU reads that quickly (*cache locality*).
 
-**HashSet**: internally a **`HashMap`** with key = the element and value = `PRESENT` (a shared dummy object).
+**HashSet** is a **`HashMap`** inside. Your element is the key. The value is always the same dummy object, `PRESENT`.
 
-- `add(x)` returns `true` if `map.put(x, PRESENT)` returns `null` (meaning it was not there).
-- O(1) on average; worst case O(n); **O(log n)** since Java 8 thanks to treeification (see 5.2).
+- `add(x)` returns `true` when `map.put(x, PRESENT)` returns `null`. That means: it was not there before.
+- O(1) on average. The worst case was O(n), and is **O(log n)** since Java 8 because long buckets become trees (see 5.2).
 
-**LinkedHashSet:** keeps **insertion order** (uses more RAM for the extra linked list).
-**TreeSet:** a **Red-Black Tree** (based on `TreeMap`), **sorted** automatically, O(log n).
+**LinkedHashSet** remembers the **order in which you added things**. It needs a bit more RAM for that.
+**TreeSet** is always **sorted**. Inside it is a **Red-Black Tree** (a `TreeMap`), so everything is O(log n).
 
-⚠️ `List.contains(x)` is **always O(n)** (checks each element). If you test for membership often → use a **Set** (O(1)).
+⚠️ `List.contains(x)` is **always O(n)**: it checks the elements one by one. If you often ask "is it in there?", use a **Set** (O(1)).
 
 🧪 **A real example, permissions:** a user has 2 roles that both grant `ACCOUNT:VIEW`.
 
@@ -74,26 +74,26 @@ With a `List`, `ACCOUNT:VIEW` would appear twice and `contains` would be slow.
 **`put(key, value)` step by step:**
 
 1. Take the **key**'s `hashCode()`.
-2. **Spread:** `h ^ (h >>> 16)` mixes the **high** bits into the **low** bits (the next step uses only the low bits; without mixing, many different keys would land in the same bucket).
-3. `index = hash & (capacity - 1)`, equivalent to `hash % capacity` but faster. This works because **the capacity is always a power of 2**.
+2. **Mix the bits:** `h ^ (h >>> 16)`. The next step looks only at the **low** bits, so this mixes the **high** bits into them. Without it, many different keys would land in the same bucket.
+3. **Choose the bucket:** `index = hash & (capacity - 1)`. It gives the same result as `hash % capacity`, but faster. It works because **the capacity is always a power of 2**.
 4. Look at the bucket at `index`:
-   - **Empty** → write there.
-   - **Has nodes** → compare `hash`, then `equals` on the **KEY** (not the value):
-     - Same key → **update the value**.
-     - Different key → **append to the end** of the bucket's list.
-5. If the bucket has **>8 nodes** and the table has **≥64** buckets → the list becomes a **Red-Black Tree** (O(log n); this defends against *hash flooding*, where an attacker deliberately sends many keys with the same hash).
-6. **Resize:** when `size > capacity × loadFactor (0.75)` → the capacity **doubles** and **every node is redistributed** (O(n), costly; the hash is stored in the node, so `hashCode()` is not called again). If you know the number of entries, use **`HashMap.newHashMap(n)`** (Java 19+). Do not write `new HashMap<>(n)`: that argument is the **capacity**, not the number of entries, so storing n entries still triggers a resize.
+   - **Empty:** write there.
+   - **Not empty:** compare the `hash`, then `equals` on the **KEY** (not the value):
+     - Same key: **replace the value**.
+     - Different key: **add a new node at the end** of this bucket's list.
+5. **Too many in one bucket:** with **>8 nodes** in the bucket and **≥64** buckets in the table, the list becomes a **Red-Black Tree** (O(log n)). This also stops *hash flooding*: an attacker who sends many keys with the same hash to make you slow.
+6. **Resize:** when `size > capacity × loadFactor (0.75)`, the table becomes **twice as big** and **every node gets a new place**. This is O(n), so it is slow. (The hash is saved in the node, so `hashCode()` is not called again.) Do you know how many entries you need? Use **`HashMap.newHashMap(n)`** (Java 19+). Do not write `new HashMap<>(n)`: there, n is the number of **buckets**, so the map still has to grow.
 
-🧪 **With numbers:** capacity=16, loadFactor=0.75 → resizes after more than **12** entries → capacity becomes 32.
-To hold 1000 entries without resizing: `HashMap.newHashMap(1000)` (Java 19+), or on older versions `new HashMap<>((int) Math.ceil(1000 / 0.75))` = `new HashMap<>(1334)` → the JVM rounds up to a power of 2, which is **2048** buckets.
+🧪 **With numbers:** capacity=16 and loadFactor=0.75. After more than **12** entries the map grows to 32.
+You want 1000 entries and no resize: `HashMap.newHashMap(1000)` (Java 19+). On older versions: `new HashMap<>((int) Math.ceil(1000 / 0.75))`, which is `new HashMap<>(1334)`. Java rounds up to a power of 2, so you get **2048** buckets.
 
 **Remember:**
 
-- **Capacity ≠ size:** capacity = number of buckets (16 by default); size = number of key-value pairs stored.
-- `loadFactor 0.75` balances **RAM** (not too sparse) against the **number of collisions** (not too dense).
+- **Capacity is not size.** Capacity is the number of buckets (16 by default). Size is the number of pairs you stored.
+- `loadFactor 0.75` is a compromise. Lower wastes **RAM**. Higher puts **too many keys in one bucket**.
 - A bucket is a **singly** linked list (not doubly).
 
-⚠️ **Overriding `equals` but not `hashCode` breaks the contract:**
+⚠️ **If you write `equals` but forget `hashCode`, the map breaks:**
 
 ```java
 class Point { int x, y; /* equals compares x,y but there is NO hashCode */ }
@@ -102,29 +102,29 @@ s.add(new Point(1,2));
 s.contains(new Point(1,2));   // false! the default hashCodes differ → a different bucket
 ```
 
-**The contract:** if 2 objects are `equals`, their `hashCode`s **must** be equal.
+**The rule:** if two objects are `equals`, their `hashCode`s **must** be the same.
 
 ### 5.3 ConcurrentHashMap compared with HashMap
 
-**How locking changed across versions:**
+**How it locks:**
 
-- **Java 7:** **segment locking** (the map is split into 16 segments with 1 lock each).
-- **Java 8+:** no segments; locking is **per bucket**:
-  - **Empty bucket → uses CAS** (compare-and-swap) to place the node, **no lock**.
-    - 💡 **Why CAS?** Between "check that the bucket is empty" and "write to it", another thread can slip in → a **lost update**. This is called **TOCTOU** (time-of-check to time-of-use). CAS merges check + write into **1 atomic CPU instruction** (`CMPXCHG`): it writes only if the value is still the expected one, and **retries on failure**.
-  - **Bucket has nodes → `synchronized` on the first node** of that bucket (other buckets carry on in parallel).
-  - **Resize:** **several threads may move buckets together**.
+- **Java 7:** the map is cut into 16 segments, with 1 lock for each (**segment locking**).
+- **Java 8+:** no segments. It locks **one bucket at a time**:
+  - **The bucket is empty:** it uses **CAS** (compare-and-swap) to put the node there, **without a lock**.
+    - 💡 **Why CAS?** First you check "is it empty?", then you write. Between the two, another thread can write, and one of the two writes is lost. This gap is called **TOCTOU** (time-of-check to time-of-use). CAS does both in **1 single CPU instruction** (`CMPXCHG`): it writes only if the value is still what you expect. If not, it **tries again**.
+  - **The bucket has nodes:** it uses `synchronized` on the **first node** of that bucket. The other buckets stay free.
+  - **Resize:** **several threads can help** to move the buckets.
 
 | | HashMap | ConcurrentHashMap |
 | --- | --- | --- |
-| Thread-safe | **no** (on Java 7 a resize could loop forever or lose data) | yes |
+| Safe with many threads | **no** (on Java 7 a resize could loop for ever or lose data) | yes |
 | null key/value | 1 null key, many null values | **forbidden** |
-| Iterator | **fail-fast** (`ConcurrentModificationException`) | **weakly consistent**, does not throw |
-| `size()` | exact | approximate (distributed counter) |
+| Changing it during a loop | **fail-fast** (throws `ConcurrentModificationException`) | no error, but you may not see the change (**weakly consistent**) |
+| `size()` | exact | about right (many small counters) |
 
-💡 **Why forbid null?** When `map.get(k)` returns `null` in a concurrent setting, you **cannot tell** "no such key" from "the key has a null value" (things may change between `containsKey` and `get`). Forbidding null gives every `null` one single meaning: "not there".
+💡 **Why no null?** When `map.get(k)` returns `null`, you **cannot tell** "there is no such key" from "the value is null". Calling `containsKey` first does not help: the map may change before you call `get`. Without null values, `null` always means one thing: "not there".
 
-🧪 **Atomic compound action:**
+🧪 **Read and change in one safe step:**
 
 ```java
 map.merge(word, 1, Integer::sum);          // ✅ atomic word count
@@ -133,9 +133,9 @@ map.merge(word, 1, Integer::sum);          // ✅ atomic word count
 
 ### 5.4 TreeSet / sorting
 
-- By default it uses **natural ordering** (`Comparable`): Integers ascending. Insert `3,1,5,2,4` → iterates as `[1,2,3,4,5]` (a self-balancing BST walked **in order**).
-- To reverse it: `new TreeSet<>(Comparator.reverseOrder())` → `[5,4,3,2,1]`.
-- ⚠️ A custom object that does **not** implement `Comparable`, with **no** `Comparator` supplied → `ClassCastException` right at `add`.
+- Without a rule, it uses the **natural order** (`Comparable`): small numbers first. Add `3,1,5,2,4` and you read `[1,2,3,4,5]`.
+- The other way round: `new TreeSet<>(Comparator.reverseOrder())` gives `[5,4,3,2,1]`.
+- ⚠️ Your own class does **not** have `Comparable`, and you gave **no** `Comparator`? You get `ClassCastException` at the first `add`.
 
 **Comparable vs Comparator:**
 
@@ -158,7 +158,7 @@ users.sort(Comparator.comparing(User::getAge).thenComparing(User::getName)); // 
 
 ### 5.5 Fail-fast vs Fail-safe
 
-- **Fail-fast** (ArrayList, HashMap): the iterator remembers `modCount`; if the structure changes during iteration → it throws `ConcurrentModificationException` (which **exposes bugs early**). This is only **best effort**, not guaranteed: if a for-each over an ArrayList removes exactly the **second-to-last** element, the loop ends quietly without an error.
+- **Fail-fast** (ArrayList, HashMap): the iterator remembers a number called `modCount`. If somebody changes the list during the loop, it throws `ConcurrentModificationException`. This is good: you **see the bug early**. But it is **not guaranteed**. If you remove exactly the **second-to-last** element in a for-each, the loop simply ends with no error.
 
 ```java
 for (String s : list) { if (s.isEmpty()) list.remove(s); }   // ❌ CME
@@ -167,17 +167,17 @@ while (it.hasNext()) { if (it.next().isEmpty()) it.remove(); }   // ✅ remove t
 list.removeIf(String::isEmpty);                                  // ✅ shorter
 ```
 
-- **Fail-safe / weakly consistent** (ConcurrentHashMap, CopyOnWriteArrayList): iterates over a **snapshot/view**; it **never crashes**, but **may miss** new changes.
+- **Fail-safe / weakly consistent** (ConcurrentHashMap, CopyOnWriteArrayList): the loop goes over a **copy or a live view**. It **never throws**, but it **may not see** new changes.
 
 ### 5.6 Vector (legacy)
 
-- Around since JDK 1.0; **every method is `synchronized`** → overhead even with a single thread.
-- ⚠️ Still **not safe** for a *compound action* (check-then-act): `if (!v.contains(x)) v.add(x);` is two separate calls and can still race.
-- **`Stack extends Vector`** is an example of bad design: by inheriting, Stack also gets `add(index, e)`, which breaks **LIFO** and violates Liskov.
-- **Replacements:**
-  - ArrayList (no thread safety needed);
-  - `Collections.synchronizedList` or `CopyOnWriteArrayList` (thread safety needed);
-  - `ArrayDeque` (stack/queue needed).
+- It is as old as JDK 1.0. **Every method is `synchronized`**, so you pay for a lock even with one thread.
+- ⚠️ It is still **not safe** when you do two things together. `if (!v.contains(x)) v.add(x);` is two calls, and another thread can come in between.
+- **`Stack extends Vector`** is a bad design. A stack should only give back the last thing you put in (**LIFO**). But it inherits `add(index, e)`, so you can put things in the middle. This breaks the Liskov rule.
+- **Use these instead:**
+  - `ArrayList`, when only one thread uses it;
+  - `Collections.synchronizedList` or `CopyOnWriteArrayList`, when many threads use it;
+  - `ArrayDeque`, for a stack or a queue.
 
 ### 5.7 📊 The Collections hierarchy
 
@@ -228,7 +228,7 @@ put("abc", v):
 capacity 16 ─▶ 32.  Each node's index is recomputed:  it either stays where it was, or moves to (old + 16)
 ```
 
-💡 Because the capacity is always a power of 2, doubling leaves each node only **2 possible** new positions (decided by 1 extra bit).
+💡 The capacity is always a power of 2. So when the table doubles, each node has only **2 possible** new places: the same index, or the same index plus the old capacity. One extra bit decides.
 
 ### 5.10 📊 ConcurrentHashMap (Java 8+)
 
@@ -266,20 +266,20 @@ Min-heap (parent always ≤ child)       Stored in an array:                    
 poll() takes 1 (the root), moves the last element to the root, then "sifts down" → O(log n)
 ```
 
-🧪 Used for "top K", scheduling and Dijkstra: `new PriorityQueue<>(Comparator.reverseOrder())` is a max-heap.
+🧪 Good for "top K", for schedules and for Dijkstra. `new PriorityQueue<>(Comparator.reverseOrder())` gives you the biggest first (a max-heap).
 
 ### 5.13 Going further: immutable collections
 
 |  | How to create | What it really is |
 | --- | --- | --- |
-| `List.of(1,2,3)` | Java 9+ | **Truly immutable**, forbids null |
-| `Collections.unmodifiableList(l)` |  | Only a **view that blocks writes**; change the original list and the view changes too |
-| `List.copyOf(l)` | Java 10+ | An immutable copy |
+| `List.of(1,2,3)` | Java 9+ | **Really cannot change**. No null allowed |
+| `Collections.unmodifiableList(l)` |  | Only a **window with no write button**. Change the original list, and you see the change here too |
+| `List.copyOf(l)` | Java 10+ | A copy that cannot change |
 
 ### 5.14 Updates and further notes
 
-**Sequenced Collections (Java 21).** `List`, `Deque`, `LinkedHashSet` and `LinkedHashMap` share the idea of working at both ends: lists, deques and sets have `getFirst()`, `getLast()`, `reversed()`, while maps use `firstEntry()`, `lastEntry()`, `reversed()`. No more `list.get(list.size() - 1)`.
+**Sequenced Collections (Java 21).** Now all ordered collections can work at both ends. Lists, deques and sets have `getFirst()`, `getLast()` and `reversed()`. Maps have `firstEntry()`, `lastEntry()` and `reversed()`. This covers `List`, `Deque`, `LinkedHashSet` and `LinkedHashMap`. No more `list.get(list.size() - 1)`.
 
-**The red-black tree appears only when both conditions hold:** the bucket already has 8 nodes and a 9th is added, **and** the table has at least 64 buckets. With a smaller table, the HashMap resizes first.
+**The tree needs both things:** the bucket already has 8 nodes and a 9th comes in, **and** the table has at least 64 buckets. If the table is smaller, the HashMap grows first.
 
-**`List.of()` is shallowly immutable.** You cannot add, remove or replace elements, but a mutable element can still be changed itself. It also rejects `null`.
+**`List.of()` protects the list, not the things in it.** You cannot add, remove or replace. But if an element itself can change, it still can. It also refuses `null`.

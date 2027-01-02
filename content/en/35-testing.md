@@ -1,19 +1,19 @@
 ---
 number: 35
 title: Testing
-core: "Tests exist so that you dare to change the code. Tests of behaviour last; tests of implementation break with every refactor."
+core: "You write tests so that you are not afraid to change the code. Test what the code does, not how it does it."
 ideas:
-- "Many fast unit tests, just enough integration tests, very few end-to-end."
-- "**Mock** what you do not control (external APIs), and use a **real DB** through Testcontainers instead of H2."
-- "**Contract tests** keep two services from silently drifting apart."
-- "Coverage shows what is **not** tested; it does not prove that the covered parts are right."
+- "Many fast unit tests. Some integration tests. Very few end-to-end tests."
+- "**Fake** what is not yours (other people's APIs). But use a **real database**, with Testcontainers, not H2."
+- "A **contract test** tells you when two services do not understand each other any more."
+- "Coverage shows you what has **no** test. It does not tell you that the rest is right."
 quiz:
 - q: "Why not use H2 in place of PostgreSQL in tests?"
-  a: "Its syntax, locking and isolation differ. Tests pass on H2 and production still fails."
+  a: "H2 is different: other SQL, other locks, other isolation. The test is green on H2, and production still breaks."
 - q: "How do a mock and a stub differ?"
-  a: "A stub returns prepared data. A mock also verifies that it was called as expected."
+  a: "A stub just gives an answer that you prepared. A mock also checks that it was called in the right way."
 - q: "What bugs does @Transactional on a test hide?"
-  a: "The test rolls back, so it never commits: deferred constraint errors, AFTER_COMMIT listeners and lazy loading outside a transaction never show up."
+  a: "The test rolls back and never commits. So you do not see errors that come at the commit, AFTER_COMMIT listeners do not run, and lazy loading works although it would fail in real life."
 sources:
 - title: Testcontainers for Java
   url: https://java.testcontainers.org/
@@ -35,15 +35,15 @@ sources:
  Many cheap tests at the bottom, few expensive ones at the top. Avoid the "inverted pyramid" (only E2E): slow and flaky.
 ```
 
-### 35.2 Kinds of test double
+### 35.2 Five kinds of fake objects
 
 | Kind | What it is | Example |
 | --- | --- | --- |
-| **Dummy** | Only fills a parameter | `null`/an empty object |
-| **Stub** | Returns a fixed value | `when(repo.find(1)).thenReturn(user)` |
-| **Mock** | Checks the **interaction** (was it called?) | `verify(email).send(...)` |
-| **Fake** | A simple implementation that really works | H2/in-memory repository |
-| **Spy** | A real object whose calls are tracked |  |
+| **Dummy** | You need it only to fill a parameter | `null` or an empty object |
+| **Stub** | Always gives the same answer | `when(repo.find(1)).thenReturn(user)` |
+| **Mock** | Checks: **was it called?** | `verify(email).send(...)` |
+| **Fake** | Simple, but it really works | A repository in memory, H2 |
+| **Spy** | The real object, and you can see who calls it |  |
 
 🧪 **A unit test with Mockito (constructor injection makes this easy):**
 
@@ -66,8 +66,8 @@ sources:
  Catches SQL, migration and serialization errors that mocks/H2 miss. Slower than unit tests, so use just enough.
 ```
 
-- Testing **concurrency** (2 requests for the last seat): run N threads in parallel with `ExecutorService` + `CountDownLatch`, and assert that **exactly 1 request succeeds**.
-- Tests that **count queries** catch N+1 (see section 10.2).
+- **Two people want the last seat.** Start N threads together (`ExecutorService` + `CountDownLatch`) and check that **exactly 1 wins**.
+- **Count the queries** in a test, and you will see N+1 (section 10.2).
 
 ### 35.4 📊 Contract testing (microservice)
 
@@ -79,7 +79,7 @@ sources:
  Tools: Pact, Spring Cloud Contract.             Replaces standing up the whole system for end-to-end tests.
 ```
 
-### 35.5 Non-functional tests
+### 35.5 Is it fast and strong enough?
 
 | Kind | Purpose | Tools |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ sources:
 
 ### 35.6 Updates and further notes
 
-**Shorter Testcontainers with `@ServiceConnection`** (Spring Boot 3.1+), with no need to declare `@DynamicPropertySource`:
+**Testcontainers is shorter with `@ServiceConnection`** (Spring Boot 3.1+). You do not need `@DynamicPropertySource` any more:
 
 ```java
 @SpringBootTest
@@ -103,6 +103,6 @@ class OrderRepositoryTest {
 }
 ```
 
-**`@MockBean` has been replaced** by `@MockitoBean` (Spring Framework 6.2). `@MockBean` was deprecated in Spring Boot 3.4 and removed in Spring Boot 4.
+**`@MockBean` is now `@MockitoBean`** (Spring Framework 6.2). The old one was deprecated in Spring Boot 3.4 and removed in Spring Boot 4.
 
-**A real concurrency test:** let many threads book one seat, have them wait for each other at a `CountDownLatch`, then check that exactly one person succeeds. It is the most valuable test for the booking problems.
+**A test for the real danger:** many threads want one seat. Let them all wait at a `CountDownLatch`, start them together, and check that exactly one gets it. For a booking system this is the most valuable test.

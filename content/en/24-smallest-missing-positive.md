@@ -1,51 +1,51 @@
 ---
 number: 24
 title: "Coding: Smallest Missing Positive"
-core: "Use the values themselves as indexes: with N elements, the answer is certainly in 1…N+1."
+core: "Use each number as an address. With N numbers, the answer is always between 1 and N+1."
 ideas:
-- "Values ≤ 0 or > N do not affect the answer and can be skipped."
-- "With an extra array: O(N) time, O(N) memory."
-- "By putting each number in its place: O(N) time, **O(1)** extra memory, but it modifies the input array."
+- "Numbers ≤ 0 or > N do not matter. Skip them."
+- "With one more array: O(N) time and O(N) memory."
+- "Put each number into its own place: O(N) time and **O(1)** extra memory. But it changes the input."
 quiz:
 - q: "Why is the answer always in 1…N+1?"
-  a: "N elements can cover at most the first N positive numbers. If they cover all of 1…N, the answer is N+1."
+  a: "N numbers can be at most 1, 2, … N. If all of these are there, the answer is N+1."
 - q: "Why is the swapping version still O(N)?"
-  a: "Each swap puts a number in its correct cell, and that number never moves again, so there are at most N swaps."
+  a: "Each swap brings a number to its place, and it never moves again. So there are at most N swaps."
 sources:
 - title: 'LeetCode 41: First Missing Positive'
   url: https://leetcode.com/problems/first-missing-positive/
 ---
 
-**Problem:** find the **smallest positive integer that is not in the array** (which may contain negatives, 0 and duplicates).
+**The task:** find the **smallest positive whole number that is missing**. The array can have negative numbers, 0, and doubles.
 
 🧪 **Examples:** `[3,4,-1,1]` → **2**; `[1,2,0]` → **3**; `[7,8,9]` → **1**.
 
-### Way 1 – Sort (O(N log N), misses the O(N) target)
+### Way 1: sort (O(N log N), not fast enough)
 
-- Use `Arrays.sort(int[])`. ❌ Not `Collections.sort`: it must **box** (`int`→`Integer`), costing extra RAM.
-- After sorting, walk through comparing neighbours `a[i+1]` with `a[i]+1`.
+- Use `Arrays.sort(int[])`. ❌ Not `Collections.sort`: it turns each `int` into an `Integer` and needs more RAM.
+- Then walk through it and compare neighbours: is `a[i+1]` equal to `a[i]+1`?
 
-⚠️ **Common mistakes (each with its own test case):**
+⚠️ **Easy mistakes, with a test for each:**
 
 | Mistake | Test | Should be |
 | --- | --- | --- |
-| **Duplicates at the start** treated as a gap | `[1,1,2,3,4,6]` | **5** |
+| **Doubles at the start** look like a gap | `[1,1,2,3,4,6]` | **5** |
 | **Array does not start at 1** | `[2,3,4]`, `[3,5]`, `[5,6,7]` | **1** |
 | **All negative / 0** | `[-1,-3]`, `[0,2,3]` | **1** |
-| **A jump from negatives past 1** (checking only `a[0] > 1` misses it) | `[-3,2]`, `[-1,2,4]` | **1** |
+| **It jumps from negative over the 1** (`a[0] > 1` does not see this) | `[-3,2]`, `[-1,2,4]` | **1** |
 | **No gap** | `[1,2,3]` | **4** |
-| **A gap created by negatives** (a raw difference in value ≠ a missing positive) | `[-1,1,2]` | **3** |
+| **A gap between negative and positive** is not always a missing number | `[-1,1,2]` | **3** |
 | The answer is `a[i]+1`, not `a[i+1]-1` | `[1,2,7]` | **3** |
 
 **The final correct version:**
 
-1. Skip every number ≤ 0. If nothing is left, or the first positive is ≠ 1 → return **1**.
-2. From there on, when `a[i+1] - a[i] > 1` → return `a[i] + 1`.
-3. No gap → return `a[last] + 1`.
+1. Skip all numbers ≤ 0. Nothing left, or the first positive number is not 1? Then the answer is **1**.
+2. Go on. Where `a[i+1] - a[i] > 1`, the answer is `a[i] + 1`.
+3. No gap? The answer is `a[last] + 1`.
 
-**A good order of thinking:** find the **first positive element** → if it ≠ 1, return 1 → then look for a **gap** → **final fallback**.
+**Think in this order:** find the **first positive number**. Is it not 1? Return 1. If it is, look for a **gap**. No gap? Take the **number after the last one**.
 
-### Way 2 – O(N) (preferred)
+### Way 2: O(N) (the better one)
 
 ```java
 int smallestMissingPositive(int[] a) {
@@ -60,11 +60,11 @@ int smallestMissingPositive(int[] a) {
 }
 ```
 
-- ⚠️ Do **not** write `else seen[...] = false`; it causes `ArrayIndexOutOfBounds` when `x` is negative or too large.
-- **Why is the answer always in `[1, N+1]`?** (the **pigeonhole principle**) An array of N elements covers at most N positive numbers, so at least 1 number in `1..N+1` must be missing.
-- A `boolean` array defaults to `false`, so "not set" = false; **duplicates take care of themselves**.
-- ❌ **Do not hardcode** the array size from the problem's constraints.
-- **Big-O:** 2 passes = O(2N) = **O(N)** (constants dropped). Memory O(N) (section 24.2 has an O(1) way).
+- ⚠️ Do **not** write `else seen[...] = false`. With a negative or very big `x` you get `ArrayIndexOutOfBounds`.
+- **Why is the answer always in `[1, N+1]`?** There are N+1 numbers from 1 to N+1, but the array has only N places. So at least 1 of them is missing (`1..N+1`). This is the **pigeonhole principle**.
+- A new `boolean` array is full of `false`. And **doubles are no problem**: they set the same place to true again.
+- ❌ **Do not write a fixed size** for the array.
+- **Big-O:** you walk 2 times, O(2N), and that is **O(N)**. Memory O(N) (section 24.2 has a way with O(1)).
 
 ### 24.1 📊 A trace of the O(N) way with `[3, 4, -1, 1]`
 
@@ -83,7 +83,7 @@ int smallestMissingPositive(int[] a) {
 
 ### 24.2 Updates and further notes
 
-**The O(1) memory way: put each number in its own cell.** The number `v` belongs at index `v - 1`.
+**With O(1) memory: put each number into its own place.** The number `v` belongs to index `v - 1`.
 
 ```java
 int firstMissingPositive(int[] a) {
@@ -99,4 +99,4 @@ int firstMissingPositive(int[] a) {
 }
 ```
 
-There is a `while` inside a `for`, yet it is still O(N): each swap puts at least one number in its correct place, so there are at most N swaps in total. The condition `a[a[i]-1] != a[i]` also prevents an endless loop with duplicates.
+There is a `while` inside a `for`. Why is it still O(N)? Each swap brings one number to its final place, so there are at most N swaps. And `a[a[i]-1] != a[i]` stops an endless loop when there are doubles.

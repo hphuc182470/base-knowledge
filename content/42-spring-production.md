@@ -1,21 +1,21 @@
 ---
 number: 42
 title: "Spring khi chạy production"
-core: "Viết code là nửa dễ. Nửa còn lại là kiểm tra đầu vào, lỗi rõ ràng, timeout, cache biết hết hạn và job không chạy hai lần."
+core: "Viết code là nửa dễ. Nửa còn lại: kiểm tra đầu vào, báo lỗi rõ ràng, đặt timeout, và không để job chạy hai lần."
 ideas:
-- "Mọi lời gọi sang hệ thống khác đều cần connect timeout **và** read timeout."
-- "Một `@RestControllerAdvice` đổi mọi exception thành cùng một dạng lỗi cho cả API."
-- "`@Cacheable` và `@Scheduled` có những bẫy chỉ lộ ra khi chạy nhiều hơn một instance."
-- "Có virtual thread rồi thì code blocking bình thường đủ cho phần lớn service. WebFlux dành cho streaming và backpressure."
+- "Mỗi lời gọi sang hệ thống khác cần hai timeout: một để kết nối **và** một để chờ trả lời (read)."
+- "Một class có `@RestControllerAdvice` là cả API có chung một kiểu báo lỗi."
+- "`@Cacheable` và `@Scheduled` có bẫy. Bạn chỉ thấy khi app chạy nhiều hơn một bản."
+- "Với virtual thread, code bình thường đủ nhanh cho đa số service. WebFlux dành cho dòng dữ liệu liên tục và backpressure."
 quiz:
 - q: "Spring Boot đọc cấu hình theo thứ tự nào?"
   a: "Từ yếu đến mạnh: `application.yml` trong jar, file theo profile, file nằm ngoài jar, biến môi trường, Java system property, tham số dòng lệnh. Cái sau thắng."
 - q: "Ứng dụng 3 instance gửi cùng một báo cáo ba lần. Vì sao, sửa thế nào?"
   a: "`@Scheduled` chạy ở mọi instance. Dùng khoá chung (ShedLock), Kubernetes CronJob, hoặc bảng job với `FOR UPDATE SKIP LOCKED`. Job vẫn phải idempotent, vì khoá có thể hết hạn."
 - q: "Vì sao lời gọi ra ngoài nào cũng phải có timeout?"
-  a: "Không có timeout thì đối tác chậm sẽ giữ hết thread và connection của bạn, tới khi chính service của bạn cũng không trả lời nữa. Sự cố lan ra."
+  a: "Không có timeout thì đối tác chậm sẽ giữ thread và connection của bạn, tới khi chính service của bạn cũng đứng. Sự cố lan ra như vậy."
 - q: "Khi nào WebFlux đáng dùng?"
-  a: "Khi cần stream dữ liệu, cần backpressure, hoặc cả đường đi đã non-blocking. Với request–response thông thường và database qua JDBC, MVC cùng virtual thread đơn giản hơn và vẫn chịu tải tốt."
+  a: "Khi dữ liệu chảy liên tục, khi cần backpressure, hoặc khi cả đường đi không có chỗ nào blocking. Với API thường dùng JDBC, MVC với virtual thread đơn giản hơn và đủ nhanh."
 sources:
 - title: 'Spring Framework: Error Responses'
   url: https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html
@@ -71,7 +71,7 @@ class ApiErrors extends ResponseEntityExceptionHandler {       // lo luôn các 
 }
 ```
 
-- Annotation validation chỉ kiểm tra **hình dạng** dữ liệu. Luật nghiệp vụ ("ghế còn trống") nằm trong service, và chốt chặn cuối là ràng buộc trong database.
+- Các annotation này kiểm tra **hình thức** của đầu vào (có trống không? có dài quá không?). Luật nghiệp vụ ("ghế còn trống không?") thuộc về service. Và chốt chặn cuối là ràng buộc trong database.
 - Object lồng bên trong thì phải đặt `@Valid` ở cả field đó, nếu không nội dung bên trong không được kiểm tra.
 - Không bao giờ gửi stack trace hay SQL cho client.
 - ⚠️ Handler cho `Exception` bắt luôn `AccessDeniedException` do `@PreAuthorize` ném ra, nên client nhận 500 thay vì 403. Thêm một handler ném lại lỗi đó để Spring Security trả lời đúng.
@@ -93,7 +93,7 @@ public record BookingProperties(
         @NotNull Duration paymentTimeout) {}
 ```
 
-- Gom cấu hình vào một object có kiểu thì nó được kiểm tra **lúc khởi động**. Giá trị sai sẽ chặn lần deploy, thay vì hỏng lúc 2 giờ sáng.
+- Mọi cấu hình nằm trong một object và được kiểm tra **lúc app khởi động**. Giá trị sai thì deploy dừng. Còn hơn là lỗi lúc 2 giờ sáng.
 - Không để bí mật trong Git, kể cả repo "riêng tư". Lấy từ Vault, AWS Secrets Manager hoặc Kubernetes Secret (32.5).
 - Profile dùng cho **môi trường** (`prod`, `test`), không dùng cho tính năng nghiệp vụ.
 
@@ -110,7 +110,7 @@ RestClient paymentClient(RestClient.Builder builder) {
 ```
 
 1. **Timeout** trước tiên. Đặt cả connect lẫn read.
-2. **Retry** chỉ với lỗi có thể tự hết, chỉ với lời gọi an toàn hoặc idempotent, có backoff và jitter (15.14).
+2. **Retry** chỉ với lỗi có thể tự hết, và chỉ với lời gọi làm hai lần vẫn an toàn. Mỗi lần chờ lâu hơn, cộng chút ngẫu nhiên (15.14).
 3. **Circuit breaker** khi bên kia hỏng lâu hơn (15.13).
 4. Cộng trường hợp xấu nhất: 3 lần × 3 giây = 9 giây, lâu hơn mức phần lớn gateway chịu chờ.
 5. Không bao giờ gọi bên trong transaction của database: connection bị giữ suốt thời gian đó (9.13).
@@ -129,8 +129,8 @@ public void update(Airport airport) { repository.save(airport); }
 | --- | --- |
 | Gọi trong cùng class thì không được cache | Chuyển method sang bean khác (9.1) |
 | Map mặc định trong bộ nhớ không hết hạn, không giới hạn | Dùng Caffeine hoặc Redis, có TTL và kích thước tối đa |
-| Mỗi instance có cache riêng | Chấp nhận TTL ngắn, hoặc dùng Redis |
-| Cache trong bộ nhớ trả về object sửa được | Nơi khác có thể sửa mất. Trả về record |
+| Mỗi bản của app có cache riêng | Dùng TTL ngắn và chấp nhận lệch chút, hoặc dùng Redis |
+| Trả về object sửa được | Nơi khác có thể sửa thứ nằm trong cache. Hãy trả về record |
 | `@CacheEvict` chạy trước khi transaction commit | Request khác có thể đưa giá trị cũ vào lại. Xoá cache sau khi commit (9.13) |
 | Nhiều thread cùng nạp một key | `sync = true` giới hạn còn một thread **mỗi instance**, nếu loại cache hỗ trợ (14.5) |
 
@@ -147,7 +147,7 @@ public void releaseExpiredSeats() {
 ```
 
 - ShedLock đảm bảo mỗi lúc chỉ tối đa một instance chạy job. Các instance khác **bỏ qua** lượt đó, không đứng chờ.
-- `lockAtMostFor` nhả khoá nếu máy chết. Đặt dài hơn thời gian job thường chạy: nếu job chạy quá mức đó, bản thứ hai có thể khởi động. Vì vậy job vẫn phải **idempotent**.
+- `lockAtMostFor` mở khoá khi máy chết. Đặt dài hơn thời gian job thường cần. Nếu job còn lâu hơn nữa, bản thứ hai có thể chạy. Nên job vẫn phải **idempotent**.
 - Ghi rõ múi giờ trong `cron`.
 
 ### 42.6 Job xử lý số lượng lớn
@@ -173,7 +173,7 @@ lỗi ở dòng 3.200.500? → chạy tiếp từ lô đã commit gần nhất, 
 | Backpressure, streaming | Hạn chế | Có sẵn |
 | Gỡ lỗi | Stack trace bình thường | Khó hơn |
 
-⚠️ Không bao giờ blocking trong WebFlux (`Thread.sleep`, JDBC, `.block()`): chỉ vài thread event loop phục vụ tất cả, nên một thread bị chặn là nhiều người dùng bị dừng. Với virtual thread, giới hạn chuyển sang **connection pool**, nên vẫn phải chặn số lời gọi sang đối tác yếu (4.11).
+⚠️ Đừng bao giờ block trong WebFlux (`Thread.sleep`, JDBC, `.block()`). Ở đó chỉ vài thread phục vụ mọi người, nên một thread bị chặn là nhiều người dùng phải dừng. Còn với virtual thread, chỗ hẹp là **connection pool**. Nên vẫn phải giới hạn lời gọi tới đối tác yếu (4.11).
 
 ### 42.8 Actuator
 

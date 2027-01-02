@@ -1,51 +1,51 @@
 ---
 number: 24
 title: 'Bài code: Smallest Missing Positive'
-core: 'Dùng chính giá trị làm chỉ số: mảng N phần tử thì đáp án chắc chắn nằm trong 1…N+1.'
+core: "Dùng chính con số làm địa chỉ. Có N số thì đáp án luôn nằm từ 1 tới N+1."
 ideas:
-- Giá trị ≤ 0 hoặc > N không ảnh hưởng đáp án, bỏ qua được.
-- 'Cách dùng thêm mảng: O(N) thời gian, O(N) bộ nhớ.'
-- 'Cách đặt số vào đúng chỗ: O(N) thời gian, **O(1)** bộ nhớ thêm, nhưng sửa mảng đầu vào.'
+- "Số ≤ 0 hoặc > N không quan trọng. Bỏ qua."
+- "Dùng thêm một mảng: thời gian O(N), bộ nhớ O(N)."
+- "Đặt mỗi số vào đúng chỗ của nó: thời gian O(N), thêm bộ nhớ **O(1)**. Nhưng nó làm đổi mảng đầu vào."
 quiz:
 - q: Vì sao đáp án luôn nằm trong 1…N+1?
-  a: N phần tử chỉ phủ được tối đa N số dương đầu tiên. Nếu phủ đủ 1…N thì đáp án là N+1.
+  a: "N số thì nhiều nhất là 1, 2, … N. Có đủ hết thì đáp án là N+1."
 - q: Vì sao cách hoán đổi vẫn là O(N)?
-  a: Mỗi lần hoán đổi đưa một số về đúng ô và số đó không bị dời nữa, nên có tối đa N lần.
+  a: "Mỗi lần đổi chỗ đưa một số về đúng chỗ, và nó không bao giờ dời đi nữa. Nên nhiều nhất là N lần đổi."
 sources:
 - title: 'LeetCode 41: First Missing Positive'
   url: https://leetcode.com/problems/first-missing-positive/
 ---
 
-**Đề:** tìm **số nguyên dương nhỏ nhất không có trong mảng** (mảng có số âm, 0, trùng).
+**Đề bài:** tìm **số nguyên dương nhỏ nhất bị thiếu**. Mảng có thể có số âm, số 0, và số trùng.
 
 🧪 **Ví dụ:** `[3,4,-1,1]` → **2**; `[1,2,0]` → **3**; `[7,8,9]` → **1**.
 
-### Cách 1 – Sort (O(N log N), không đạt target O(N))
+### Cách 1: sắp xếp (O(N log N), chưa đủ nhanh)
 
-- Dùng `Arrays.sort(int[])`. ❌ Không dùng `Collections.sort`: phải **box** (`int`→`Integer`), tốn thêm RAM.
-- Sau khi sort, duyệt so sánh phần tử liền kề `a[i+1]` với `a[i]+1`.
+- Dùng `Arrays.sort(int[])`. ❌ Đừng dùng `Collections.sort`: nó biến từng `int` thành `Integer`, tốn thêm RAM.
+- Rồi đi từ đầu tới cuối, so hai số cạnh nhau: `a[i+1]` có bằng `a[i]+1` không?
 
-⚠️ **Các lỗi hay gặp (mỗi lỗi có 1 test case tương ứng):**
+⚠️ **Lỗi dễ mắc, kèm test cho từng lỗi:**
 
 | Lỗi | Test | Đúng phải là |
 | --- | --- | --- |
-| **Trùng ở đầu** bị coi là có gap | `[1,1,2,3,4,6]` | **5** |
+| **Số trùng ở đầu** bị tưởng là khoảng trống | `[1,1,2,3,4,6]` | **5** |
 | **Mảng không bắt đầu từ 1** | `[2,3,4]`, `[3,5]`, `[5,6,7]` | **1** |
 | **Toàn âm / 0** | `[-1,-3]`, `[0,2,3]` | **1** |
-| **Nhảy từ số âm qua số 1** (chỉ xét `a[0] > 1` là sót) | `[-3,2]`, `[-1,2,4]` | **1** |
+| **Nhảy từ số âm qua mất số 1** (chỉ xét `a[0] > 1` là sót) | `[-3,2]`, `[-1,2,4]` | **1** |
 | **Không có gap** | `[1,2,3]` | **4** |
-| **Gap tạo bởi số âm** (khoảng cách giá trị thô ≠ thiếu số dương) | `[-1,1,2]` | **3** |
+| **Khoảng trống giữa số âm và số dương** chưa chắc là số bị thiếu | `[-1,1,2]` | **3** |
 | Đáp án là `a[i]+1`, không phải `a[i+1]-1` | `[1,2,7]` | **3** |
 
 **Bản đúng cuối:**
 
-1. Bỏ qua mọi số ≤ 0. Không còn số nào, hoặc số dương đầu tiên ≠ 1 → trả **1**.
-2. Từ vị trí đó, gặp `a[i+1] - a[i] > 1` → trả `a[i] + 1`.
-3. Không có gap → trả `a[last] + 1`.
+1. Bỏ qua mọi số ≤ 0. Không còn gì, hoặc số dương đầu tiên khác 1? Đáp án là **1**.
+2. Đi tiếp. Chỗ nào `a[i+1] - a[i] > 1` thì đáp án là `a[i] + 1`.
+3. Không có khoảng trống? Đáp án là `a[last] + 1`.
 
-**Gợi ý đúng thứ tự khi nghĩ:** tìm **phần tử dương đầu tiên** → nếu ≠ 1 thì trả 1 → rồi tìm **gap** → **fallback cuối**.
+**Nghĩ theo thứ tự:** tìm **số dương đầu tiên**. Không phải 1? Trả về 1. Nếu phải, tìm **khoảng trống**. Không có? Lấy **số ngay sau số cuối**.
 
-### Cách 2 – O(N) (nên dùng)
+### Cách 2: O(N) (tốt hơn)
 
 ```java
 int smallestMissingPositive(int[] a) {
@@ -60,11 +60,11 @@ int smallestMissingPositive(int[] a) {
 }
 ```
 
-- ⚠️ **Không** viết `else seen[...] = false` — sẽ gây `ArrayIndexOutOfBounds` khi `x` âm hoặc quá lớn.
-- **Vì sao đáp án luôn trong `[1, N+1]`?** (**nguyên lý chuồng bồ câu — pigeonhole**) Mảng có N phần tử, nhiều nhất phủ được N số dương; nên trong `1..N+1` chắc chắn có ít nhất 1 số thiếu.
-- Mảng `boolean` mặc định `false` nên "chưa set" = false; **số trùng tự được xử lý**.
-- ❌ **Không hardcode** kích thước mảng theo constraint của đề.
-- **Big-O:** 2 lượt duyệt = O(2N) = **O(N)** (bỏ hằng số). Bộ nhớ O(N) (mục 24.2 có cách dùng O(1)).
+- ⚠️ **Đừng** viết `else seen[...] = false`. Gặp `x` âm hoặc quá lớn là `ArrayIndexOutOfBounds`.
+- **Vì sao đáp án luôn nằm trong `[1, N+1]`?** Từ 1 tới N+1 có N+1 số, mà mảng chỉ có N chỗ. Nên ít nhất 1 số bị thiếu (`1..N+1`). Đây là **nguyên lý chuồng bồ câu** (pigeonhole).
+- Mảng `boolean` mới toàn là `false`. Và **số trùng không sao**: chúng chỉ đặt true lại đúng chỗ cũ.
+- ❌ **Đừng viết cứng** kích thước mảng.
+- **Big-O:** đi 2 lượt, O(2N), tức là **O(N)**. Bộ nhớ O(N) (mục 24.2 có cách O(1)).
 
 ### 24.1 📊 Vết chạy của cách O(N) với `[3, 4, -1, 1]`
 
@@ -83,7 +83,7 @@ int smallestMissingPositive(int[] a) {
 
 ### 24.2 Cập nhật và mở rộng
 
-**Cách O(1) bộ nhớ: đưa mỗi số về đúng ô của nó.** Số `v` thuộc về chỉ số `v - 1`.
+**Với bộ nhớ O(1): đặt mỗi số vào đúng chỗ của nó.** Số `v` thuộc về vị trí `v - 1`.
 
 ```java
 int firstMissingPositive(int[] a) {
@@ -99,4 +99,4 @@ int firstMissingPositive(int[] a) {
 }
 ```
 
-Có `while` lồng trong `for` nhưng vẫn O(N): mỗi lần hoán đổi đặt ít nhất một số vào đúng chỗ, nên tổng số lần hoán đổi không quá N. Điều kiện `a[a[i]-1] != a[i]` cũng chặn lặp vô hạn khi có số trùng.
+Có `while` nằm trong `for`. Sao vẫn là O(N)? Mỗi lần đổi đưa một số về chỗ cuối cùng của nó, nên nhiều nhất N lần đổi. Còn `a[a[i]-1] != a[i]` chặn vòng lặp vô tận khi có số trùng.

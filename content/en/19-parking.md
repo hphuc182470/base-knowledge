@@ -1,19 +1,19 @@
 ---
 number: 19
 title: Parking Lot Booking
-core: "Parking is a problem of overlapping time ranges: two ranges must not overlap on the same spot."
+core: "Parking sells a piece of time. Two pieces on the same spot must not overlap."
 ideas:
 - "Two ranges overlap when `start1 < end2 AND start2 < end1`."
-- "PostgreSQL's **exclusion constraint** blocks overlaps in the DB itself; locking in code is only an extra layer."
-- "The constraint must **ignore cancelled bookings**."
-- "Finding the nearest car park needs a spatial index (**GiST**), and the index must match the exact expression in the query."
+- "In PostgreSQL the database itself can stop overlaps (an **exclusion constraint**). A lock in your code is only extra help."
+- "The rule must **ignore cancelled bookings**."
+- "To find the nearest car park you need an index for places (**GiST**). It must fit exactly the expression in your query."
 quiz:
 - q: "Write the condition for two time ranges overlapping."
   a: "start1 < end2 AND start2 < end1, with half-open ranges [start, end)."
 - q: "Why is \"SELECT to check it is free, then INSERT\" wrong?"
-  a: "Two transactions both see it free and both insert. You need a DB constraint, or a lock on one shared row such as the row of the parking spot."
+  a: "Two people both see \"free\" and both insert. You need a rule in the DB, or a lock on one row that both must take, such as the row of the spot."
 - q: "Why do you need btree_gist?"
-  a: "By default GiST does not support equality on integers or uuids. This extension adds it, so spot_id can be combined with a time range."
+  a: "A GiST index alone cannot compare whole numbers or uuids with \"=\". This extension adds it, so you can put spot_id and the time into one rule."
 sources:
 - title: 'PostgreSQL: Exclusion Constraints'
   url: https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION
@@ -23,34 +23,34 @@ sources:
 
 ### 19.1 What is different
 
-- **Continuous time** (customers pick any range, e.g. 13:20–15:45), not discrete days.
-- **Search is mainly a geo-query** ("car parks near me"): PostgreSQL + **PostGIS** `ST_DWithin` is enough. **No ES needed.**
-  - 🎤 Say this up front so nobody thinks you are **over-engineering**. The exception: when you add filters for amenities/ratings.
-- There are **physical events** (cars entering/leaving: sensors/cameras/QR), and **walk-in customers** (pay-per-use) **share the same source of truth** about free spots with those who booked.
-- **Small estimates** (≈ 3 QPS, peak ≈ 60) → **1 DB + a read replica** is enough.
+- **Time has no steps.** People choose any time, for example 13:20–15:45, not whole days.
+- **Search means: "car parks near me".** PostgreSQL with **PostGIS** (`ST_DWithin`) is enough. **You do not need Elasticsearch (ES).**
+  - 🎤 Say this early, so that nobody thinks you build too much. You need it only when there are filters for ratings and so on.
+- **Real cars come and go** (sensors, cameras, QR codes). Some people just drive in **without a booking**. They must see **the same free spots** as the people who booked.
+- **Small numbers** (≈ 3 QPS, at most ≈ 60). **1 database and a read replica** are enough.
 
-### 19.2 The bucket model (an approximation)
+### 19.2 Way 1: cut time into hours (not exact)
 
-Split time into **hourly buckets**: `slot_inventory(lot_id, date, hour_bucket, available_count)`; `hour_bucket` 0–23 (13 = 13:00–14:00).
+Make **one box for each hour**: `slot_inventory(lot_id, date, hour_bucket, available_count)`. `hour_bucket` goes from 0 to 23, and 13 means 13:00–14:00.
 
-**A booking touches several buckets:** `start = floor(s)`, `endExclusive = ceil(e)` → buckets `[start, endExclusive-1]`.
+**One booking can need several boxes:** `start = floor(s)`, `endExclusive = ceil(e)`, so the boxes are `[start, endExclusive-1]`.
 🧪 **Example:**
 
-- 13.5 → 15.5: `floor(13.5)=13`, `ceil(15.5)=16` → bucket `[13,14,15]`.
-- Ends exactly at 15.0: `ceil(15.0)=15` → buckets `[13,14]` (**bucket 15 is not locked needlessly**).
-- **Multi-key Lua** as in Flight (check/deduct several buckets; `-1` → DB fallback).
-- **Pessimistic in the DB:** 2 people book when `available_count=10` → **one waits, then deducts too** (no failure; it only fails at 0).
+- 13.5 to 15.5: `floor(13.5)=13`, `ceil(15.5)=16`, so the boxes `[13,14,15]`.
+- It ends exactly at 15.0: `ceil(15.0)=15`, so only `[13,14]`. **Box 15 stays free.**
+- One **Lua script** takes all the boxes or none, as in the flight problem. `-1` means: ask the DB.
+- **With a lock in the DB:** 2 people book when `available_count=10`. **One waits a moment, and then gets a place too.** Only at 0 does it fail.
 
-⚠️ **Limitation:** buckets are **an approximation**. 13:00–13:20 and 13:40–14:00 **do not overlap** but share bucket 13 → a customer may be **refused unfairly**. Solutions: **15-minute buckets** (more keys) or **no buckets at all**.
+⚠️ **The weak point:** the boxes are **not exact**. 13:00–13:20 and 13:40–14:00 **do not overlap**, but both need box 13. So a customer can be **refused although there is space**. Use **15-minute boxes** (more keys), or **no boxes at all**.
 
-**Fallback DB check overlap:**
+**Without Redis, ask the DB if the times overlap:**
 
 ```sql
 -- 2 ranges overlap  ⇔  NOT (the old one ends before the new one starts OR the old one starts after the new one ends)
 NOT (end_time <= :new_start OR start_time >= :new_end)
 ```
 
-### 19.3 Flexible time → Exclusion Constraint (PostgreSQL)
+### 19.3 Way 2: exact times with an exclusion constraint (PostgreSQL)
 
 ```sql
 CREATE EXTENSION btree_gist;
@@ -59,25 +59,25 @@ CREATE TABLE bookings(id UUID PRIMARY KEY, spot_id BIGINT, duration TSTZRANGE, s
     WHERE (status NOT IN ('CANCELLED','EXPIRED')));   -- cancelled bookings must not block later ones
 ```
 
-- The DB **itself rejects** an `INSERT` with **the same `spot_id`** and an **overlapping time range** (`&&` = overlap). Like `UNIQUE`, but for **ranges**.
-- **GiST index:** the kind of index specialised for ranges/overlaps.
+- The **database refuses** a new row if it has **the same `spot_id`** and the **times overlap** (`&&` means "overlap"). It is like `UNIQUE`, but for **from–to**.
+- **GiST index:** the kind of index that understands from–to and overlaps.
 
-🧪 **Example:** spot 7 already has a booking for `[13:00, 15:00)`. `INSERT` `[14:00, 16:00)` for spot 7 → **rejected**. `INSERT` `[15:00, 17:00)` → **accepted** (touches the edge, no overlap). `INSERT` `[14:00, 16:00)` for spot 8 → accepted.
+🧪 **Example:** spot 7 is booked for `[13:00, 15:00)`. `INSERT` `[14:00, 16:00)` for spot 7: **refused**. `INSERT` `[15:00, 17:00)`: **fine**, they only touch. `INSERT` `[14:00, 16:00)` for spot 8: fine.
 
-**This is an Optimistic mechanism** (write freely, the DB reports conflicts), **not Pessimistic** (there is no existing row to lock when you `INSERT` a new one).
+**This is optimistic:** you write, and the DB tells you if there is a problem. You **cannot lock** a row that does not exist yet.
 
-**Flow:**
+**The steps:**
 
-1. **Find 1 spot** with no booking overlapping the time range … `LIMIT 1 FOR UPDATE SKIP LOCKED`.
-2. **`INSERT`**; on a race you get `DataIntegrityViolationException` → **try another spot in a new transaction** (PostgreSQL aborts the whole transaction after an error, unless you use a savepoint).
+1. **Find 1 spot** that is free at this time: … `LIMIT 1 FOR UPDATE SKIP LOCKED`.
+2. **`INSERT`.** Somebody was faster? You get `DataIntegrityViolationException`. **Try another spot in a new transaction.** (After an error PostgreSQL ends the whole transaction, unless you use a savepoint.)
 
-- Step 1 is only a **best-effort hint**; step 2 (the constraint) is the **final protection**.
+- Step 1 is only a **good guess**. Step 2 is the **real protection**.
 
-**`SKIP LOCKED`:** skips locked spots instead of waiting → N requests **spread over N different spots**, with fewer retries under high contention. Add it only when you have **measured** high contention (a small car park, rush hour).
+**`SKIP LOCKED`:** do not wait for a spot that somebody is looking at. Take the next one. So N people get **N different spots** and rarely have to try again. Add it only when you have **measured** that many people fight for few spots.
 
-- This model is right when **each row is 1 specific spot (capacity = 1)**; a car park with **N equivalent spots** needs an extra step to choose one.
-- **Redis is now only a soft lock** on `lot_id` for a few seconds to reduce load; it **does not decide right or wrong**.
-- **Trade-off:** exact to the minute with simple logic, but **every request hits the DB**, which is acceptable because Parking traffic is low.
+- This fits when **each row is 1 real spot**. If all spots are the same, you need one more step to choose one.
+- **Redis now only helps a little:** it locks the `lot_id` for a few seconds, so that fewer people reach the DB. It **does not decide**.
+- **The price:** the times are exact and the logic is simple, but **every request goes to the DB**. For parking that is fine.
 
 ### 19.4 📊 Hourly buckets: floor / ceil
 
@@ -132,7 +132,7 @@ LIMIT 20;
 
 ### 19.8 Updates and further notes
 
-**PostgreSQL 18 has a shorter syntax** for non-overlapping time constraints:
+**PostgreSQL 18 has a shorter way** to write this rule:
 
 ```sql
 CREATE EXTENSION btree_gist;   -- needed for number/uuid types in a GiST index
@@ -144,4 +144,4 @@ CREATE TABLE parking_bookings (
 );
 ```
 
-This syntax does **not** accept a `WHERE` condition, so if cancelled bookings stay in the same table, keep using `EXCLUDE … WHERE (…)` as above.
+But it does **not** allow a `WHERE`. If cancelled bookings stay in the same table, keep `EXCLUDE … WHERE (…)` from above.

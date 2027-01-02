@@ -1,19 +1,19 @@
 ---
 number: 22
 title: Rate Limiter
-core: "A rate limiter protects the system from overload and abuse; the hard part is counting correctly when many servers count together."
+core: "A rate limiter stops too many requests. The hard part: many servers must count together."
 ideas:
-- "**Token bucket** allows short bursts and is the default choice; the **sliding window counter** is approximate and cheap."
-- "**Fixed window** is simple but lets twice the limit through at the boundary of two windows."
-- "Count in Redis with **one Lua script** so nothing gets in between the read and the write."
-- "Return **429** with `Retry-After` so clients know when to try again."
+- "**Token bucket** allows a short rush, and is the usual choice. The **sliding window counter** is cheap and almost exact."
+- "**Fixed window** is simple, but between two windows it lets twice as many through."
+- "Count in Redis with **one Lua script**, so that nobody comes in between reading and writing."
+- "Answer **429** with `Retry-After`, so the client knows when to come back."
 quiz:
 - q: "Why does a fixed window let twice the limit through?"
-  a: "Send 100 requests in the last second of one window and 100 in the first second of the next: 200 requests in 2 seconds with a limit of 100/minute."
+  a: "The limit is 100 a minute. Send 100 in the last second of one minute, and 100 in the first second of the next. That is 200 in 2 seconds."
 - q: "How does a token bucket differ from a leaky bucket?"
-  a: "A token bucket lets tokens accumulate, so it absorbs bursts. A leaky bucket drains evenly at a fixed rate."
+  a: "In a token bucket you can save tokens and then send many requests at once. A leaky bucket always works at the same speed."
 - q: "What is the problem with limiting by IP?"
-  a: "Many users share one IP (NAT, a company) and get blocked unfairly, while attackers change IPs. Prefer the user or API key, and use IPs only for endpoints without login."
+  a: "A whole company can have one IP, and then all of them are blocked. And an attacker simply changes the IP. Better count by user or API key. Use the IP only where nobody is logged in."
 sources:
 - title: 'RFC 6585: 429 Too Many Requests'
   url: https://www.rfc-editor.org/rfc/rfc6585
@@ -24,40 +24,40 @@ sources:
 ### 22.1 Clarify
 
 - Limit by **user / IP / API key**?
-- **Strict**, or allow a **burst**?
-- Place it at the **API Gateway**.
-- The limiter itself must be **extremely fast** (every request passes through it).
+- Is the limit **strict**, or is a **short rush** allowed?
+- It stands in the **API Gateway**.
+- It must be **very fast**, because every request goes through it.
 
 ### 22.2 Four algorithms
 
 **1) Fixed Window Counter**
 
 - `INCR count:{user}:{minute}` + `EXPIRE`.
-- ✅ Simple. ❌ **Boundary problem:** 100 requests at the end of one minute + 100 at the start of the next = **200 in 2 seconds**, all "valid".
+- ✅ Simple. ❌ **The problem at the edge:** 100 at the end of one minute and 100 at the start of the next are **200 in 2 seconds**, and both minutes say "fine".
 
 **2) Sliding Window Log**
 
-- Store each request's timestamp in a **Sorted Set**: `ZADD ts`, `ZREMRANGEBYSCORE` (drop old ones), `ZCARD` (count).
-- ✅ **Perfectly accurate.** ❌ **Uses a lot of RAM** (stores every request).
+- Write down the time of every request in a **Sorted Set** (`ZADD ts`). Remove the old ones (`ZREMRANGEBYSCORE`) and count the rest (`ZCARD`).
+- ✅ **Exact.** ❌ **Needs a lot of RAM**, because every request is stored.
 
 **3) Sliding Window Counter**
 
 - Formula: `prev × (1 − elapsed_fraction) + cur`.
-- 🧪 Limit 100/minute. Last minute 80 requests, this minute 30, 25% of the minute elapsed → `80 × 0.75 + 30 = 90` → 10 left.
-- ✅ **Balanced**, often used in practice.
+- 🧪 The limit is 100 a minute. 80 requests in the last minute, 30 in this one, and 25% of this minute is over: `80 × 0.75 + 30 = 90`. So 10 are left.
+- ✅ **A good middle way.** Many systems use it.
 
 **4) Token Bucket**
 
-- A bucket holds at most N tokens, **refills at a fixed rate** (e.g. 10 tokens/second), and **each request costs 1 token**; with no token left, requests are refused. **Allows bursts** (a full bucket can be spent at once).
-- Implement it in **Lua**, because *read tokens → refill by time → deduct → write* **must be atomic**.
+- A bucket holds at most N tokens. New tokens **drop in at a fixed speed** (for example 10 a second). **Each request takes 1 token.** No token, no entry. If the bucket is full, you can use all tokens **at once**.
+- Write it in **Lua**: *read the tokens, add new ones, take one, save* **must be one step**.
 
-### 22.3 Running it distributed
+### 22.3 With many servers
 
-- Place it at the **API Gateway**; with several Gateway instances → **a central Redis is required** (with **local** counters, a user who spreads requests over instances exceeds the limit).
-- **Redis slow/down** → decide:
-  - **Fail-open:** let everything through (favours **availability**).
-  - **Fail-closed:** block everything (favours **safety**).
-  - This is an **architectural decision** to discuss with the interviewer.
+- Several gateways **must count together in one Redis**. If each counts alone, a user can send requests to all of them and get more than allowed.
+- **What if Redis is slow or down?** You must decide:
+  - **Fail-open:** let everybody in. The service **keeps working**.
+  - **Fail-closed:** let nobody in. This is **safer**.
+  - Talk about this with the interviewer.
 
 ### 22.4 📊 The 4 algorithms (same limit of 5 requests/minute)
 
@@ -100,17 +100,17 @@ end
 return 0        -- refused (HTTP 429)
 ```
 
-- ⚠️ `now_ms` is sent by each Gateway, so clock skew makes the refill wrong. It is safer to take Redis's own time inside the script: `redis.call('TIME')`.
-- When refusing, return **HTTP 429 Too Many Requests** with a `Retry-After` header (and `X-RateLimit-Remaining`) so the client knows when to retry.
+- ⚠️ `now_ms` comes from the gateways, and their clocks are never exactly the same. Better take the time from Redis, inside the script: `redis.call('TIME')`.
+- If you refuse, answer **HTTP 429 Too Many Requests** with `Retry-After` (and `X-RateLimit-Remaining`).
 
 ### 22.7 Updates and further notes
 
 **API and estimates (missing from the original)**
 
-- **Interface:** `allow(key, rule) → {allowed, remaining, retry_after}`. `key` is a user ID, API key or IP; `rule` holds the capacity and refill rate, kept in configuration so it can change without a deploy.
-- **Estimate:** 10 million active users × about 100 bytes per bucket ≈ **1 GB** of Redis. Set a TTL so that idle buckets disappear.
-- **Latency:** one extra Redis call, usually under 1–2 ms in the same region.
+- **The function:** `allow(key, rule) → {allowed, remaining, retry_after}`. The `key` is a user, an API key or an IP. The `rule` says how big the bucket is and how fast it fills. Keep it in the configuration, so you can change it without a deploy.
+- **How much RAM?** 10 million users × about 100 bytes ≈ **1 GB**. Set a TTL, so that buckets nobody uses disappear.
+- **How slow?** One more call to Redis, usually less than 1–2 ms.
 
-**What if Redis dies?** Decide in advance: **fail-open** (let through, fits ordinary APIs) or **fail-closed** (block, fits login and OTP sending). You can add a local limit on each server as a backup layer.
+**Decide before Redis dies:** **fail-open** for normal APIs, **fail-closed** for login and for sending OTP codes. A small limit on each server can help in the meantime.
 
-**Standard headers.** `Retry-After` is an HTTP standard. The `RateLimit-*` group is still an IETF draft; `X-RateLimit-*` is each vendor's own convention.
+**Which headers are official?** `Retry-After` is an HTTP standard. `RateLimit-*` is still a draft (IETF). `X-RateLimit-*` is different in every company.

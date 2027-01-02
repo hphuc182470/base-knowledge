@@ -1,21 +1,21 @@
 ---
 number: 21
 title: Payment System
-core: "In payments, being right matters more than being fast: every unit of money must be traceable, and every command must take effect only once."
+core: "With money, right is more important than fast. You must be able to follow every coin, and every command may work only once."
 ideas:
-- "An **idempotency key** on every command that creates a payment, from the client all the way to the gateway."
-- "The **double-entry ledger** is append-only: total debits equal total credits; mistakes are fixed with reversing entries."
-- "A timeout is **not** a failure. Keep it `PENDING` and ask again."
-- "Daily **reconciliation** with the gateway is the last safety net, not an option."
+- "Every command that moves money carries an **idempotency key**, all the way from the client to the gateway."
+- "In the **ledger** (the account book) you only add lines. What leaves one account arrives in another. A mistake is repaired with a new line in the other direction."
+- "No answer does **not** mean \"failed\". Leave it `PENDING` and ask again."
+- "**Compare your numbers with the gateway every day.** You cannot leave this out."
 quiz:
 - q: "Why not store money as double?"
-  a: "0.1 + 0.2 is not exactly 0.3 in binary floating point. Use BIGINT in the smallest unit, or DECIMAL."
+  a: "In a double, 0.1 + 0.2 is not exactly 0.3. Use BIGINT with the smallest unit (cents), or DECIMAL."
 - q: "For a refund, do you edit the old entry?"
-  a: "No. Add two reversing entries. History must stay intact for audits."
+  a: "No. Add two new lines in the other direction. The old ones must stay, so that you can always check what happened."
 - q: "When do you write to the ledger?"
-  a: "When the gateway confirms success, in the same transaction that changes the payment's status."
+  a: "When the gateway says \"paid\", in the same transaction that changes the status."
 - q: "If the gateway tokenises cards, are you free of PCI-DSS?"
-  a: "No. Your scope is much smaller, but you still have to complete the appropriate self-assessment."
+  a: "No. You have much less to do, but you still have to fill in the right self-check form."
 sources:
 - title: 'Stripe: Idempotent requests'
   url: https://docs.stripe.com/api/idempotent_requests
@@ -25,16 +25,16 @@ sources:
   url: https://www.pcisecuritystandards.org/
 ---
 
-### 21.1 Different non-functional needs
+### 21.1 What matters here
 
-- **Absolutely strong consistency:** money never disappears and never doubles.
-- **Effect exactly once** (effectively-once): a request may arrive many times, but the money moves once, thanks to idempotency.
-- **An immutable audit trail:** every change can be traced.
-- **Compliance:** **PCI-DSS** (the card security standard), usually with a **reduced scope** through gateway **tokenization** (you never touch real card numbers; you still complete the appropriate SAQ self-assessment).
+- **Always right:** money never disappears and is never there twice.
+- **The effect of once:** a request may come many times, but the money moves once.
+- **A history that nobody can change.** You can follow every step.
+- **The rules for cards (PCI-DSS).** Let the gateway keep the card number and give you a **token**. Then there is much less to check. But you still fill in the self-check form (SAQ).
 
 ### 21.2 Estimate & API
 
-- **5M transactions/day ≈ 58 TPS**, peak ×10 ≈ **580 TPS**. Many writes, few reads → the focus is **correctness**, no ES needed.
+- **5M payments a day ≈ 58 a second (TPS)**, at the busiest hour ×10 ≈ **580**. Many writes, few reads. So the work is in **being right**. You do not need ES.
 - **API:**
   - `POST /payments`: `Idempotency-Key` is **required**; body `{sourceAccountId, destAccountId, amount, currency}`
   - `GET /payments/{id}`
@@ -42,18 +42,18 @@ sources:
 
 ### 21.3 Bad → Good: Double-Entry Ledger
 
-**❌ Bad:** `accounts(balance)` + 2 `UPDATE`s. No audit trail, hard to reconcile, and a wrong edit leaves no trace.
+**❌ Bad:** a table `accounts(balance)` and 2 `UPDATE`s. Nobody can see later what happened, and a mistake leaves no trace.
 
-**✅ Good: a double-entry ledger:**
+**✅ Good: a ledger with two lines for each payment (double-entry):**
 
 ```sql
 ledger_entries(id, transaction_id, account_id, entry_type DEBIT/CREDIT, amount, currency, created_at)
 ```
 
-- Each transaction has **≥ 2 rows** (DEBIT & CREDIT) that **sum to 0**.
-- **INSERT only**, no UPDATE/DELETE (immutable).
-- **A customer account's balance = `SUM(CREDIT) − SUM(DEBIT)`** (to the system, customers' money is a **liability**, so CREDIT increases it; asset accounts are the opposite). It can be cached, but **the ledger is the source of truth**.
-- **Total DEBIT ≠ CREDIT = there is a bug.**
+- Every payment has **at least 2 lines** (≥ 2): one DEBIT and one CREDIT. **Together they are 0.**
+- **Only INSERT.** Never UPDATE, never DELETE.
+- **The balance of a customer = `SUM(CREDIT) − SUM(DEBIT)`.** (For you, the customer's money is something you **owe**, so CREDIT makes it bigger. For your own things it is the other way round.) You may cache the balance, but **the ledger is right**.
+- **All DEBITs and all CREDITs are not equal? Then there is a bug.**
 
 🧪 **An transfers 100 to Binh (transaction T1):**
 
@@ -62,28 +62,28 @@ ledger_entries(id, transaction_id, account_id, entry_type DEBIT/CREDIT, amount, 
 | 1 | T1 | An | DEBIT | 100 |
 | 2 | T1 | Binh | CREDIT | 100 |
 
-A refund = **add** 2 reversing rows (T2), **do not edit** the old ones.
+To give the money back, **add** 2 new lines in the other direction (T2). **Never change** the old ones.
 
-- **Amount** is a **`BIGINT` in the currency's smallest unit** (USD: cents; **VND and JPY have no fractional part**, so store the amount directly), always with a `currency` column, ❌ never FLOAT/DOUBLE (rounding errors). 🧪 `0.1 + 0.2 = 0.30000000000000004` in double.
+- **The amount** is a **`BIGINT` in the smallest unit** of the currency. For USD that is cents. **VND and JPY have no cents**, so store the number itself. Always add the column `currency`. ❌ Never FLOAT or DOUBLE. 🧪 In a double, `0.1 + 0.2 = 0.30000000000000004`.
 
 ### 21.4 State machine, idempotency, architecture
 
-**State machine:**
+**Which status can follow which:**
 
 ```
 PENDING → PROCESSING → SUCCEEDED | FAILED
 SUCCEEDED → REFUND_PENDING → REFUNDED
 ```
 
-Write to `payment_status_history`; **no skipping states** (e.g. not from `FAILED` straight to `REFUNDED`).
+Write every change into `payment_status_history`. **You cannot jump** (for example from `FAILED` to `REFUNDED`).
 
-**Idempotency:** `idempotency_key UNIQUE` in the DB. ⚠️ **Check-then-insert still races** (2 requests both check "not there" and both insert) → rely on the UNIQUE constraint so that one fails.
+**Once only:** `idempotency_key UNIQUE` in the DB. ⚠️ **"Look first, then insert" is not safe**: 2 requests both see "not there" and both insert. With UNIQUE, one of them fails, and that is what you want.
 
-**Architecture:** Payment Service + **Ledger DB** (ACID for each DEBIT/CREDIT pair) + an idempotency table + publishing `PaymentSucceeded` to Kafka; Gateway ↔ **HMAC webhook**.
+**The parts:** the Payment Service, the **Ledger DB** (both lines in one transaction), a table for the keys, and the event `PaymentSucceeded` to Kafka. The gateway calls us by **webhook with a signature (HMAC)**.
 
-**Reconciliation:** an **end-of-day** job compares the ledger with the gateway's **settlement report**.
+**Reconciliation:** every night a job compares our ledger with the gateway's own list (the **settlement report**).
 
-- **Only detect & alert** (discrepancy report), ❌ **never fix automatically** (real money, a person must approve).
+- It only **finds and reports** differences. ❌ **It never repairs them by itself.** This is real money, so a person decides.
 
 ### 21.5 📊 The double-entry ledger
 
@@ -137,20 +137,20 @@ Write to `payment_status_history`; **no skipping states** (e.g. not from `FAILED
  ❌ do NOT fix automatically (real money): a person/process approves and handles it.
 ```
 
-### 21.9 Going further: payment concepts to know
+### 21.9 Going further: words you should know
 
-- **Authorization vs Capture:** *authorize* = **hold** the amount on the card; *capture* = **take** the money for real (hotels/airlines often authorise first and capture later).
-- **Chargeback:** the customer disputes with their card issuer → the money is pulled back; keep **evidence** (`price_locked`, logs, webhooks).
-- **Tokenization:** the gateway returns a token instead of the card number → your system **never touches card data** (smaller PCI-DSS scope).
-- **Double-spend:** the same money spent twice because of a race → prevent it with `idempotency_key UNIQUE` + locks/constraints in the DB.
+- **Authorize and capture:** *authorize* = the money is **held** on the card. *Capture* = now it is really **taken**. Hotels and airlines often hold first and take later.
+- **Chargeback:** the customer complains to the card company, and the money is taken back from you. Keep **proof** (`price_locked`, logs, webhooks).
+- **Tokenization:** you get a token, not the card number. You **never touch the card data**, so there are fewer PCI-DSS rules for you.
+- **Double-spend:** the same money is spent twice, because two requests ran together. `idempotency_key UNIQUE` and a lock or rule in the DB stop it.
 
 ### 21.10 Updates and further notes
 
-**Verifying webhooks properly**
+**Checking a webhook the right way**
 
-1. Verify the **signature** on the **raw body** of the request, before parsing JSON.
-2. Check the timestamp to block replays.
-3. Store the event (the event ID is the unique key) and return `2xx` at once; process it later through a queue.
-4. Do not rely on arrival order. Stripe retries for up to **3 days** and does not promise ordering.
+1. Check the **signature** on the **raw text**, before you read the JSON.
+2. Check the time, so that nobody can send an old one again.
+3. Save the event (its id is the unique key) and answer `2xx` at once. Do the work later, from a queue.
+4. Do not trust the order. Stripe tries again for up to **3 days** and does not promise any order.
 
-**Money and data types.** Do not use `double`. The number of decimals depends on the currency: USD 2, VND and JPY 0, KWD 3. When splitting money, assign the remainder explicitly to one side so the total always matches.
+**How to store money.** Never `double`. How many digits come after the point? USD 2, VND and JPY 0, KWD 3. If you split an amount, decide who gets the last cent, so that the sum is always right.

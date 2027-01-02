@@ -1,19 +1,19 @@
 ---
 number: 36
 title: "Common design patterns"
-core: "A pattern is a shared name for a familiar solution. Its value lies in recognising the problem, not in using many of them."
+core: "A pattern is a short name for a known problem and its solution. Learn to see the problem. Do not try to use as many patterns as you can."
 ideas:
-- "**Strategy** replaces a chain of `if-else` by type. In Spring, injecting a `Map<String, Interface>` is all it takes."
-- "**Decorator** adds behaviour, **Proxy** controls access, **Adapter** changes an interface. Same structure, different purposes."
-- "Leave **Singleton** to Spring; if you write your own, use an `enum`."
-- "Lambdas can replace many small Strategy and Template Method classes."
+- "**Strategy** replaces a long `if-else`. In Spring you only need to inject a `Map<String, Interface>`."
+- "**Decorator** adds something. **Proxy** guards the door. **Adapter** changes the plug. They look the same in code, but the reason is different."
+- "Let Spring make your **Singletons**. If you must write one yourself, use an `enum`."
+- "For a small Strategy or Template Method you often need only a lambda, not a class."
 quiz:
 - q: "How do Decorator and Proxy differ?"
-  a: "A Decorator adds behaviour, and the client usually wraps it deliberately. A Proxy controls access, and the client usually does not know, as with @Transactional."
+  a: "A Decorator adds something, and you wrap it yourself on purpose. A Proxy controls who gets in, and you usually do not even know it is there, as with @Transactional."
 - q: "Why is an enum Singleton the safest?"
-  a: "The JVM guarantees it is created only once, it is thread-safe, and neither serialization nor reflection can break it."
+  a: "The JVM creates it only once, threads are no problem, and neither serialization nor reflection can make a second one."
 - q: "When should you not use a pattern?"
-  a: "When there is only one way to do it and no sign of change. An extra layer of abstraction is one more thing to read."
+  a: "When there is only one way to do it and nothing will change. Every extra layer is more code that somebody must read."
 sources:
 - title: 'Refactoring.Guru: Design Patterns'
   url: https://refactoring.guru/design-patterns
@@ -29,7 +29,7 @@ sources:
 | **Structural** (structure) | Combine classes/objects | Adapter, Decorator, Proxy, Facade |
 | **Behavioral** (behaviour) | How objects work together | Strategy, Observer, Template Method |
 
-### 36.2 📊 Strategy (swap the algorithm at run time), the basis of DI and `PaymentGateway`
+### 36.2 📊 Strategy: change the way while the app runs (`PaymentGateway` works like this)
 
 ```
  ┌──────────────┐ uses  ┌─────────────────────┐
@@ -51,15 +51,15 @@ class NotifierFactory {
 }
 ```
 
-Hides the concrete `new` behind a function; in Spring, the container **is one giant factory**.
+You ask a method for an object, and you do not see the `new`. Spring itself **is one very big factory**.
 
-### 36.4 📊 Builder (objects with many optional parameters)
+### 36.4 📊 Builder (an object with many optional parts)
 
 ```java
 Order o = Order.builder().userId(1).items(items).coupon("SALE").build();   // clearer than a constructor with 8 parameters
 ```
 
-(Lombok's `@Builder` generates it.) Combine it with **immutability** for safe objects.
+(Lombok writes this code for you with `@Builder`.) Best with objects that **never change** afterwards.
 
 ### 36.5 📊 Singleton
 
@@ -109,7 +109,7 @@ Order o = Order.builder().userId(1).items(items).coupon("SALE").build();   // cl
 
 | Situation | Use |
 | --- | --- |
-| A **fixed** set of types, with new **operations** added often | `sealed interface` + pattern `switch`: add a type and the compiler shows what is missing |
-| A fixed set of operations, with new **types** added often | Strategy: add a class, leave old code alone |
+| The **types** stay the same, but you often add new **actions** | `sealed interface` + `switch`. If you add a type later, the compiler shows every place you forgot |
+| The actions stay the same, but you often add new **types** | Strategy: add a class, and do not touch the old code |
 
 **`RestTemplate` is the classic Template Method example** in older material, but it has been deprecated since Spring Framework 7.1. New code uses `RestClient`.

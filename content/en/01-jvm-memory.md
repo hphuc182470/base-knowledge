@@ -1,21 +1,21 @@
 ---
 number: 1
 title: "JVM, JRE, JDK & memory"
-core: "The JVM turns bytecode into machine instructions and manages memory for you; most Java production incidents come down to one question: which memory area is running out?"
+core: "The JVM runs your program and looks after its memory. Most Java incidents come down to one question: which part of the memory is full?"
 ideas:
-- "The **JDK** is for writing code, the **JRE** is for running it, and the **JVM** is the engine inside that executes bytecode."
-- "The **heap** holds objects and is shared by all threads; a **stack** holds local variables and belongs to a single thread."
-- "The heap is only **part** of the process's RAM. Metaspace, thread stacks, direct buffers and the code cache live outside it, so a pod can be OOMKilled while the heap still has room."
-- "Read the exact **error message** before adding RAM: each kind of OOM points to a different memory area."
+- "You write code with the **JDK**. You run it with the **JRE**. The **JVM** is the engine inside that runs the bytecode."
+- "The **heap** holds objects, and all threads share it. A **stack** holds local variables, and each thread has its own."
+- "The heap is only **one part** of the RAM. Metaspace, thread stacks, direct buffers and the code cache are outside it. So a pod can be OOMKilled while the heap still has room."
+- "Read the **error message** before you add RAM. Each message names a different part of the memory."
 quiz:
 - q: "A Java pod is OOMKilled but the log shows no OutOfMemoryError. Why?"
-  a: "The process's total RAM (heap + metaspace + stacks + direct buffers + code cache) exceeded the container limit, so the kernel killed the process. The JVM never got to throw an error because the heap itself was not full."
+  a: "All the RAM together (heap, metaspace, stacks, direct buffers, code cache) was more than the container limit, so Linux killed the process. The heap itself was not full, so the JVM had no error to report."
 - q: "Where does a local variable of an object type live?"
-  a: "The reference lives on the thread's stack; the object it points to lives on the heap."
+  a: "The reference is on the thread's stack. The object it points to is on the heap."
 - q: "Why doesn't raising -Xmx fix \"unable to create native thread\"?"
-  a: "That error means the OS thread/process limit was reached or memory outside the heap ran out. A bigger heap leaves even less room outside the heap."
+  a: "The error says the system cannot give you more threads, or the memory outside the heap is used up. A bigger heap leaves even less room outside it."
 - q: "What is -Xms?"
-  a: "The heap size at startup, and also the floor: the JVM will not shrink the heap below it."
+  a: "The heap size when the app starts. It is also the floor: the JVM never makes the heap smaller than this."
 sources:
 - title: 'JEP 519: Compact Object Headers'
   url: https://openjdk.org/jeps/519
@@ -27,29 +27,29 @@ sources:
 
 ### 1.1 JDK ⊃ JRE ⊃ JVM
 
-**In short:** the JDK contains the JRE, and the JRE contains the JVM, like three nested Russian dolls.
+**In short:** the JDK contains the JRE, and the JRE contains the JVM, like three Russian dolls.
 
 | Component | What it is | What it is for |
 | --- | --- | --- |
 | **JVM** | A virtual machine that runs bytecode | Runs programs, manages memory, GC, JIT |
 | **JRE** | JVM + standard library | Only for **running** applications |
-| **JDK** | JRE + development tools | For **writing, building, debugging and diagnosing** applications |
+| **JDK** | JRE + developer tools | For **writing, building and debugging** programs, and for finding problems |
 
 **The JVM in detail:**
 
-- The JVM is a virtual machine that runs **bytecode** (`.class` files). You write `.java` → `javac` compiles it to `.class` → the JVM reads and runs the `.class`.
-- That is what makes "**write once, run anywhere**" possible: the same `.class` file runs on Windows, Linux and Mac because each operating system has its own JVM that "translates" bytecode into the right machine instructions.
-- The JVM is only a **specification**, a description of how a JVM must behave. There are several **implementations** of it:
-  - **HotSpot:** the Oracle/OpenJDK default and the most widely used.
-  - **GraalVM:** supports **AOT** (compiling ahead of time to a native executable) and starts very fast → a good fit for cloud-native and serverless.
-  - **OpenJ9** (IBM): optimised to **use less RAM**.
+- The JVM is a virtual machine that runs **bytecode** (`.class` files). You write a `.java` file. `javac` turns it into a `.class` file. The JVM reads and runs the `.class` file.
+- That is why Java can say "**write once, run anywhere**". The same `.class` file runs on Windows, Linux and Mac. Each system has its own JVM, and that JVM turns the bytecode into the right machine code.
+- "JVM" is really the name of a **specification**: a document that says how a JVM must behave. Several products follow it:
+  - **HotSpot:** the default in Oracle JDK and OpenJDK. Almost everybody uses it.
+  - **GraalVM:** can compile your app **before** it runs (**AOT**) into a native program. It starts very fast, so it suits cloud and serverless.
+  - **OpenJ9** (IBM): made to **use less RAM**.
 
-**The JRE in detail:** the JVM plus the standard library, such as `java.lang`, `java.util`, `java.io`… Enough to run an app, but **without** a compiler.
+**The JRE in detail:** the JVM plus the standard library, such as `java.lang`, `java.util` and `java.io`. It is enough to run an app, but it has **no compiler**.
 
-**The JDK in detail:** adds these tools:
+**The JDK in detail:** it adds these tools:
 
-- `javac` (compile), `jar` (package), `javadoc` (generate docs), `jdb` (debugger);
-- `jcmd`, `jconsole`, JMC (**JDK Mission Control**) to monitor and diagnose a running JVM.
+- `javac` compiles, `jar` packs files together, `javadoc` makes the documentation, `jdb` is the debugger.
+- `jcmd`, `jconsole` and JMC (**JDK Mission Control**) let you look inside a JVM that is running.
 
 🧪 **Example: the life of a program:**
 
@@ -61,22 +61,22 @@ jcmd <pid> Thread.print   # JDK: shows the process's running threads
 
 **Facts worth remembering:**
 
-- Since **Java 11**, Oracle no longer ships a separate JRE. For a small runtime, use `jlink` to build your own minimal one with only the modules you need.
-- ✅ **Production usually installs the full JDK** (not just the JRE), because in an incident you need `jcmd` and **JFR** to diagnose the live machine. "Distroless/JRE" Docker images are small but **have no `jcmd`** → hard to debug (see section 28).
+- Since **Java 11**, Oracle does not give a separate JRE any more. Want a small runtime? Use `jlink` to build one with only the modules you need.
+- ✅ **In production, people usually install the full JDK**, not only the JRE. When something goes wrong, you need `jcmd` and **JFR** to look at the running app. Small "distroless" or JRE Docker images **have no `jcmd`**, so they are hard to debug (see section 28).
 
 🎤 **Common question: "What is the difference between the JDK, JRE and JVM?"**
 
-> "The JVM runs bytecode and manages memory. The JRE is the JVM plus the standard library, enough to run an app. The JDK is the JRE plus developer tools such as javac and jcmd. In production I usually install the JDK so that jcmd and JFR are there when I need to diagnose something."
+> "The JVM runs the bytecode and manages the memory. The JRE is the JVM plus the standard library, so it can run an app. The JDK is the JRE plus tools for developers, such as javac and jcmd. In production I usually install the JDK, because I need jcmd and JFR when there is a problem."
 
 ### 1.2 Memory areas
 
 | Area | What it holds | Shared or private | Notes |
 | --- | --- | --- | --- |
-| **Heap** | All **objects** (`new ...`) | Shared by all threads | Where the GC works. Split into **Young** (Eden + 2 Survivors, S0/S1) and **Old/Tenured** |
-| **Stack** | A **frame** per method call: local variables, parameters | **One stack per thread** | About 512KB–1MB by default (`-Xss`). The frame is dropped when the method returns |
-| **Metaspace** (Java 8+, replaces PermGen) | **Class metadata** (class names, methods, constants…) | Shared | Lives **outside the heap** (native memory) and grows on its own |
-| **PC register** | Address of the instruction being executed | One per thread | Tiny; rarely a concern |
-| **Native memory** | Memory outside the heap (direct buffers, thread stacks, JIT code cache…) |  | Not limited by `-Xmx` |
+| **Heap** | Every **object** (`new ...`) | Shared by all threads | The GC works here. It has two parts: **Young** (Eden + 2 Survivors, S0/S1) and **Old/Tenured** |
+| **Stack** | One **frame** for each method call: its parameters and local variables | **Each thread has its own** | About 512KB–1MB by default (`-Xss`). When the method returns, its frame is gone |
+| **Metaspace** (Java 8+, replaces PermGen) | **Information about classes**: names, methods, constants | Shared | **Outside the heap** (native memory). It grows by itself |
+| **PC register** | Which instruction the thread is running now | One per thread | Tiny. You almost never think about it |
+| **Native memory** | Everything else outside the heap: direct buffers, thread stacks, JIT code cache |  | `-Xmx` does not limit it |
 
 🧪 **Example: where does each variable live?**
 
@@ -89,21 +89,21 @@ void process() {
     // until nothing references it any more and the GC cleans it up.
 ```
 
-💡 **An analogy:** the stack is each person's **scratch paper** (private, thrown away when the work is done). The heap is the company's **shared warehouse** (anyone can use it, and someone has to clean it = the GC).
+💡 **Think of an office:** a stack is the **scratch paper** on your own desk. You throw it away when the work is done. The heap is the **warehouse** that everyone shares, so someone has to clean it. That someone is the GC.
 
-⚠️ **Three common memory errors** (the first two are `OutOfMemoryError`; the last is `StackOverflowError`, a different kind of error):
+⚠️ **Three common memory errors.** The first two are `OutOfMemoryError`. The last one, `StackOverflowError`, is a different kind:
 
-- `OutOfMemoryError: Java heap space` → the heap is full.
-- `OutOfMemoryError: Metaspace` → too many classes loaded (usually dynamic class loading or endless hot reloads).
-- `StackOverflowError` → recursion went too deep and one thread's stack is full.
+- `OutOfMemoryError: Java heap space`: the heap is full.
+- `OutOfMemoryError: Metaspace`: too many classes were loaded. Often the app keeps creating or reloading classes.
+- `StackOverflowError`: a method called itself too many times, and one thread's stack is full.
 
 ### 1.3 Thread & OS thread
 
-A **platform thread** (`new Thread()`) maps **1–1** to an **operating system thread**:
+A **platform thread** (`new Thread()`) is **one** real **operating system thread**. They go in pairs, **1–1**:
 
-- Each thread **reserves** about **1MB of virtual address space** for its stack (Linux x64); physical RAM is only consumed gradually, for the part of the stack actually used.
-- Switching between threads (a **context switch**) costs CPU.
-- Carelessly creating tens of thousands of threads → out of RAM, or the error `unable to create new native thread`.
+- Each thread **reserves** about **1MB of address space** for its stack (Linux x64). Real RAM is used only for the part of the stack that is really touched.
+- Changing from one thread to another (a **context switch**) costs CPU time.
+- If you create tens of thousands of threads, you run out of RAM or get the error `unable to create new native thread`.
 
 🧪 **Example (do not do this in production):**
 
@@ -113,31 +113,31 @@ for (int i = 0; i < 100_000; i++) {
 }
 ```
 
-**Exceptions: two kinds of thread that do not map 1–1 to an OS thread:**
+**Two kinds of thread are different. They are not 1–1 with an OS thread:**
 
-- **Green threads** (Java 1.0–1.1): scheduled by the JVM, but unable to use multiple cores → **dropped**.
+- **Green threads** (Java 1.0–1.1): the JVM ran them itself, but they could use only one core. Java **dropped** them.
 - **Virtual threads** (Java 21): see section 4.6.
 
-**That is why we use thread pools:** create a fixed number of threads up front and reuse them; extra tasks wait in a queue (see section 7.1).
+**This is why we use thread pools.** You create a fixed number of threads once and use them again and again. Extra tasks wait in a queue (see section 7.1).
 
 ### 1.4 `-Xms` / `-Xmx` (clearing up a common misunderstanding)
 
-- `-Xms`: the heap size the JVM **requests up front** at startup (initial heap).
-- `-Xmx`: the **maximum** heap size. Exceed it → `OutOfMemoryError: Java heap space`.
+- `-Xms`: the heap size the JVM **asks for when it starts**.
+- `-Xmx`: the **biggest** the heap may become. Need more than that? You get `OutOfMemoryError: Java heap space`.
 
-⚠️ **Common misconception:** "Xms is a baseline, and the GC tries to bring the **used** heap back to it". **Wrong.** `-Xms` is the heap size at startup and also the **floor**: the JVM may shrink the heap after a GC (following `MinHeapFreeRatio`/`MaxHeapFreeRatio`) but never below `-Xms`.
+⚠️ **A common mistake:** "The GC tries to bring the **used** heap back down to Xms." **Wrong.** `-Xms` is the size at the start, and it is also the **floor**. After a GC the JVM may make the heap smaller (`MinHeapFreeRatio`/`MaxHeapFreeRatio` decide when), but never smaller than `-Xms`.
 
-**When does the GC run?** Mostly when the area in question is **full or reaches a threshold**:
+**When does the GC run?** Mostly when an area is **full, or nearly full**:
 
-- **Eden full** → Minor GC.
-- **Old full / nearly full** → Major / Full GC.
-- In addition: G1 starts marking **early**, when Old reaches the IHOP threshold (section 2.2); ZGC runs proactively based on the allocation rate; and `System.gc()` requests a GC directly.
+- **Eden is full:** Minor GC.
+- **Old is full or nearly full:** Major / Full GC.
+- Some GCs start earlier. G1 starts marking when Old reaches a limit called IHOP (section 2.2). ZGC watches how fast you create objects and starts by itself. And `System.gc()` asks for a GC directly.
 
-🧪 **Example:** `-Xms512m -Xmx2g`. The heap is using 1.5GB, which is **perfectly normal**: the JVM has grown the heap from 512MB and has had no reason to clean up yet. Using 1.5GB does not mean there is a leak.
+🧪 **Example:** you set `-Xms512m -Xmx2g` and the heap uses 1.5GB. This is **normal**. The JVM let the heap grow from 512MB and had no reason to clean yet. 1.5GB does not mean you have a leak.
 
-✅ **Best practice in containers (Docker/K8s):** set **`Xms = Xmx`** so the JVM does not have to request RAM from the OS bit by bit (doing so at run time is costly and can cause stalls).
+✅ **In a container (Docker/K8s):** set **`Xms = Xmx`**. Then the JVM asks for all its RAM once. Asking for more while the app is running is slow and can cause short stops.
 
-⚠️ In a container, keep `Xmx` **below** the container's memory limit (leaving room for metaspace, thread stacks and native memory). Otherwise the container is OOM-killed even though the heap is not full.
+⚠️ In a container, keep `Xmx` **smaller** than the memory limit. Metaspace, thread stacks and native memory need room too. If you forget this, the container is killed even though the heap is not full.
 
 ### 1.5 📊 Overview: from a `.java` file to a running program
 
@@ -182,7 +182,7 @@ for (int i = 0; i < 100_000; i++) {
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-**How to read it:** if `A()` calls `B()` and `B()` calls `C()`, the stack has 3 stacked frames (C on top). When `C()` finishes, C's frame is dropped. Recursion with no stopping point → the stack fills up → `StackOverflowError`.
+**How to read it:** `A()` calls `B()`, and `B()` calls `C()`. Now the stack has 3 frames, with C on top. When `C()` ends, its frame is gone. If a method calls itself and never stops, the stack fills up and you get `StackOverflowError`.
 
 ### 1.7 📊 Memory of a Java container (often asked about for K8s)
 
@@ -194,20 +194,20 @@ Container limit (e.g. 2 GiB)       ── exceed it → OOM-killed by Kubernetes
 └───────────────────────────────────────────────────────────────┘
 ```
 
-- ✅ Set `-XX:MaxRAMPercentage=70` (the JVM computes Xmx as a % of container RAM) instead of hardcoding `-Xmx`.
-- ⚠️ The heap is not full but the pod is still `OOMKilled` → usually **native memory** (too many threads, direct buffers, metaspace), not the heap.
+- ✅ Use `-XX:MaxRAMPercentage=70` instead of a fixed `-Xmx`. The JVM then works out the heap size from the container's RAM.
+- ⚠️ The heap is not full, but the pod is `OOMKilled`? Look at **native memory**: too many threads, direct buffers, or metaspace.
 
 ### 1.8 Common JVM flags
 
 | Flag | Meaning |
 | --- | --- |
-| `-Xms` / `-Xmx` | Initial / maximum heap |
-| `-Xss` | Stack size per thread |
+| `-Xms` / `-Xmx` | Heap size at the start / the biggest it may be |
+| `-Xss` | Stack size of each thread |
 | `-XX:MaxMetaspaceSize` | Metaspace limit (unlimited by default) |
 | `-XX:MaxRAMPercentage` | Maximum heap as a % of container RAM |
 | `-XX:+UseG1GC` / `-XX:+UseZGC` | Choose the GC |
-| `-XX:MaxGCPauseMillis` | G1's pause target |
-| `-XX:+HeapDumpOnOutOfMemoryError` | Dump the heap automatically on OOM |
+| `-XX:MaxGCPauseMillis` | How long a pause you can accept (G1 tries to keep to it) |
+| `-XX:+HeapDumpOnOutOfMemoryError` | Save a picture of the heap when memory runs out |
 | `-XX:HeapDumpPath=/dumps` | Where heap dumps are saved |
 | `-Xlog:gc*` | Write a GC log (Java 9+) |
 
@@ -215,16 +215,16 @@ Container limit (e.g. 2 GiB)       ── exceed it → OOM-killed by Kubernetes
 
 | Message | Meaning | What to do |
 | --- | --- | --- |
-| `Java heap space` | The heap is full | Look for a leak / raise Xmx |
-| `GC overhead limit exceeded` | The GC runs constantly but frees very little | Usually a leak |
-| `Metaspace` | Too many classes | Check dynamic class loading and hot reloads |
-| `unable to create native thread` (older JDKs: `unable to create new native thread`) | No permission/RAM left to create OS threads | Use fewer threads, a pool, or virtual threads |
-| `Direct buffer memory` | Out of direct memory (Netty, NIO) | Limit with `-XX:MaxDirectMemorySize`; check that buffers are released |
+| `Java heap space` | The heap is full | Look for a leak, or raise Xmx |
+| `GC overhead limit exceeded` | The GC works all the time but frees almost nothing | Usually a leak |
+| `Metaspace` | Too many classes | Find what keeps creating or reloading classes |
+| `unable to create native thread` (older JDKs: `unable to create new native thread`) | The system refuses to give more threads, or there is no RAM for them | Use fewer threads, a pool, or virtual threads |
+| `Direct buffer memory` | No direct memory left (Netty, NIO) | Set `-XX:MaxDirectMemorySize` and check that buffers are given back |
 
 ### 1.10 Updates and further notes
 
-**Sizing the heap in a container.** Without `-Xmx`, the JVM takes at most **25%** of the container's RAM (the `MaxRAMPercentage` default). If the container runs a single Java app, `-XX:MaxRAMPercentage=70` to `75` is typical, leaving the rest for memory outside the heap.
+**How big should the heap be in a container?** If you set nothing, the JVM uses at most **25%** of the container's RAM (the default of `MaxRAMPercentage`). When the container runs only one Java app, people usually set `-XX:MaxRAMPercentage=70` to `75`. The rest is for the memory outside the heap.
 
-**Compact object headers.** On 64-bit JVMs the object header shrinks from 12 bytes to **8 bytes**. It became a product feature in Java 25 (enabled with `-XX:+UseCompactObjectHeaders`) and is **on by default since Java 27**. Apps with many small objects use less heap with no code changes.
+**Smaller object headers.** Every object has a small header. On a 64-bit JVM it can now be **8 bytes** instead of 12. Java 25 made this an official feature (`-XX:+UseCompactObjectHeaders`), and it is **on by default since Java 27**. An app with many small objects uses less heap, with no code change.
 
-**The JRE today.** Since JDK 11, Oracle no longer ships a separate JRE. For a small runtime, use `jlink` to package only the modules you need, or use a JRE image from a distribution such as Eclipse Temurin.
+**The JRE today.** Since JDK 11, Oracle does not give a separate JRE. Use `jlink` to pack only the modules you need, or take a JRE image from another maker such as Eclipse Temurin.

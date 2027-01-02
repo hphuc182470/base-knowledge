@@ -1,21 +1,21 @@
 ---
 number: 10
 title: JDBC / ORM / JPA, N+1, Lock
-core: "An ORM saves you from writing SQL, but it does not excuse you from knowing which SQL it runs."
+core: "An ORM writes the SQL for you. But you still have to know which SQL it runs."
 ideas:
-- "**N+1**: 1 query for the list, then N more, one per element. Fix it with `LEFT JOIN FETCH`, `@EntityGraph`, a batch size or a DTO projection."
-- "**Optimistic locking** when conflicts are rare, **pessimistic locking** when contention is high, and **a single conditional UPDATE** whenever you can express it that way."
-- "A **small connection pool** is often faster than a large one. A starting formula: `cores × 2 + number of disks`."
-- "Make every relationship `LAZY` by default, then fetch explicitly per use case."
+- "**N+1**: 1 query gets the list, then N more queries, one for each row. Fix it with `LEFT JOIN FETCH`, `@EntityGraph`, a batch size, or a DTO that has only the columns you need."
+- "Two people rarely touch the same row? **Optimistic locking**. They often do? **Pessimistic locking**. Can you write the rule inside one UPDATE? Then use **one UPDATE with a condition**."
+- "A **small connection pool** is often faster than a big one. Start with `cores × 2 + number of disks`."
+- "Make every relationship `LAZY`. Then each use case loads just what it needs."
 quiz:
 - q: "How do JOIN FETCH and LEFT JOIN FETCH differ?"
-  a: "JOIN FETCH is an inner join and drops parents with no children. LEFT JOIN FETCH keeps them all."
+  a: "JOIN FETCH drops parents that have no children (it is an inner join). LEFT JOIN FETCH keeps all parents."
 - q: "Why not JOIN FETCH a collection together with Pageable?"
-  a: "LIMIT would apply to the multiplied rows, so Hibernate has to load everything and paginate in RAM."
+  a: "After the join, one parent takes many rows, so LIMIT would cut in the wrong place. Hibernate has to load everything and make the page in RAM."
 - q: "How does UPDATE … WHERE id=? AND stock >= ? differ from optimistic locking?"
-  a: "Both check the number of affected rows. This one checks the actual business condition, so it rejects fewer requests needlessly than a version does."
+  a: "Both look at how many rows changed. This one checks the real rule (is there enough stock?). A version check also refuses people when something unimportant changed."
 - q: "Where should the retry for a version conflict go?"
-  a: "Outside the transaction, in another bean. Each attempt must be a new transaction that reads fresh data."
+  a: "Outside the transaction, in another bean. Each try must be a new transaction that reads fresh data."
 sources:
 - title: Hibernate 6 Migration Guide
   url: https://docs.hibernate.org/orm/6.0/migration-guide/
@@ -29,10 +29,10 @@ sources:
 
 | Concept | What it is |
 | --- | --- |
-| **JDBC** | The **low-level** standard for DB access (`Connection`, `PreparedStatement`, `ResultSet`). You write the SQL and **map each column** yourself → tedious and error-prone (*object-relational impedance mismatch*: the gap between the world of objects and the world of tables) |
-| **ORM** | The **technique** of mapping objects ↔ tables |
-| **JPA** | The Java ORM **specification**: `@Entity`, `EntityManager`… only interfaces/conventions |
-| **Hibernate** | The most popular **implementation** of JPA (EclipseLink and OpenJPA are others) |
+| **JDBC** | The **basic** way to talk to a DB (`Connection`, `PreparedStatement`, `ResultSet`). You write the SQL and **copy each column into your object** yourself. It is boring, and easy to get wrong. (Objects and tables do not fit together well. This gap has a name: *object-relational impedance mismatch*) |
+| **ORM** | The **idea**: objects and tables are translated into each other for you |
+| **JPA** | The **rule book** for ORM in Java: `@Entity`, `EntityManager`… Only interfaces, no working code |
+| **Hibernate** | The library that **does the work** of JPA. Most people use it (EclipseLink and OpenJPA are others) |
 
 **The flow:** `Service → JPA → Hibernate (generates SQL, maps objects) → JDBC → Driver (PostgreSQL/MySQL)`.
 
@@ -49,9 +49,9 @@ User u = entityManager.find(User.class, id);
 
 ### 10.2 N+1 Problem
 
-**Definition:** query **N** entities (**1** query) + lazy-load an association of **each** entity (**N** queries) = **N+1** queries.
+**What it is:** **1** query gets **N** rows. Then, for **each** row, one more query gets its children. Together: **N+1** queries.
 
-🧪 **Example:** 100 orders, each with a list of items.
+🧪 **Example:** 100 orders, and each order has a list of items.
 
 ```java
 List<Order> orders = orderRepo.findAll();            // 1 query: SELECT * FROM orders
@@ -59,54 +59,54 @@ for (Order o : orders) o.getItems().size();           // +100 query: SELECT * FR
 // Total: 101 queries
 ```
 
-**⚠️ EAGER does not save you:**
+**⚠️ EAGER does not help:**
 
-- EAGER only decides **when** to load; it does **not decide** whether that takes 1 query or N.
-- `findAll()` + an EAGER `@ManyToOne` → **still up to N extra queries**, one per distinct parent row (even **worse than LAZY**, because you always pay, needed or not).
-- `@ManyToOne` / `@OneToOne` are **EAGER by default** → **override them to LAZY**.
+- EAGER only says **when** to load. It does **not say** how many queries that takes.
+- `findAll()` with an EAGER `@ManyToOne` **still sends up to N extra queries**, one for each different parent. It is even **worse than LAZY**: you pay every time, also when you do not need the data.
+- `@ManyToOne` and `@OneToOne` are **EAGER by default**. **Change them to LAZY.**
 
-**4 solutions:**
+**4 ways to fix it:**
 
-**1) `JOIN FETCH`** in JPQL → **1 query**:
+**1) `JOIN FETCH`** in JPQL gives you **1 query**:
 
 ```java
 @Query("SELECT o FROM Order o LEFT JOIN FETCH o.items")
 List<Order> findAllWithItems();
 ```
 
-- Overrides the entity's fetch type **for that query only** (works the same for EAGER/LAZY).
-- Use `LEFT` to keep orders **with no items**; a plain `JOIN FETCH` is an inner join and drops them.
-- Hibernate 5 needs `DISTINCT` to avoid repeated orders; Hibernate 6 removes duplicates itself.
-- ⚠️ **Do not combine it with `Pageable`:** Hibernate has to load **everything** and paginate in RAM (warning `HHH000104`/`HHH90003004`). The right way: query 1 gets a page of IDs, query 2 fetches by those IDs.
-- ⚠️ Fetching **2 `List` collections** at once → `MultipleBagFetchException` (split the query; switching to `Set` only removes the error, the Cartesian product below remains).
+- It works **only for this query**. The rest of your app keeps LAZY or EAGER as before.
+- Write `LEFT` to keep orders **with no items**. Plain `JOIN FETCH` is an inner join and loses them.
+- In Hibernate 5, add `DISTINCT`, or you get the same order several times. Hibernate 6 does this for you.
+- ⚠️ **Do not use it with `Pageable`.** Hibernate would load **everything** and cut the page in RAM (you see the warning `HHH000104`/`HHH90003004`). Do it in two steps: query 1 gets the IDs of the page, query 2 loads the orders with these IDs.
+- ⚠️ Two `List`s in one fetch give you `MultipleBagFetchException`. Use 2 queries. Changing to `Set` only hides the error: the database still multiplies the rows (see below).
 
-**2) `@EntityGraph`** on a repository method (opt-in per use case; generates a LEFT JOIN):
+**2) `@EntityGraph`** on a repository method. Spring writes the LEFT JOIN for you, only for this method:
 
 ```java
 @EntityGraph(attributePaths = {"items"})
 List<Order> findAll();
 ```
 
-**3) `@BatchSize(size=20)`** on the association → groups loads into `IN (...)`: 100 orders → **5 queries** (not 1, but still lazy).
-**4) DTO projection:** `SELECT new com.x.OrderDto(o.id, o.total) FROM Order o` fetches only the columns you need.
+**3) `@BatchSize(size=20)`** loads the children in groups, with `IN (...)`. 100 orders need **5 queries**. Not 1, but far better than 100.
+**4) DTO:** `SELECT new com.x.OrderDto(o.id, o.total) FROM Order o` reads only the columns you need.
 
-**Duplicate rows (Cartesian product) when joining several collections:**
+**Why rows multiply when you join several lists (Cartesian product):**
 
-- 💡 An order has **3 items** and **2 payments** → joining both gives **3 × 2 = 6 rows** in the result set the DB returns (not a temporary table). Hibernate merges them by PK at the object level, **but the DB still sends 6 rows** over the network.
-- **Fix:** split into **several queries / separate EntityGraphs** (the first-level cache merges duplicate entities) or write a custom query.
+- 💡 An order has **3 items** and **2 payments**. Join both, and you get **3 × 2 = 6 rows**. Hibernate puts them back together into one order. **But the database still sends all 6 rows** over the network.
+- **Fix:** use **several queries or several EntityGraphs**. Hibernate remembers the objects it already has (first-level cache) and joins them. Or write your own query.
 
 ✅ **Best practice:**
 
-- Default to **LAZY**; use EntityGraph/JOIN FETCH **per use case**; keep `BatchSize` as a **safety net**.
-- Turn on `generate_statistics` / SQL logging; use an APM (Datadog…) to **detect** it.
-- Write a **test that counts queries** (the `datasource-proxy` library) so CI warns you when N+1 appears.
-- Use **DTO projections** for read-only APIs.
+- Everything **LAZY**. Add an EntityGraph or JOIN FETCH **where you need it**. Keep `BatchSize` as a **safety net**.
+- Turn on `generate_statistics` or the SQL log, or use an APM tool (Datadog…), so you **can see** the problem.
+- Write a **test that counts the queries** (library: `datasource-proxy`). Then CI warns you when N+1 comes back.
+- For an API that only reads, use a **DTO**.
 
-🎤 **Sample answer:** "N+1 is 1 query for the list and then N lazy-load queries. EAGER does not solve it, because it only changes when the loading happens. I keep LAZY as the default, use EntityGraph or JOIN FETCH where a use case needs it, keep BatchSize as a safety net, and have a test that counts queries."
+🎤 **Sample answer:** "N+1 means 1 query for the list, and then one more query for every row. EAGER does not fix it, because it only changes when the data is loaded. I keep everything LAZY. Where I need the children, I use EntityGraph or JOIN FETCH. BatchSize is my safety net, and I have a test that counts the queries."
 
 ### 10.3 Optimistic vs Pessimistic Lock
 
-#### Pessimistic (lock right when you read)
+#### Pessimistic (lock the row when you read it)
 
 ```java
 @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -114,17 +114,17 @@ List<Order> findAll();
 Optional<Account> findByIdForUpdate(Long id);   // SELECT ... FOR UPDATE
 ```
 
-- **`PESSIMISTIC_WRITE`** (`FOR UPDATE`): blocks other transactions that want to *read for update* or *write*. They **wait** (they do not fail at once unless there is a lock timeout).
-- **`PESSIMISTIC_READ`** (`FOR SHARE`): many can read together, **writes are blocked**.
-- An ordinary `SELECT` still reads as usual (thanks to the MVCC snapshot).
-- The lock only holds **within a transaction** → `@Transactional` is required; put `@Lock` on a repository method, and **only that method** generates `FOR UPDATE`.
+- **`PESSIMISTIC_WRITE`** (`FOR UPDATE`): others who want to change this row, or also read it *for update*, **must wait**. They do not fail at once, unless there is a lock timeout.
+- **`PESSIMISTIC_READ`** (`FOR SHARE`): many can read together, but **nobody can write**.
+- A normal `SELECT` is not stopped. It reads the last committed version (MVCC).
+- The lock lives **only inside a transaction**, so you need `@Transactional`. Put `@Lock` on a repository method. **Only that method** sends `FOR UPDATE`.
 
-**Pros:** no conflicts, **no retries needed**.
-**Cons:** less concurrency; a risk of **deadlock** (A locks row 1 then waits for row 2, B locks row 2 then waits for row 1). Combining them as `WHERE id IN (...) ORDER BY id FOR UPDATE` locks in a **consistent order** (without `ORDER BY` the lock order depends on the execution plan).
+**Good:** no conflicts, and **you never have to try again**.
+**Bad:** people wait for each other, and there can be a **deadlock**: A holds row 1 and waits for row 2, B holds row 2 and waits for row 1. To avoid it, lock all rows **in the same order**: `WHERE id IN (...) ORDER BY id FOR UPDATE`. Without `ORDER BY`, the database chooses the order.
 
-🧪 A transfer: lock both accounts **in ascending id order** to avoid a deadlock.
+🧪 A transfer: always lock the account with the **smaller id first**. Then there is no deadlock.
 
-#### Optimistic (no lock, check when writing)
+#### Optimistic (no lock, check when you write)
 
 ```java
 @Version private Long version;   // a REAL column in the table
@@ -132,10 +132,10 @@ Optional<Account> findByIdForUpdate(Long id);   // SELECT ... FOR UPDATE
 // If 0 rows are affected → throws OptimisticLockException
 ```
 
-**Example:** T1 and T2 both read `version=5`. T1 writes first → the version becomes 6. T2 writes with `WHERE version=5` → **0 rows** → error → T2 must **read again and retry**.
+**Example:** T1 and T2 both read `version=5`. T1 writes first, and the version becomes 6. T2 writes with `WHERE version=5` and changes **0 rows**. That is an error. T2 must **read again and try again**.
 
-- `version` is stored **in the DB table itself** → **a schema change is required**.
-- Hibernate **does not retry for you** → write your own retry loop:
+- `version` is a real column in your table, so **you must add it to the table**.
+- Hibernate **does not try again for you**. Write the loop yourself:
 
 ```java
 // called FROM OUTSIDE: doUpdate() is in another bean with @Transactional, so each attempt is a new transaction
@@ -146,22 +146,22 @@ for (int i = 0; i < 3; i++) {
 throw new ConflictException();     // out of attempts: report the error, do not stay silent
 ```
 
-- `@Lock(OPTIMISTIC)` **still requires `@Version`**; the difference is that it **verifies the version at the end of the transaction** even if you only read.
+- `@Lock(OPTIMISTIC)` **also needs `@Version`**. The difference: it checks the version **at the end of the transaction**, even if you only read.
 
-**Don't want to add a column?**
+**You do not want a new column?**
 
-- Use an existing one (a Timestamp `updated_at` as `@Version`; its precision is limited by the clock resolution).
-- Roll your own optimistic lock: `UPDATE ... WHERE id=? AND balance=:old`, then check `rowsAffected`.
-- Keep the version in Redis (less reliable).
+- Use one you have: the time in `updated_at` can be the `@Version`. (Two changes in the same instant look the same.)
+- Check the old value yourself: `UPDATE ... WHERE id=? AND balance=:old`, then look at `rowsAffected`.
+- Keep the version in Redis (not as safe).
 
-#### Defaults & how to choose
+#### What is the default, and how to choose
 
-- **No `@Lock` and no `@Version` → `NONE`** (no locking at the app level). **Optimistic is not the default.**
-- **Choosing:**
-  - Conflicts are **rare** + retries are **cheap** → **Optimistic** (consider it first).
-  - Conflicts are **frequent**, or retries are complex / have side effects that are hard to undo → **Pessimistic**.
-- 🧪 **Example:** flights (hundreds of seats, two people rarely pick the same one) → Optimistic; parking at rush hour, or finance → Pessimistic.
-- **How they react:** Pessimistic **waits** and then continues by itself; Optimistic **does not wait**, it throws and you retry.
+- **No `@Lock` and no `@Version` means `NONE`:** your app does not lock at all. **Optimistic is not the default.**
+- **How to choose:**
+  - Conflicts are **rare**, and trying again is **cheap**: **Optimistic**. Think of this one first.
+  - Conflicts happen **often**, or it is hard to try again (an email was sent, money was moved): **Pessimistic**.
+- 🧪 **Example:** a flight has hundreds of seats, and two people rarely click the same one: Optimistic. Parking at rush hour, or money: Pessimistic.
+- **What you feel:** Pessimistic makes you **wait**, then goes on. Optimistic **does not wait**: it gives an error, and you try again.
 
 ### 10.4 📊 The layers: JPA / Hibernate / JDBC
 
@@ -196,7 +196,7 @@ throw new ConflictException();     // out of attempts: report the error, do not 
      │ merge()  ─▶ returns a managed COPY; the old object stays DETACHED
 ```
 
-🧪 **Dirty checking:** inside `@Transactional`, `order.setStatus("PAID")` **needs no `save()`**. At commit, Hibernate compares the state and issues the `UPDATE` itself.
+🧪 **Dirty checking:** inside `@Transactional`, you write `order.setStatus("PAID")` and you **do not need `save()`**. At commit, Hibernate sees the change and sends the `UPDATE` itself.
 
 ### 10.6 📊 Sequence: N+1 and how to fix it
 
@@ -239,8 +239,8 @@ OPTIMISTIC (no lock, the second one FAILS and then retries)
    session already closed ✖ LazyInitializationException
 ```
 
-- The right fix: load what you need in the service with **JOIN FETCH/EntityGraph**, or return a **DTO**.
-- **Open Session In View (OSIV)** (on by default in Spring Boot) keeps the session open for the whole request, so the error "disappears", but in exchange it **holds the connection for longer** and hides N+1. Many teams turn it off: `spring.jpa.open-in-view=false`.
+- The right way: load what you need in the service, with **JOIN FETCH/EntityGraph**, or return a **DTO**.
+- **Open Session In View (OSIV)** is on by default in Spring Boot. It keeps the session open for the whole request, so you do not see the error. But it **keeps the connection longer**, and it hides N+1. Many teams turn it off: `spring.jpa.open-in-view=false`.
 
 ### 10.9 Going further: the connection pool (HikariCP) and how to size it
 
@@ -249,11 +249,11 @@ OPTIMISTIC (no lock, the second one FAILS and then retries)
                               ▲ no connection left → thread WAITS (connectionTimeout) → error if too long
 ```
 
-- A **bigger pool is not always better**: the DB only works well in parallel when the number of connections is ≈ a few times its core count.
-- A reference rule: `pool ≈ (DB cores × 2) + number of disks`. Start small (10–20), **measure**, then increase.
+- **A bigger pool is not always better.** A database can work on only a few things at once: about a few times the number of its cores. The rest just wait.
+- A first guess: `pool ≈ (DB cores × 2) + number of disks`. Start small (10–20), **measure**, then make it bigger if you need to.
 - Cascade, orphan:
-  - `cascade = ALL`: operations on the parent spread to its children (persist/remove).
-  - `orphanRemoval = true`: removing a child from the parent's list **also deletes** it from the DB.
+  - `cascade = ALL`: what you do to the parent also happens to its children (save, delete).
+  - `orphanRemoval = true`: take a child out of the parent's list, and it is **deleted** from the DB too.
 
 ### 10.10 Updates and further notes
 
@@ -261,15 +261,15 @@ OPTIMISTIC (no lock, the second one FAILS and then retries)
 
 | Situation | What fits |
 | --- | --- |
-| One relationship, no pagination | `LEFT JOIN FETCH` or `@EntityGraph` |
-| With pagination | Get a page of IDs first, then fetch by ID; or `hibernate.default_batch_fetch_size` |
-| Several collections | Batch fetching; avoid several JOIN FETCHes because the rows multiply |
-| Display only | **DTO projection**: fetch exactly the columns you need, create no entities |
+| One relationship, no pages | `LEFT JOIN FETCH` or `@EntityGraph` |
+| With pages | First the IDs of the page, then load by ID. Or set `hibernate.default_batch_fetch_size` |
+| Several lists | Load them in batches. Several JOIN FETCHes multiply the rows |
+| You only show data | **DTO**: just the columns you need, no entities |
 
-**Turn OSIV off.** `spring.jpa.open-in-view` is `true` by default: the session stays open until the response is sent, so lazy loading silently runs outside the service. Set it to `false` so errors show up early.
+**Turn OSIV off.** `spring.jpa.open-in-view` is `true` by default. The session then stays open until the answer is sent, and extra queries run outside your service without you knowing. Set it to `false`, and you see such mistakes early.
 
-**Catch N+1 in tests:** turn on `hibernate.generate_statistics` and assert the number of SQL statements executed, so the problem does not come back.
+**Catch N+1 in a test:** turn on `hibernate.generate_statistics` and check how many SQL statements ran. Then the problem cannot come back unseen.
 
-**`save()` is not always an INSERT.** For a new entity Spring Data calls `persist()`; for one that already has an id it calls `merge()`, which runs a `SELECT` before writing. Always use the object that `save()` **returns**.
+**`save()` is not always an INSERT.** For a new entity, Spring Data calls `persist()`. If the entity already has an id, it calls `merge()`, and that sends a `SELECT` first. Always go on with the object that `save()` **returns**.
 
-**Writing many rows:** set `hibernate.jdbc.batch_size` (10–50), and call `flush()` + `clear()` after each batch so the persistence context does not grow. ⚠️ `GenerationType.IDENTITY` makes Hibernate **turn off INSERT batching**; use `SEQUENCE` if you need it.
+**Writing many rows:** set `hibernate.jdbc.batch_size` (10–50). After each batch call `flush()` and `clear()`, or Hibernate keeps every object in memory. ⚠️ With `GenerationType.IDENTITY`, Hibernate **cannot group INSERTs**. Use `SEQUENCE` instead.

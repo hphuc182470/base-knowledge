@@ -1,19 +1,19 @@
 ---
 number: 16
 title: Khung trình bày System Design
-core: Buổi system design chấm cách bạn ra quyết định, không chấm số hộp trong hình. Mỗi lựa chọn phải đi kèm lý do và cái giá.
+core: "Phỏng vấn system design là xem bạn ra quyết định thế nào, không phải bạn vẽ bao nhiêu ô. Mỗi lựa chọn, hãy nói vì sao, và nói cái giá của nó."
 ideas:
-- 'Đi theo thứ tự: **yêu cầu → ước lượng → API → dữ liệu → high-level → đào sâu**.'
-- '**Chốt yêu cầu trước khi vẽ.** Ước lượng chỉ cần đúng bậc độ lớn để biết cần cache, shard hay không.'
-- Tìm **invariant**, điều không bao giờ được sai (không bán trùng ghế, không trừ tiền hai lần), rồi thiết kế quanh nó.
-- Bắt đầu bằng bản **đơn giản nhất chạy được**, chỉ thêm thành phần khi con số đòi hỏi.
+- "Đi theo thứ tự: **cần gì, bao nhiêu, API, dữ liệu, bức tranh lớn, phần khó**."
+- "**Hỏi trước khi vẽ.** Con số chỉ cần áng chừng. Chúng chỉ cần cho biết có phải dùng cache hay shard không."
+- "Tìm ra điều **không bao giờ được xảy ra** (bán một ghế hai lần, trừ tiền hai lần). Thiết kế mọi thứ quanh nó."
+- "Bắt đầu bằng **cách đơn giản nhất chạy được**. Chỉ thêm thành phần khi có con số nói là cần."
 quiz:
 - q: 10 triệu request/ngày là bao nhiêu QPS?
-  a: 10.000.000 / 86.400 ≈ 115 QPS trung bình. Peak thường nhân 3 tới 10.
+  a: "10.000.000 / 86.400 ≈ 115 QPS trung bình. Giờ đông nhất thường gấp 3 đến 10 lần."
 - q: Người phỏng vấn hỏi một điều bạn không biết. Làm gì?
-  a: Nói rõ phần nào chưa chắc, suy luận từ nguyên lý đã biết, và nêu cách kiểm chứng. Đừng bịa.
+  a: "Nói thật phần nào bạn không biết. Suy nghĩ thành tiếng, bắt đầu từ điều đã biết. Nói bạn sẽ kiểm chứng thế nào. Đừng bịa."
 - q: Khi nào cần thêm cache vào thiết kế?
-  a: Khi lượng đọc vượt khả năng DB hoặc độ trễ không đạt yêu cầu, và dữ liệu chấp nhận cũ một chút.
+  a: "Khi DB không chịu nổi lượng đọc, hoặc trả lời quá chậm, và dữ liệu được phép hơi cũ."
 sources:
 - title: 'Google SRE Book: Service Level Objectives'
   url: https://sre.google/sre-book/service-level-objectives/
@@ -21,60 +21,60 @@ sources:
   url: https://aws.amazon.com/builders-library/
 ---
 
-### 16.1 Tiêu chí đánh giá
+### 16.1 Người phỏng vấn nhìn vào đâu
 
-Interviewer không chỉ chấm "đáp án đúng"; họ chấm **cách bạn suy nghĩ**. Cụ thể họ muốn thấy bạn:
+Không có một đáp án đúng duy nhất. Họ muốn thấy **bạn suy nghĩ thế nào**. Họ muốn thấy bạn biết:
 
-- Thiết kế được giải pháp **chạy được**.
-- **Chia nhỏ** vấn đề lớn thành phần dễ giải.
-- **Model domain** (xác định thực thể, quan hệ).
-- **Map high-level sang component/service**.
-- Đề xuất **nhiều phương án** (không chỉ 1).
-- **Sửa lỗi thiết kế** khi interviewer chỉ ra (thái độ cầu thị, không phòng thủ).
+- tìm ra cách **chạy được**;
+- **cắt** bài toán lớn thành nhiều bài nhỏ, dễ hơn;
+- gọi tên các **đối tượng** trong bài toán và chúng liên quan ra sao;
+- biến bức tranh lớn thành **các thành phần và service**;
+- đưa ra **nhiều hơn một cách**;
+- **sửa thiết kế** khi họ chỉ ra chỗ yếu, không cãi cố.
 
-Họ đánh giá **quá trình** (cách tiếp cận, giao tiếp, brainstorm, xử lý conflict); **kết thúc mở vẫn được xét**.
-Nhiều công ty muốn nghe **nhiều về high-level**, **API cho use case**, rồi **dựa trên API để thiết kế DB**.
+Họ nhìn **cách bạn làm việc**: bắt đầu thế nào, nói chuyện ra sao, làm gì khi bất đồng. **Không nhất thiết phải làm xong hết.**
+Nhiều công ty muốn nghe kỹ về **bức tranh lớn**, rồi **API cho từng chức năng**, rồi tới **các bảng mà API đó cần**.
 
 ### 16.2 Các bước (45–50 phút)
 
 | # | Bước | Thời gian | Nội dung chi tiết |
 | - | --- | --- | --- |
-| 1 | **Clarify** | 5–7' | Hỏi functional + non-functional; **tóm tắt lại** để xác nhận hiểu đúng |
-| 2 | **Estimate** | 3–5' | QPS, storage, tỷ lệ read:write → **quyết định kiến trúc** |
-| 3 | **Phân tích vấn đề từ con số** | | Gộp "problem" + "traffic analysis": **mỗi giải pháp sau này phải xuất phát từ 1 con số/vấn đề đã nêu** |
+| 1 | **Hỏi** | 5–7' | Hệ thống phải làm gì? Nhanh, an toàn, lớn tới đâu? Rồi **nói lại bằng lời của bạn** |
+| 2 | **Tính** | 3–5' | QPS, dung lượng, đọc so với ghi. **Các con số này quyết định thiết kế** |
+| 3 | **Vấn đề là gì?** |  | Nhìn con số và nói chỗ nào sẽ đau. **Mỗi lựa chọn sau này phải giải một trong các vấn đề đó** |
 | 4 | **API** | 8–10' | Liệt kê endpoint cho từng use case |
-| 5 | **DB schema suy ra từ API** | 5–7' | ⚠️ Đừng đảo thứ tự 4 ↔ 5 |
+| 5 | **Bảng khớp với API** | 5–7' | ⚠️ API trước, bảng sau. Đừng làm ngược lại |
 | 6 | **High-level diagram** | 3–5' | Box & arrow |
-| 7 | **Bad → Good** | 10–12' | Tự đưa giải pháp **tệ**, phân tích, rồi **sửa** (thể hiện "several options" + "fix flaws" mà không chờ bị chỉ ra) |
+| 7 | **Dở rồi tới tốt** | 10–12' | Tự đưa ra một cách **dở**, nói nó hỏng ở đâu, rồi **sửa cho tốt hơn**. Vậy là bạn đã cho thấy nhiều cách mà không đợi ai nhắc |
 | 8 | **Deep dive** 1–2 phần khó | 8–10' | Race condition, Redis… |
 
-- **Flow chi tiết từng bước** chỉ dùng ở bước deep dive hoặc khi được hỏi; nói tự nhiên, **không đọc bảng**; vẽ **sequence diagram** nếu có công cụ.
-- ✅ **Canh thời gian:** đừng để phần infra nuốt hết thời gian của API/DB. Giữa chừng **chủ động hỏi** interviewer muốn đi sâu phần nào.
+- Chỉ giải thích **từng bước nhỏ** ở phần khó, hoặc khi được hỏi. Nói tự nhiên, **đừng đọc bảng**. Có công cụ thì vẽ **sequence diagram**.
+- ✅ **Nhìn đồng hồ.** Đừng dành hết thời gian cho server mà quên API và bảng. Tới giữa buổi, **hỏi họ** muốn xem kỹ phần nào.
 
-🧪 **Ví dụ bước 2→3 (từ con số tới quyết định):** "10M search/ngày ≈ 115 QPS trung bình, peak ×10 ≈ 1.2k QPS; booking chỉ ≈ 1–2 QPS ghi. Tỷ lệ đọc:ghi ~**100:1** → em **tách Search path khỏi Booking path**, và Search dùng ES."
+🧪 **Từ con số tới quyết định (bước 2→3):** "10 triệu lượt tìm mỗi ngày là khoảng 115 QPS, giờ cao điểm ×10 là khoảng 1,2k. Đặt vé chỉ 1–2 lần ghi mỗi giây. Vậy người ta đọc nhiều hơn ghi **100 lần** (100:1). Vì thế tôi **tách Search khỏi Booking**, và Search dùng Elasticsearch (ES)."
 
-### 16.3 Chuỗi bad → good (ví dụ)
+### 16.3 Từ dở tới tốt (ví dụ)
 
-1. **Bad:** Read & write **cùng 1 Postgres cluster** → đọc và ghi **giành nhau CPU, RAM, I/O và connection**, nghẽn lúc peak. (Không phải giành lock: nhờ MVCC, `SELECT` thường không bị ghi chặn.)
-2. **Tách Aurora writer/reader:** đọc có CPU, RAM và connection riêng. Nhược: dữ liệu trên reader **trễ** một chút (replica lag); reader vẫn có **connection pool giới hạn**, SQL không mạnh cho **search phức tạp**.
-3. **Debezium → Kafka → Consumer → Elasticsearch:** tách hẳn khỏi Postgres, query/filter **nhanh & linh hoạt**; đổi lại thêm 1 hệ thống, **near-real-time**.
-4. **Race condition → thêm Redis.**
-   🎤 Nói chính xác: *"Nếu mọi request chạm thẳng DB dù có lock thì tải lớn dồn lên connection pool/CPU. Redis là lớp đệm atomic phía trước, DB lock vẫn là nguồn sự thật cuối."*
-   → Redis và DB lock **bổ trợ nhau, không thay thế nhau**.
+1. **Dở:** mọi người đọc và ghi trên **một Postgres**. Họ **tranh nhau CPU, RAM, đĩa và connection**, và giờ cao điểm thì quá tải. (Họ không tranh khoá: ghi không chặn `SELECT` thường, nhờ MVCC.)
+2. **Khá hơn: Aurora có writer và reader.** Việc đọc có máy riêng. Nhưng reader trễ hơn một chút (**replica lag**), vẫn có **ít connection**, và SQL không giỏi **tìm kiếm phức tạp**.
+3. **Tốt: Debezium → Kafka → Consumer → Elasticsearch.** Tìm kiếm giờ tách hẳn, **nhanh và linh hoạt**. Cái giá: thêm một hệ thống, và kết quả **trễ một chút**.
+4. **Hai người cùng muốn một ghế? Thêm Redis.**
+   🎤 Nói thế này: *"Nếu mọi request đi thẳng vào DB thì cạn connection, dù khoá có tốt tới đâu. Redis đứng phía trước và quyết định nhanh. Khoá trong DB vẫn có tiếng nói cuối cùng."*
+   → **Cần cả hai. Cái này không thay cái kia.**
 
-### 16.4 Câu hỏi non-functional (hỏi có mục đích)
+### 16.4 Những câu bạn nên hỏi
 
-Mỗi câu hỏi nên dẫn tới **một quyết định thiết kế**:
+Chỉ hỏi khi câu trả lời **làm thay đổi thiết kế**:
 
 | Chủ đề | Cách hỏi | Dẫn tới quyết định |
 | --- | --- | --- |
-| **Scale** | Bao nhiêu user? Có đột biến theo mùa không? | Cần Redis atomic hay Pessimistic DB là đủ? |
-| **Consistency** | Bắt buộc không double-book, hay chấp nhận overbook có kiểm soát? | Pessimistic vs Optimistic + buffer |
-| **Latency** | *"User cần thấy kết quả ngay hay vài giây?"* | Sync vs async, cache |
-| **Availability** | *"Downtime 5–10' giờ cao điểm có mất doanh thu không?"* | Mức redundancy, failover |
-| **Retention / compliance** | Lưu bao lâu? | Cleanup bảng idempotency, ledger |
+| **Quy mô** | Bao nhiêu người dùng? Có ngày nào cực đông không? | Cần Redis không, hay khoá trong DB là đủ? |
+| **Đúng** | Tuyệt đối không được đặt trùng, hay được bán dư một chút? | Pessimistic, hay optimistic kèm vùng đệm |
+| **Tốc độ** | *"Người dùng phải thấy kết quả ngay, hay vài giây sau cũng được?"* | Chờ trả lời hay không, cache |
+| **Luôn chạy** | *"Sập 5–10' giờ cao điểm có mất doanh thu không?"* | Cần bao nhiêu máy dự phòng |
+| **Lưu trữ** | Phải giữ dữ liệu bao lâu? | Khi nào xoá key cũ, sổ cái |
 
-✅ Nếu interviewer **trả lời mơ hồ**: **tự đưa giả định cụ thể** + nói sẽ điều chỉnh nếu sai, rồi **tiến lên** (đừng đứng im).
+✅ Câu trả lời **không rõ**? **Nói rõ bạn giả định gì**, nói là sẽ sửa nếu sai, rồi **đi tiếp**. Đừng đứng yên.
 
 ### 16.5 📊 Sơ đồ phân bổ thời gian 45–50 phút
 
@@ -105,7 +105,7 @@ phút  0        7   10      18        28   33  38        50
                    └ tải cực lệch ───────────▶ cache + sharding + CDN
 ```
 
-### 16.7 Mở rộng: bảng con số "back-of-envelope" cần thuộc
+### 16.7 Đào sâu: những con số nên thuộc
 
 | Đại lượng | Giá trị |
 | --- | --- |
@@ -144,13 +144,13 @@ phút  0        7   10      18        28   33  38        50
 
 ### 16.9 Mẫu khung trả lời nhanh cho một đề system design mới
 
-1. **Nhắc lại đề** + hỏi 3–5 câu clarify (scale, consistency, latency, availability).
-2. **Ước lượng** (QPS, storage) → nêu **kết luận kiến trúc từ con số**.
+1. **Nhắc lại đề bài** và hỏi 3–5 điều (lớn cỡ nào, đúng tới đâu, nhanh tới đâu, có phải luôn chạy không?).
+2. **Tính** (QPS, dung lượng) và nói **các con số đó có nghĩa gì với thiết kế**.
 3. **API** → **DB** (bảng, khoá chính, index, ràng buộc).
-4. **Sơ đồ tổng quan** (client → gateway → service → DB/cache/queue).
-5. **Điểm khó** (race, scale, consistency) → đưa **bad → good**.
-6. **Chịu lỗi** (cái gì sập thì sao), **idempotency**, **quan sát** (log/metric/trace).
-7. **Tổng kết trade-off** + hỏi: *"Anh/chị muốn em đi sâu phần nào?"*
+4. **Bức tranh lớn** (client → gateway → service → DB/cache/queue).
+5. **Phần khó** (tranh chấp, quy mô, tính đúng). Trình bày **dở rồi tới tốt**.
+6. **X sập thì sao?** Request tới hai lần thì sao (**idempotency**)? Làm sao **nhìn thấy** sự cố (logs, metrics, traces)?
+7. **Nói thiết kế của bạn được gì và mất gì.** Rồi hỏi: *"Anh/chị muốn tôi đi sâu vào phần nào?"*
 
 ### 16.10 Cập nhật và mở rộng
 
@@ -163,4 +163,4 @@ phút  0        7   10      18        28   33  38        50
 | 1 tỷ request/ngày | khoảng **12.000 QPS** |
 | 1 KB × 1 triệu row | **1 GB** |
 
-**Mẫu câu nói trade-off:** "Em chọn X vì [yêu cầu đã chốt]. Đổi lại là [nhược điểm]. Nếu [điều kiện thay đổi] thì em chuyển sang Y."
+**Mẫu câu lúc nào cũng dùng được:** "Tôi chọn X vì [điều đã thống nhất]. Cái giá là [điểm yếu]. Nếu [điều này thay đổi], tôi sẽ chuyển sang Y."

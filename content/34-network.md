@@ -1,21 +1,21 @@
 ---
 number: 34
 title: Network & giao thức
-core: Mỗi chuyến đi về trên mạng tốn thời gian thật. Phần lớn tối ưu giao thức là bớt số chuyến đi về.
+core: "Mỗi lượt đi về trên mạng đều mất thời gian. Hầu hết mẹo trong chương này chỉ làm một việc: bớt số lượt."
 ideas:
-- '**TCP** tin cậy và có thứ tự; **UDP** nhanh và không hứa gì. HTTP/3 dựng lại độ tin cậy trên UDP (QUIC).'
-- '**TLS 1.3** bắt tay 1 RTT. Tái sử dụng kết nối (keep-alive, pool) là tối ưu rẻ nhất.'
-- '**HTTP/2** ghép nhiều request trên một kết nối; **HTTP/3** bỏ luôn nghẽn đầu hàng ở tầng TCP.'
-- '**REST** cho API công khai, **gRPC** giữa các service, **GraphQL** khi client cần tự chọn dữ liệu.'
+- "**TCP**: thứ gì cũng tới nơi, đúng thứ tự. **UDP**: nhanh, nhưng không hứa gì. HTTP/3 dùng UDP rồi tự thêm lời hứa vào (QUIC)."
+- "**TLS 1.3** cần 1 lượt đi về (1 RTT) để lập đường truyền kín. Mẹo rẻ nhất: giữ kết nối lại để dùng tiếp (keep-alive, pool)."
+- "**HTTP/2** gửi nhiều request trên một kết nối. **HTTP/3** còn bảo đảm mất một gói tin thì các request khác không phải dừng."
+- "**REST** cho bên ngoài, **gRPC** giữa các service, **GraphQL** khi client muốn tự chọn dữ liệu."
 quiz:
 - q: Vì sao TIME_WAIT tồn tại?
-  a: Để ACK cuối có thể gửi lại nếu mất, và để gói tin trễ của kết nối cũ không lẫn vào kết nối mới cùng cổng.
+  a: "Tiếng \"OK\" cuối có thể bị mất, và phải gửi lại. Và gói tin tới muộn của kết nối cũ không được lọt vào kết nối mới."
 - q: HTTP/2 còn nghẽn đầu hàng không?
-  a: 'Còn ở tầng TCP: mất một gói thì mọi stream trên kết nối đó phải chờ. HTTP/3 giải quyết bằng QUIC.'
+  a: "Có, ở tầng TCP: mất một gói là mọi request trên kết nối đó phải chờ. HTTP/3 giải quyết bằng QUIC."
 - q: SSE hay WebSocket?
-  a: Chỉ server đẩy xuống thì SSE, đơn giản và tự kết nối lại. Hai chiều thường xuyên thì WebSocket.
+  a: "Chỉ server nói? SSE: đơn giản và tự nối lại. Hai bên cùng nói nhiều? WebSocket."
 - q: 502, 503, 504 khác nhau thế nào?
-  a: '502: upstream trả lời sai. 503: dịch vụ đang không phục vụ được. 504: chờ upstream quá lâu.'
+  a: "502: server phía sau trả lời sai. 503: hiện giờ tôi không phục vụ được. 504: server phía sau trả lời quá lâu."
 sources:
 - title: 'RFC 9110: HTTP Semantics'
   url: https://www.rfc-editor.org/rfc/rfc9110
@@ -63,8 +63,8 @@ sources:
 
 | | HTTP/1.1 | HTTP/2 | HTTP/3 |
 | --- | --- | --- | --- |
-| Truyền | Text, 1 request/kết nối tại 1 thời điểm | **Binary, multiplexing** nhiều request trên 1 kết nối | Như HTTP/2 nhưng trên **QUIC (UDP)** |
-| Vấn đề | Head-of-line blocking, mở nhiều kết nối | HOL blocking ở tầng TCP | Khắc phục HOL của TCP, kết nối nhanh hơn (1 RTT gộp cả TLS, 0-RTT khi nối lại) |
+| Gửi thế nào | Dạng chữ, mỗi lúc 1 request trên một kết nối | **Nhị phân, nhiều request cùng lúc** trên 1 kết nối (multiplexing) | Như HTTP/2, nhưng chạy trên **QUIC (UDP)** |
+| Điểm yếu | Một request chậm chặn các request khác, nên trình duyệt phải mở nhiều kết nối | Mất một gói là tất cả dừng (TCP) | Đã giải quyết. Và kết nối nhanh hơn: 1 RTT gồm cả TLS, 0-RTT ở lần sau |
 | Header | Gửi lặp lại | Nén (HPACK) | Nén (QPACK) |
 
 ### 34.5 📊 REST vs gRPC vs GraphQL
@@ -84,7 +84,7 @@ sources:
 | Hiệu năng | Tốt | **Rất tốt** | Tuỳ query |
 | Hợp đồng | OpenAPI (tuỳ chọn) | **.proto (bắt buộc, sinh code)** | Schema |
 
-### 34.6 📊 Ba cách "đẩy" dữ liệu realtime tới client
+### 34.6 📊 Server muốn nói trước: 3 cách
 
 ```
  Short/Long POLLING        SSE (Server-Sent Events)          WEBSOCKET
@@ -94,15 +94,15 @@ sources:
  hiếm
 ```
 
-🧪 **Trạng thái thanh toán trong bài Booking:** WebSocket/SSE để báo `CONFIRMED`; nếu mất kết nối thì FE **poll** `GET /bookings/{id}` làm phương án dự phòng.
+🧪 **Trong bài đặt vé:** trang web nhận tin `CONFIRMED` qua WebSocket hoặc SSE. Mất kết nối thì nó **hỏi lại liên tục** bằng `GET /bookings/{id}`.
 
-### 34.7 Mã trạng thái HTTP hay dùng
+### 34.7 HTTP status code cần biết
 
 | Nhóm | Mã | Ý nghĩa |
 | --- | --- | --- |
 | 2xx | 200 OK · 201 Created · 202 Accepted (nhận, xử lý sau) · 204 No Content | Thành công |
 | 3xx | 301 vĩnh viễn · 302 tạm thời · 304 Not Modified | Chuyển hướng/cache |
-| 4xx | 400 sai request · 401 chưa xác thực · 403 không có quyền · 404 · 409 xung đột · 410 Gone · 422 ·**429 quá nhiều request** | Lỗi phía client |
+| 4xx | 400 request sai · 401 bạn là ai? · 403 bạn không được phép · 404 không có · 409 xung đột · 410 đã mất hẳn · 422 nội dung sai · **429 quá nhiều request** | Lỗi phía client |
 | 5xx | 500 · 502 Bad Gateway · 503 Service Unavailable · 504 Gateway Timeout | Lỗi phía server |
 
 ### 34.8 Cập nhật và mở rộng
@@ -113,6 +113,6 @@ sources:
 HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_3).build();
 ```
 
-**Kết nối TLS chuẩn bị cho máy tính lượng tử.** Java 27 thêm trao đổi khoá lai (X25519 kết hợp ML-KEM) cho TLS 1.3 (JEP 527), chống kiểu "thu thập hôm nay, giải mã sau này".
+**Chuẩn bị cho máy tính lượng tử.** Kẻ tấn công có thể lưu dữ liệu của bạn hôm nay, rồi nhiều năm sau mở bằng máy lượng tử. Java 27 chống lại điều đó trong TLS 1.3: trộn cách trao đổi khoá mới (ML-KEM) với cách cũ (X25519) (JEP 527).
 
-**Chọn mã trạng thái hay nhầm:** `201` khi tạo xong, `202` khi mới nhận việc, `204` khi không có nội dung trả về, `409` khi xung đột trạng thái, `422` khi cú pháp đúng nhưng nội dung không hợp lệ.
+**Các mã hay nhầm:** `201`: đã tạo ra cái mới. `202`: tôi nhận việc rồi, chưa làm xong. `204`: xong, không có gì để trả. `409`: không hợp với trạng thái hiện tại. `422`: đọc được, nhưng nội dung sai.

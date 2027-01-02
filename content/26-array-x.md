@@ -1,21 +1,21 @@
 ---
 number: 26
 title: 'Bài code: Array X xuất hiện X lần'
-core: 'Với mỗi giá trị X, đếm số lần xuất hiện rồi chọn cách rẻ hơn: xoá hết, hoặc thêm bớt cho đúng X lần.'
+core: "Với mỗi giá trị X, đếm xem nó có mấy lần. Rồi chọn cách rẻ hơn: bỏ hết, hoặc thêm bớt cho đúng X lần."
 ideas:
 - Đếm tần suất bằng map, O(N).
-- 'Nếu `count < X`: so `count` (xoá hết) với `X − count` (thêm), lấy nhỏ hơn.'
-- 'Nếu `count > X`: xoá `count − X`.'
-- 'Làm rõ đề trước: được **thêm** hay chỉ được **xoá**, và mảng rỗng có hợp lệ không.'
+- "Thiếu (`count < X`)? So sánh: bỏ hết (`count`), hoặc thêm cho đủ (`X − count`). Lấy số nhỏ hơn."
+- "Thừa (`count > X`)? Bỏ `count − X`."
+- "Hỏi trước: được **thêm** số, hay chỉ được **bỏ**? Mảng rỗng có được không?"
 quiz:
 - q: Giá trị 5 xuất hiện 2 lần, cần bao nhiêu thao tác?
   a: min(2 xoá hết, 3 thêm) = 2.
 - q: Có cần xét từng cặp giá trị với nhau không?
-  a: Không. Mỗi giá trị độc lập nên tổng các chi phí nhỏ nhất là đáp án.
+  a: "Không. Giá trị này không ảnh hưởng gì tới giá trị kia. Nên chỉ cần cộng các cách rẻ nhất lại."
 sources: []
 ---
 
-**Đề:** mảng **đã sort**; mỗi move là **xoá 1** hoặc **chèn 1** phần tử. Mục tiêu: mọi giá trị X còn lại phải xuất hiện **đúng X lần**. Tìm số move tối thiểu.
+**Đề bài:** mảng **đã sắp xếp**. Mỗi bước bạn **bỏ 1** số hoặc **thêm 1** số. Cuối cùng, mỗi giá trị X còn lại phải xuất hiện **đúng X lần**. Cần ít nhất bao nhiêu bước?
 
 **Công thức:** với mỗi giá trị X có `count` lần xuất hiện:
 
@@ -23,9 +23,9 @@ sources: []
 cost(X) = min(|X − count|, count)
 ```
 
-- `|X − count|`: số move để **sửa cho đủ X lần** (thiếu thì chèn thêm, thừa thì xoá bớt).
+- `|X − count|`: cần bao nhiêu bước để **có đúng X** cái.
 - `count`: số move để **xoá sạch** giá trị X đó.
-- Chọn cái rẻ hơn. Tổng cost của mọi giá trị = đáp án.
+- Lấy cách rẻ hơn. Cộng lại cho mọi giá trị.
 
 🧪 **Ví dụ `[1,1,3,4,4,4]`:**
 
@@ -37,10 +37,10 @@ cost(X) = min(|X − count|, count)
 
 **Tổng = 3.**
 
-⚠️ **Lỗi hay gặp khi đếm occurrence (mảng sort, đếm theo nhóm liên tiếp):**
+⚠️ **Lỗi dễ mắc khi đếm các số đứng liền nhau:**
 
-- **Reset `occ = 0`** thay vì `1` khi gặp giá trị mới (mất 1 phần tử đầu nhóm).
-- **Quên "chốt" nhóm cuối** sau vòng lặp (`put(countingNum, occ)`).
+- Gặp giá trị mới lại đặt **`occ = 0`** thay vì `1`. Vậy là mất số đầu tiên của nhóm.
+- **Quên nhóm cuối cùng** sau vòng lặp (`put(countingNum, occ)`).
 - **Công thức sai ban đầu:** `min(occNum, occTimes)`.
 
 ### 26.1 📊 Vết chạy với `[1, 1, 3, 4, 4, 4]`

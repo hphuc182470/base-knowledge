@@ -43,8 +43,8 @@ Ghi `traceId` vào mọi dòng log để đi được từ cảnh báo sang trac
 
 ### 49.2 Nên đo gì
 
-- **Với một service, bốn tín hiệu vàng:** độ trễ, lưu lượng, lỗi, độ bão hoà. RED (15.6) là ba cái đầu.
-- **Với một tài nguyên** (CPU, đĩa, pool), dùng **USE:** mức sử dụng, độ bão hoà (có hàng đợi không?), lỗi.
+- **Với một service, bốn con số:** mất bao lâu, bao nhiêu request tới, bao nhiêu cái lỗi, và đã đầy tới đâu (bốn tín hiệu vàng). RED (15.6) là ba cái đầu.
+- **Với một tài nguyên** (CPU, đĩa, pool), dùng **USE:** bận tới đâu (utilisation), có hàng đợi không (saturation), có lỗi không (errors)?
 - **Với nghiệp vụ:** số booking mỗi phút. Cái này hay bắt được thứ metric kỹ thuật bỏ sót: mọi thứ đều "xanh" mà không ai thanh toán được.
 
 Đo riêng request thành công và request lỗi. Lỗi trả về rất nhanh làm độ trễ trung bình trông đẹp hơn thực tế.
@@ -120,7 +120,7 @@ database chậm đi, 0.2 s → 1 s:
 
 Điều này giải thích phần lớn sự cố: lưu lượng không đổi, chỉ **một phụ thuộc chậm đi**, và mọi pool đứng trước nó đầy lên. Cách chữa là timeout (42.3), giới hạn, và từ chối sớm.
 
-Ngoài ra, độ trễ tăng vọt từ rất lâu trước mức 100%. Với hàng đợi đơn giản, bận 80% thì trung bình phải chờ khoảng 4 lần thời gian phục vụ, bận 90% thì khoảng 9 lần. Hãy tính cho mức 60–70%.
+Và nó chậm đi từ rất lâu trước mốc 100%. Trong một hàng đợi đơn giản, bận 80% thì request phải chờ gấp khoảng 4 lần thời gian xử lý. Bận 90% thì khoảng 9 lần. Nên hãy tính cho mức 60–70%.
 
 ### 49.8 Load test
 

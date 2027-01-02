@@ -1,19 +1,19 @@
 ---
 number: 35
 title: Testing
-core: Test tồn tại để bạn dám sửa code. Test hành vi thì bền, test cách cài đặt thì vỡ mỗi lần refactor.
+core: "Viết test để không còn sợ sửa code. Hãy test code làm được gì, đừng test nó làm thế nào."
 ideas:
-- Nhiều unit test nhanh, vừa đủ integration test, rất ít end-to-end.
-- '**Mock** thứ bạn không kiểm soát (API ngoài), dùng **DB thật** qua Testcontainers thay cho H2.'
-- '**Contract test** để hai service không âm thầm lệch nhau.'
-- Độ phủ cho biết chỗ nào **chưa** test, không chứng minh chỗ đã phủ là đúng.
+- "Nhiều unit test chạy nhanh. Một ít integration test. Rất ít end-to-end test."
+- "**Làm giả** thứ không phải của bạn (API của người khác). Nhưng dùng **database thật**, bằng Testcontainers, đừng dùng H2."
+- "**Contract test** báo cho bạn khi hai service không còn hiểu nhau."
+- "Coverage cho thấy chỗ nào **chưa** có test. Nó không nói phần còn lại là đúng."
 quiz:
 - q: Vì sao không dùng H2 thay PostgreSQL trong test?
-  a: Khác cú pháp, khoá và isolation. Test qua H2 mà production vẫn lỗi.
+  a: "H2 khác hẳn: SQL khác, khoá khác, isolation khác. Test trên H2 xanh mà production vẫn hỏng."
 - q: Mock và stub khác nhau thế nào?
-  a: Stub trả dữ liệu dựng sẵn. Mock còn kiểm tra nó được gọi như mong đợi.
+  a: "Stub chỉ trả về câu trả lời bạn chuẩn bị sẵn. Mock còn kiểm tra nó có được gọi đúng cách không."
 - q: '@Transactional trên test che giấu lỗi gì?'
-  a: 'Test tự rollback nên không bao giờ commit: lỗi constraint hoãn, listener AFTER_COMMIT và lazy loading ngoài transaction không lộ ra.'
+  a: "Test rollback nên không bao giờ commit. Vì vậy bạn không thấy lỗi chỉ xảy ra lúc commit, listener AFTER_COMMIT không chạy, và lazy loading vẫn chạy dù ngoài đời sẽ lỗi."
 sources:
 - title: Testcontainers for Java
   url: https://java.testcontainers.org/
@@ -35,15 +35,15 @@ sources:
  Nhiều test rẻ ở đáy, ít test đắt ở đỉnh. Tránh "kim tự tháp ngược" (chỉ toàn E2E): chậm và hay lỗi vặt.
 ```
 
-### 35.2 Các loại test double
+### 35.2 Năm loại đồ giả
 
 | Loại | Là gì | Ví dụ |
 | --- | --- | --- |
-| **Dummy** | Chỉ để đủ tham số | `null`/object rỗng |
-| **Stub** | Trả giá trị cố định | `when(repo.find(1)).thenReturn(user)` |
-| **Mock** | Kiểm tra **tương tác** (đã được gọi chưa?) | `verify(email).send(...)` |
-| **Fake** | Cài đặt đơn giản chạy thật | H2/in-memory repository |
-| **Spy** | Object thật nhưng theo dõi lời gọi | |
+| **Dummy** | Chỉ để điền cho đủ tham số | `null` hoặc object rỗng |
+| **Stub** | Luôn trả lời một kiểu | `when(repo.find(1)).thenReturn(user)` |
+| **Mock** | Kiểm tra: **có được gọi không?** | `verify(email).send(...)` |
+| **Fake** | Đơn giản, nhưng chạy thật | Repository trong bộ nhớ, H2 |
+| **Spy** | Object thật, và bạn thấy được ai gọi nó |  |
 
 🧪 **Unit test với Mockito (constructor injection giúp việc này dễ):**
 
@@ -66,8 +66,8 @@ sources:
  Bắt được lỗi SQL, migration, serialization mà mock/H2 không thấy. Chậm hơn unit test nên dùng vừa đủ.
 ```
 
-- Test **concurrency** (2 request cùng đặt ghế cuối): chạy N thread song song bằng `ExecutorService` + `CountDownLatch`, khẳng định **đúng 1 request thành công**.
-- Test **đếm số query** để bắt N+1 (xem mục 10.2).
+- **Hai người cùng muốn ghế cuối.** Chạy N thread cùng lúc (`ExecutorService` + `CountDownLatch`) và kiểm tra **đúng 1 người được**.
+- **Đếm số query** trong test, và bạn sẽ thấy N+1 (mục 10.2).
 
 ### 35.4 📊 Contract testing (microservice)
 
@@ -79,7 +79,7 @@ sources:
  Công cụ: Pact, Spring Cloud Contract.  Thay cho việc dựng cả hệ thống để test end-to-end.
 ```
 
-### 35.5 Các loại test phi chức năng
+### 35.5 Có đủ nhanh và đủ bền không?
 
 | Loại | Mục đích | Công cụ |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ sources:
 
 ### 35.6 Cập nhật và mở rộng
 
-**Testcontainers gọn hơn với `@ServiceConnection`** (Spring Boot 3.1+), không cần tự khai `@DynamicPropertySource`:
+**Testcontainers ngắn hơn với `@ServiceConnection`** (Spring Boot 3.1+). Không cần `@DynamicPropertySource` nữa:
 
 ```java
 @SpringBootTest
@@ -103,6 +103,6 @@ class OrderRepositoryTest {
 }
 ```
 
-**`@MockBean` đã được thay** bằng `@MockitoBean` (Spring Framework 6.2). `@MockBean` bị deprecated từ Spring Boot 3.4 và đã gỡ ở Spring Boot 4.
+**`@MockBean` giờ là `@MockitoBean`** (Spring Framework 6.2). Cái cũ bị đánh dấu deprecated ở Spring Boot 3.4 và bị xoá ở Spring Boot 4.
 
-**Test đồng thời thật sự:** cho nhiều thread cùng đặt một ghế, đợi nhau ở `CountDownLatch`, rồi kiểm tra chỉ đúng một người thành công. Đây là test đáng giá nhất cho các bài booking.
+**Test đúng chỗ nguy hiểm:** nhiều thread cùng muốn một ghế. Cho chúng chờ ở `CountDownLatch`, thả ra cùng lúc, rồi kiểm tra đúng một cái được. Với hệ thống đặt chỗ, đây là test đáng giá nhất.

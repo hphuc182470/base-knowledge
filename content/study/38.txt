@@ -1,6 +1,6 @@
 @sketch Pairs that sound alike and are not ~ Những cặp nghe giống nhau mà khác nhau
 cols
-[ 401 or 403? ~ 401 hay 403? {r}
+[ 401 or 403? ~ 401 hay 403?
 user:401 / I do not know you ~ tôi không biết bạn
 stop:403 / I know you: no ~ biết bạn rồi: không được
 ]

@@ -1,11 +1,11 @@
 ---
 number: 45
 title: "Coding patterns 2: lists, trees, graphs, DP"
-core: "Trees and graphs are BFS or DFS. Dynamic programming is recursion that remembers its answers."
+core: "Trees and graphs: go wide (BFS) or go deep (DFS). Dynamic programming: solve small problems once and remember the answers."
 ideas:
 - "**BFS** (a queue) finds the shortest path when every step costs the same. **DFS** explores everything."
 - "\"A must come before B\" is a **topological sort**."
-- "DP needs three things: the state, the rule between states, and the starting values."
+- "For DP you need three things: what you store, how one answer comes from smaller ones, and where you start."
 - "An LRU cache is a hash map plus a doubly linked list, and both operations are O(1)."
 quiz:
 - q: "BFS or DFS for the fewest steps in a maze?"
@@ -13,7 +13,7 @@ quiz:
 - q: "How do you detect a cycle in a linked list with O(1) memory?"
   a: "Two pointers, one moving 1 step and the other 2 steps. If they meet there is a cycle; if the fast one reaches the end there is none."
 - q: "How do you know a problem is dynamic programming?"
-  a: "It asks for the best value or the number of ways, and the plain recursion solves the same smaller problem many times."
+  a: "It asks for the best value or for how many ways there are, and the simple recursion solves the same small problem again and again."
 - q: "Why does an LRU cache need both a map and a linked list?"
   a: "The map finds an entry in O(1). The doubly linked list keeps the order of use and can move or remove an entry in O(1)."
 sources:

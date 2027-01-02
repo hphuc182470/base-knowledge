@@ -1,19 +1,19 @@
 ---
 number: 20
 title: URL Shortener
-core: "URL shortening is a read-heavy problem: generate short codes that never clash, then redirect as fast as possible."
+core: "A short link is made once and clicked very often. Make codes that are never the same, and send people on as fast as you can."
 ideas:
-- "7 base62 characters give about **3.5 trillion** codes."
-- "**Counter + base62** never clashes but can be guessed; **random** codes are hard to guess but must be checked for clashes."
-- "**301** lets browsers remember for a long time, which cuts load but loses statistics; **302** keeps the statistics."
-- "Reads touch almost only the cache; click records go through a queue and never hold up the redirect."
+- "7 characters (a–z, A–Z, 0–9) give about **3.5 trillion** codes."
+- "**Count up and write the number in base62**: codes are never the same, but people can guess the next one. **Random codes**: hard to guess, but you must check if a code is already used."
+- "**301**: the browser remembers the address, so you have less work but no statistics. **302**: every click comes to you, so you can count."
+- "Almost every read comes from the cache. Counting a click goes into a queue and never makes the user wait."
 quiz:
 - q: "Why not hash with MD5 and cut it to 7 characters?"
-  a: "Cutting raises the chance of a clash, so you still have to check the DB. It also gives two users the same code for the same URL."
+  a: "If you cut it, two links can get the same code, so you must check the DB anyway. And two users with the same link would share one code."
 - q: "301 or 302 if you need to count clicks?"
-  a: "302, because every click comes back to the server. With 301 the browser may remember and never call again."
+  a: "302, because every click comes back to your server. With 301, the browser remembers and may never ask again."
 - q: "How do you make counter-based codes impossible to guess?"
-  a: "Scramble the number with a keyed permutation before converting to base62, or use random codes."
+  a: "Mix up the number with a secret key before you write it in base62. Or use random codes."
 sources:
 - title: 'RFC 9110: Redirection 3xx'
   url: https://www.rfc-editor.org/rfc/rfc9110#name-redirection-3xx
@@ -21,14 +21,14 @@ sources:
 
 ### 20.1 How it differs from Booking
 
-- **No scarce resource is contended** (anyone can shorten URLs freely) → **no need** for Redis atomic locks, Lua, Optimistic/Pessimistic, Saga or CDC/ES. Idempotency is light (against double submits).
-- **The focus:** a **very lopsided read/write ratio**, **ID generation**, **cache stampedes**.
-- The cache here **only speeds up reads** (it does not affect correctness); **eventual consistency** is acceptable.
+- **Nobody fights for anything here.** So you **do not need** locks, Lua, a Saga, or CDC. Only a small protection against double clicks.
+- **Three things matter:** **very many more reads than writes**, **how to make the codes**, and **cache stampedes**.
+- The cache only makes reading **faster**. If it is a little old, nothing bad happens.
 
 ### 20.2 Estimate & API
 
-- 100M URLs/month ≈ **40 writes/s**; redirects are ~100 times that ≈ **4000 reads/s** → **a cache is a must**.
-- 6 billion records × ~500B ≈ **3TB / 5 years** → consider **sharding**.
+- 100M links a month ≈ **40 writes a second**. Clicks are ~100 times more: ≈ **4000 reads a second**. So you **need a cache**.
+- 6 billion links × ~500B ≈ **3TB in 5 years**. Think about **sharding**.
 
 🧪 **The arithmetic:** 100M / (30 days × 86,400 s) ≈ 38.6 ≈ 40 writes/s. 100M × 12 months × 5 years = 6 billion. 6 billion × 500B = 3 TB.
 
@@ -42,14 +42,14 @@ urls(id, short_code, long_url, created_at, expires_at, user_id, click_count)
 
 | Way | Pros / cons |
 | --- | --- |
-| **Hash + cut to N characters** | Prone to **collisions**, needs retries/checks |
-| **Auto-increment ID + Base62** | **Never clashes**, no check needed. If you worry that the **order can be guessed** → XOR/permute the bits before encoding |
+| **Hash, then cut to N characters** | Two links can get **the same code**. You must check and try again |
+| **Count up + base62** | **Never the same**, nothing to check. If nobody may guess the next code, mix up the bits first (XOR) |
 
 **Why Base62 (a-z A-Z 0-9)?**
 
-- **Safe in URLs** (Base64 has `+ / =`, which need escaping; the URL-safe variant is still less simple).
-- **Shorter** than Base10/Base16 (~5.95 bits/character): 1 billion → ~**6 characters**.
-- **Easy to implement yourself** by taking remainders modulo 62.
+- **Every sign is fine in a URL.** Base64 has `+ / =`, which make trouble there.
+- **Short:** 1 billion needs only ~**6 characters** (Base10 and Base16 need more).
+- **Easy to write:** divide by 62 again and again, and take the remainders.
 
 🧪 **Base62 example (id = 125):**
 
@@ -60,12 +60,12 @@ for (long n = 125; n > 0; n /= 62) sb.append(ALPHABET.charAt((int)(n % 62)));
 // 125 % 62 = 1 → '1' ; 125/62 = 2 → 2 % 62 = 2 → '2' → reverse → "21"
 ```
 
-**Sharding & ID:**
+**Several databases (shards) and the numbers:**
 
-- Each shard = **its own DB instance** → separate auto-increments would **clash across shards**.
-- Solution: **ID Generator + range-based allocation:** each shard **requests a range of IDs in advance** (A: 1–1M, B: 1M+1–2M…), increments within it, and **asks for more only when it runs out**. The shard that generates an ID **stores it on that shard**.
-- (**Which shard to read from or write to** is a separate **routing** problem: map the ID range to its shard, use `id % number_of_shards`, or **consistent hashing** if needed.)
-- **Sharding is like hashing** in that you compute which shard to write to; it **differs from partitioning** in that it spans **several servers**.
+- Each shard is **its own database**. If each one counts alone, **two shards give the same number**.
+- So each shard **gets a block of numbers** (A: 1–1M, B: 1M+1–2M…). It counts inside its block, and **asks for a new block when this one is used up**.
+- (**Which shard has this link?** That is another question. Look in which block the number is, use `id % number_of_shards`, or **consistent hashing**.)
+- **Sharding** means: the data is on **several servers**. (Partitioning: several tables on one server.)
 
 ### 20.4 Redirect & cache
 
@@ -74,8 +74,8 @@ GET /abc → Redis HIT → 302
          → MISS → DB → write Redis → 302
 ```
 
-- **The 80/20 rule:** a few hot URLs take most of the traffic. Redis: `volatile-lru`/`allkeys-lru` + a TTL (from `expires_at` or fixed).
-- A **viral URL = a hot key** → use the anti-stampede techniques (section 14.5).
+- **80/20:** a few links get most of the clicks. In Redis use `volatile-lru` or `allkeys-lru`, and a TTL (from `expires_at`, or a fixed one).
+- **A link goes viral?** That is one very popular key. Protect it as in section 14.5.
 
 **301 vs 302:**
 
@@ -86,9 +86,9 @@ GET /abc → Redis HIT → 302
 | Changing the target later | ❌ Not possible | ✅ Possible |
 | Server load | Low | Higher |
 
-→ If you need analytics → **302 + a good cache** (add `Cache-Control: no-store` to make sure browsers do not keep it).
+→ Want to count clicks? **302 and a good cache.** Add `Cache-Control: no-store`, so that no browser keeps it.
 
-🎤 **When the question changes midway:** *"This differs from Booking because nothing is contended, so I do not use a Saga or atomic locks. The focus is handling the read load and generating IDs at scale."*
+🎤 **If they change the question:** *"This is different from booking, because nobody fights for anything. So I need no Saga and no locks. The work is in the many reads, and in making the codes."*
 
 ### 20.5 📊 URL Shortener architecture
 
@@ -132,14 +132,14 @@ GET /abc → Redis HIT → 302
 
 ### 20.9 Going further: details often asked next
 
-- **A custom alias is taken:** `INSERT` with `UNIQUE(short_code)` → on a clash return error 409.
-- **Expiry (`expires_at`):** check it on redirect (return 410 Gone) + an asynchronous cleanup job.
-- **Click analytics:** push a "click" event to Kafka and process it asynchronously; do **not** write to the DB in the redirect path (keep redirects fast).
-- **Blocking lookups of codes that do not exist** (cache penetration): cache the empty result with a short TTL, or use a **Bloom filter**.
-- **Preventing abuse:** rate limit by IP/API key (section 22).
+- **The user wants their own code, and it is taken:** `UNIQUE(short_code)` refuses it. Answer 409.
+- **The link has an end date (`expires_at`):** check it at every click (answer 410 Gone). A job deletes old links.
+- **Counting clicks:** send an event to Kafka and count later. **Do not** write to the DB while the user waits.
+- **People ask for codes that do not exist** (cache penetration): remember "not there" for a short time, or use a **Bloom filter**.
+- **Somebody creates millions of links:** a rate limit for each IP or API key (section 22).
 
 ### 20.10 Updates and further notes
 
-**307 and 308** are stricter versions of 302 and 301: the browser must **keep the method** (a POST stays a POST). For short links opened with GET there is no difference.
+**307 and 308** are like 302 and 301, but the browser must **keep the method**: a POST stays a POST. For a normal click (GET) there is no difference.
 
-**Safety is often forgotten.** Accept only `http`/`https`, check for malicious URLs, limit how often links can be created, and do not let links point back at the service itself (redirect loops).
+**Do not forget safety.** Accept only `http` and `https`. Check if a link is dangerous. Limit how many links one person can create. And do not allow a link to your own service, or people go round in circles.

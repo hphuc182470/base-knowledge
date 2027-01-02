@@ -1,9 +1,9 @@
 ---
 number: 51
 title: "Teamwork: Git, builds, releases, incidents, personal data"
-core: "Small changes, released often, easy to undo. Most good engineering habits make one of those three easier."
+core: "Make small changes, release them often, and always have a way back. Almost every good habit helps with one of these three."
 ideas:
-- "**Deploying** code and **releasing** a feature are two different things. A feature flag separates them."
+- "Putting code on the server (**deploy**) and showing a feature to users (**release**) are two different things. A feature flag stands between them."
 - "In an incident: reduce the damage first, find the cause later."
 - "Do not rebase commits that other people already use."
 - "Every table with tenant data needs a tenant filter that nobody can forget."

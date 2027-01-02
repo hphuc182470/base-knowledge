@@ -1,23 +1,23 @@
 ---
 number: 7
 title: Concurrency
-core: "Concurrent code breaks for three reasons: operations that are not atomic, threads that do not see each other's changes, and locks that wait for one another."
+core: "Code with many threads breaks for three reasons. A step is cut in the middle. One thread does not see what another one changed. Or two locks wait for each other."
 ideas:
-- "Sharing less is the safest approach: immutable data, local variables, or passing data through a queue."
-- "**volatile** takes care of visibility and ordering; **synchronized / Lock** also gives atomicity; **Atomic** uses CAS on a single variable."
-- "**ThreadPoolExecutor**: core full → queue → only when the queue is full does it grow to max → no room left, reject. An unbounded queue makes `maxPoolSize` useless."
-- "**Deadlocks** disappear when every place takes its locks in the same order."
+- "The safest way is to share less: data that never changes, local variables, or passing data through a queue."
+- "**volatile**: other threads see the change, in the right order. **synchronized / Lock**: also, only one thread at a time. **Atomic**: one variable, changed safely without a lock (CAS)."
+- "**ThreadPoolExecutor**: first the core threads, then the queue. Only when the queue is full does it create threads up to max. After that it refuses. If the queue has no limit, `maxPoolSize` is never used."
+- "**Deadlocks** go away when all code takes its locks in the same order."
 quiz:
 - q: "With volatile int count, is count++ safe?"
-  a: "No. count++ is read, add, write: three steps. volatile does not merge them. Use AtomicInteger or LongAdder."
+  a: "No. count++ is three steps: read, add, write. volatile does not join them into one. Use AtomicInteger or LongAdder."
 - q: "core=5, max=10, queue=100. Where does the 6th task go?"
-  a: "Into the queue. The pool creates a 6th thread only once the queue holds 100 tasks."
+  a: "Into the queue. The pool creates a 6th thread only when the queue already holds 100 tasks."
 - q: "How do wait() and sleep() differ?"
-  a: "wait releases the lock and must be called inside synchronized; sleep does not release locks. Always call wait in a while loop, because spurious wake-ups happen."
+  a: "wait gives the lock back, and you must call it inside synchronized. sleep keeps the lock. Always call wait in a while loop, because a thread can wake up for no reason."
 - q: "Why does @Async often have no effect?"
-  a: "It was called from within the same class, so it bypassed the proxy, or @EnableAsync is missing."
+  a: "You called it from inside the same class, so the call did not go through Spring's proxy. Or you forgot @EnableAsync."
 - q: "What is happens-before?"
-  a: "A promise of the JMM: if A happens-before B, every change made before A is visible to B. Releasing and then acquiring the same lock, and writing and then reading the same volatile variable, both create this relationship."
+  a: "A promise of Java's memory rules (the JMM). If A happens-before B, then B sees everything that changed before A. You get this promise when one thread releases a lock and another takes the same lock. You also get it when one thread writes a volatile variable and another reads it."
 sources:
 - title: "Java Language Specification, chapter 17"
   url: https://docs.oracle.com/javase/specs/jls/se25/html/jls-17.html
@@ -31,34 +31,34 @@ sources:
 
 **Main parameters:** `corePoolSize`, `maxPoolSize`, `queue`, `keepAliveTime`, `RejectedExecutionHandler`.
 
-**What happens when a new task arrives (asked very often):**
+**What happens when a new task comes in (a very common question):**
 
-1. Running threads **< `corePoolSize`** → **create a new thread** to run it at once.
-2. **Core thread count reached** (whether they are busy or idle does not matter) → the task goes into the **queue**, and a free thread picks it up.
-3. **Queue full** and threads **< `maxPoolSize`** → **create another thread**.
-4. Everything full → call the **`RejectedExecutionHandler`** (throw / `CallerRunsPolicy` / Discard…).
-5. Idle threads take the next task from the queue; extra threads idle longer than `keepAliveTime` are destroyed.
+1. Fewer threads than **`corePoolSize`**? **Create a new thread** and run the task now.
+2. **Enough core threads?** (Busy or not does not matter.) Put the task in the **queue**. The next free thread takes it.
+3. **Queue full**, but fewer threads than **`maxPoolSize`**? **Create one more thread**.
+4. Everything full? The **`RejectedExecutionHandler`** decides: throw an error, let the caller do the work (`CallerRunsPolicy`), or drop the task (Discard).
+5. A free thread takes the next task from the queue. An extra thread with nothing to do for `keepAliveTime` is removed.
 
 🧪 **With numbers:** core=5, max=10, queue=25.
 
-- Tasks 1–5 → run on 5 core threads.
-- Tasks 6–30 → go into the queue (25 slots).
-- Tasks 31–35 → queue full → 5 more threads are created (reaching max 10).
-- Task 36 onwards → **rejected**.
+- Tasks 1–5 run on 5 core threads.
+- Tasks 6–30 wait in the queue (25 places).
+- Tasks 31–35: the queue is full, so 5 more threads are created. Now there are 10, the maximum.
+- Task 36 and later: **refused**.
 
-⚠️ **The counter-intuitive part:** the 6th thread is created only **after the queue is full**, not as soon as the 5 core threads are busy.
+⚠️ **Most people get this wrong:** the 6th thread is created only **after the queue is full**. Five busy threads are not enough reason.
 
-**The ready-made pools in `Executors` and why they are dangerous:**
+**The ready-made pools in `Executors` are dangerous:**
 
 | Method | Problem |
 | --- | --- |
-| `newFixedThreadPool` | **Unbounded** queue → tasks pile up forever → **OOM** |
-| `newCachedThreadPool` | **Unbounded** number of threads → **resource exhaustion** |
-| `newSingleThreadExecutor` | Runs sequentially (its queue is unbounded too) |
+| `newFixedThreadPool` | The queue has **no limit**. Tasks pile up until memory is gone (**OOM**) |
+| `newCachedThreadPool` | **No limit** on threads. It can use up the whole machine |
+| `newSingleThreadExecutor` | One task after another (and its queue has no limit either) |
 | `newScheduledThreadPool` | Runs on a schedule |
 | `newWorkStealingPool` | Based on ForkJoin |
 
-✅ **Production:** create your own `ThreadPoolExecutor` with a **bounded queue** + a **clear rejection policy** (fail fast instead of a silent OOM).
+✅ **In production:** create your own `ThreadPoolExecutor`. Give the queue a **limit**, and decide **what happens when it is full**. A clear error at once is better than running out of memory later.
 
 ```java
 new ThreadPoolExecutor(5, 10, 60, TimeUnit.SECONDS,
@@ -66,7 +66,7 @@ new ThreadPoolExecutor(5, 10, 60, TimeUnit.SECONDS,
     new ThreadPoolExecutor.CallerRunsPolicy());   // overloaded: the calling thread runs the task → slows itself down
 ```
 
-### 7.2 `@Async` + custom Executor (Spring)
+### 7.2 `@Async` with your own Executor (Spring)
 
 ```java
 @Bean(name="customExecutor")
@@ -80,30 +80,30 @@ public Executor customExecutor(){
 public CompletableFuture<String> doIt(){ ... }
 ```
 
-- Each Executor bean = **a completely separate pool**; `@Async("name")` delegates to exactly that pool (through the AOP proxy).
-- **Benefits over a "raw" Executor:** Spring manages the **lifecycle** (initialisation / graceful shutdown), allows **several executors** for different kinds of task, and offers `AsyncUncaughtExceptionHandler`.
+- Each Executor bean is **its own pool**. `@Async("name")` sends the work to the pool with that name.
+- **Why not a plain Executor?** Spring starts and stops the pool for you, lets you have **several pools**, and gives you one place for errors (`AsyncUncaughtExceptionHandler`).
 - ⚠️ **If you do not define your own Executor:**
-  - **Spring Boot** creates a `ThreadPoolTaskExecutor` (bean `applicationTaskExecutor`) with 8 core threads and an **unbounded** queue → threads do not explode, but tasks can pile up until OOM. Tune it with `spring.task.execution.pool.*`. With virtual threads enabled, it is a `SimpleAsyncTaskExecutor` running virtual threads.
-  - Only **plain Spring Framework** (without Boot) falls back to `SimpleAsyncTaskExecutor`, which **creates a new thread per task, with no pool**.
-- ⚠️ `@Async` is proxy-based, so it also suffers from **self-invocation** (see 9.1).
+  - **Spring Boot** creates a `ThreadPoolTaskExecutor` (the bean `applicationTaskExecutor`) with 8 core threads and a queue with **no limit**. So threads do not explode, but tasks can pile up until memory is gone. Change it with `spring.task.execution.pool.*`. If virtual threads are on, you get a `SimpleAsyncTaskExecutor` that uses virtual threads.
+  - **Spring without Boot** uses `SimpleAsyncTaskExecutor`: **a new thread for each task, no pool**.
+- ⚠️ `@Async` works through a proxy. If you call the method from the same class (**self-invocation**), it does nothing special (see 9.1).
 
-**Bulkhead:** a separate pool for each kind of work.
-🧪 A pool `emailExecutor` and a pool `externalApiExecutor`. If the external API hangs and occupies every `externalApiExecutor` thread, **emails still go out normally** (like watertight compartments in a ship).
+**Bulkhead:** one pool for each kind of work.
+🧪 You have `emailExecutor` and `externalApiExecutor`. The external API hangs and takes every thread of `externalApiExecutor`. **Emails still go out.** A ship works the same way: water in one room does not fill the others.
 
-**Thread budget:** the **worst-case** total = the sum of all pools + framework/JVM threads.
-🧪 3 pools × 10 = 30 threads + Tomcat (200) + GC/JIT… → size it against CPU/RAM.
+**How many threads in total?** In the **worst case**: all your pools, plus the threads of the framework and the JVM.
+🧪 3 pools × 10 = 30 threads, plus Tomcat (200), plus GC and JIT. Check that your CPU and RAM can carry this.
 
-- **CPU-bound:** number of threads ≈ number of cores.
-- **I/O-bound:** can be more, but limited by the number of **DB connections** (see 4.6).
+- **Work that calculates (CPU-bound):** about as many threads as cores.
+- **Work that waits (I/O-bound):** you can have more, but not more than your **DB connections** can serve (see 4.6).
 
 ### 7.3 `synchronized` & visibility
 
 **The two things `synchronized` does:**
 
-1. **Mutual exclusion**: only 1 thread enters the critical section.
-2. **Visibility**: other threads see the changes this thread made.
+1. **One at a time (mutual exclusion):** only 1 thread is inside.
+2. **Everybody sees the change (visibility):** the next thread sees what this one wrote.
 
-⚠️ **But only if all threads (readers and writers) `synchronize` on the same object.** If the writer uses `synchronized` and the reader does **not** → the reader may see **stale data**, because the Java Memory Model (JMM) establishes no *happens-before* relationship for it.
+⚠️ **This works only if all threads, readers and writers, use `synchronized` on the same object.** If the writer does and the reader does **not**, the reader may still see the **old value**. Java's memory rules (JMM) promise it nothing: there is no *happens-before*.
 
 🧪 **A wrong example:**
 
@@ -115,7 +115,7 @@ class Counter {
 }
 ```
 
-**`volatile`:** guarantees **visibility** and **ordering** (a volatile write *happens-before* every later read of the same variable). It does **not** make a compound operation such as `counter++` atomic.
+**`volatile`:** every read sees the last write, in the right order (the write *happens-before* the read). But it does **not** make `counter++` one single step.
 
 ```java
 volatile int counter;
@@ -125,34 +125,34 @@ AtomicInteger counter = new AtomicInteger(); counter.incrementAndGet();   // ✅
 
 **Atomic (CAS):**
 
-- Fast under **low contention**: no blocking, no context switch.
-- Under **very high** contention, threads keep **spinning** (retrying) → burns CPU (consider `LongAdder` then).
+- Fast when **few threads** want the same variable: nobody has to stop and wait.
+- When **very many** threads want it, they try again and again and burn CPU. Then use `LongAdder`.
 
 ### 7.4 Lock
 
-**ReentrantLock** is more flexible than `synchronized`: `tryLock(timeout)`, `lockInterruptibly()`, a choice of fair/unfair.
+**ReentrantLock** can do more than `synchronized`. You can wait only for some time (`tryLock(timeout)`), stop waiting (`lockInterruptibly()`), or let threads in by turn (fair).
 
 ```java
 lock.lock();
 try { ... } finally { lock.unlock(); }    // ⚠️ always unlock in finally; forgetting it LEAKS the lock
 ```
 
-- **`lockInterruptibly()`:** a thread **waiting** for the lock can be `interrupt()`ed so that it **gives up** (throws `InterruptedException`). With `synchronized` the thread is **BLOCKED** and **cannot be interrupted**. 🧪 Used for a watchdog or an overall request timeout.
+- **`lockInterruptibly()`:** another thread can call `interrupt()`, and the waiting thread **gives up** (`InterruptedException`). With `synchronized` a waiting thread is **BLOCKED** and **nobody can stop it**. 🧪 Useful when a request has a time limit.
 
-**ReadWriteLock:** many **readers** run in parallel; a **writer** is exclusive. Suits caches that are **read often, written rarely**.
+**ReadWriteLock:** many threads can **read** together, but a **writer** is alone. Good for a cache that you **read often and write rarely**.
 
-**Semaphore:** limits access to **N threads** at once. 🧪 At most 3 concurrent calls to an external API.
+**Semaphore:** lets only **N threads** in at the same time. 🧪 At most 3 calls to an outside API at once.
 
-**CountDownLatch:** waits for **N events** before continuing, and is **single-use**. 🧪 Wait until 5 services have started. (`CyclicBarrier` **can be reset** and reused.)
+**CountDownLatch:** waits until **N things** have happened. You can use it **only once**. 🧪 Wait until 5 services have started. (`CyclicBarrier` can be used again and again.)
 
-**CopyOnWriteArrayList:** every **write copies the whole array** (O(n)); **reads** take no lock and never hit a CME. Suits **listener** lists (written very rarely, read very often).
+**CopyOnWriteArrayList:** each **write copies the whole array** (O(n)). **Reading** needs no lock and never throws a ConcurrentModificationException. Good for a list of **listeners**.
 
-**ConcurrentLinkedQueue:** lock-free (CAS).
-**BlockingQueue:** `put` blocks when full, `take` blocks when empty → the foundation of **producer–consumer** and the queue inside `ThreadPoolExecutor`.
+**ConcurrentLinkedQueue:** a queue without locks (CAS).
+**BlockingQueue:** `put` waits when it is full, `take` waits when it is empty. **Producer–consumer** is built on it, and so is the queue inside `ThreadPoolExecutor`.
 
-**Immutable objects** are thread-safe by nature (`final` fields, DTOs, `record`): the simplest way to avoid concurrency bugs.
+**Objects that never change** are always safe for threads (`final` fields, DTOs, `record`). This is the easiest way to avoid these bugs.
 
-🎤 **Sample answer to "how do you avoid race conditions?":** "I prefer immutable objects and stateless code. If there is shared state, I use concurrent collections or Atomic classes for single operations and a lock for compound ones, and I watch visibility (`volatile`/`synchronized` applied consistently to both reads and writes)."
+🎤 **Sample answer to "how do you avoid race conditions?":** "First I try not to share: objects that do not change, code that keeps no state. If I must share, I use a concurrent collection or an Atomic class for one step, and a lock for several steps together. And I protect both the read and the write, with `volatile` or `synchronized`."
 
 ### 7.5 📊 ThreadPoolExecutor (the decision made when a task arrives)
 
@@ -199,7 +199,7 @@ How to avoid:  (1) always lock in the SAME ORDER (A then B) everywhere
 Detect:        jstack <pid> → the "Found one Java-level deadlock" section
 ```
 
-🧪 The same applies in a DB: `UPDATE` 2 accounts in ascending `id` order so that two crossing transfers do not deadlock.
+🧪 The same trick works in a database. Always `UPDATE` the 2 accounts in order of `id`, and two transfers in opposite directions cannot block each other.
 
 ### 7.8 📊 Visibility (why `volatile` is needed)
 
@@ -231,23 +231,23 @@ No contention    ─▶ Thin lock (CAS on the object header, very cheap)
 Contention       ─▶ Inflated / Fat lock (uses an OS monitor, may block the thread)
 ```
 
-- Every Java object has a **monitor**; `synchronized(obj)` = acquire the monitor of `obj`.
+- Every Java object has a **monitor** (a lock). `synchronized(obj)` means: take the monitor of `obj`.
 - A `synchronized` **static** method locks the `Class` object; an **instance** method locks `this`.
-- ⚠️ Locking on a **String literal / cached Integer** (shared across the JVM) is a classic mistake → two unrelated pieces of code compete for one lock.
+- ⚠️ Never lock on a **String literal or a cached Integer**. The whole JVM shares them, so two pieces of code that have nothing to do with each other fight for one lock.
 
-### 7.11 Going further: concurrency "diseases" to tell apart
+### 7.11 Going further: four "illnesses" of threads
 
 | Disease | What it is | Example |
 | --- | --- | --- |
-| **Race condition** | The result depends on the order threads run | unsynchronised `count++` |
+| **Race condition** | The result depends on who comes first | `count++` without a lock |
 | **Deadlock** | Waiting for each other forever | See 7.7 |
-| **Livelock** | Both keep giving way and nobody progresses | Two people dodging each other in a corridor |
-| **Starvation** | A thread never gets to run | Unfair lock, low-priority thread |
+| **Livelock** | Both keep making way, and nobody gets through | Two people in a corridor, both stepping aside |
+| **Starvation** | One thread never gets its turn | An unfair lock, a thread with low priority |
 
 ### 7.12 Going further: `ThreadLocal` and `LongAdder`
 
-- **`ThreadLocal<T>`:** each thread has its own copy of the variable (e.g. `SecurityContext`, MDC). In a **thread pool** threads are reused → you **must call `remove()`** afterwards (see 2.3), or data from one request leaks into the next.
-- **`LongAdder`:** replaces `AtomicLong` under **very high contention** (many threads incrementing one counter): it splits the counter into cells and adds them up on read → fewer CAS conflicts. In exchange, `sum()` is not a perfectly instantaneous snapshot.
+- **`ThreadLocal<T>`:** each thread has its own copy of the value (for example `SecurityContext` or the log context, MDC). A **thread pool** uses its threads again, so you **must call `remove()`** at the end (see 2.3). If not, the next request sees data from the last one.
+- **`LongAdder`:** better than `AtomicLong` when **very many threads** add to one counter. It keeps several small counters and adds them up when you read. So threads get in each other's way less. The price: `sum()` is not exact at every moment.
 
 ### 7.13 Updates and further notes
 
@@ -256,9 +256,9 @@ Contention       ─▶ Inflated / Fat lock (uses an OS monitor, may block the t
 | Situation | Use |
 | --- | --- |
 | Lots of I/O, Java 21+ | `spring.threads.virtual.enabled=true` |
-| Need to cap how much runs at once | `ThreadPoolTaskExecutor` with a **bounded queue** and a clear rejection policy |
-| Heavy CPU computation | A fixed pool with roughly as many threads as cores |
+| You must limit how many run at once | `ThreadPoolTaskExecutor` with a **limited queue**, and a clear rule for when it is full |
+| A lot of calculation | A fixed pool with about as many threads as cores |
 
-**ThreadLocal and virtual threads.** It still works correctly, but millions of threads × large data uses a lot of heap. For read-only data, `ScopedValue` (Java 25) is leaner. In thread pools, always `remove()` in `finally`.
+**ThreadLocal and virtual threads.** It still works. But a million threads, each with big data, fills the heap. For data you only read, `ScopedValue` (Java 25) is lighter. In a thread pool, always call `remove()` in `finally`.
 
-**Biased locking has been disabled since Java 15** (JEP 374). An interview answer that presents it as a current optimisation is out of date.
+**Biased locking is off since Java 15** (JEP 374). If you talk about it as something Java does today, your answer is out of date.

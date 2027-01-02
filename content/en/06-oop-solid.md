@@ -1,21 +1,21 @@
 ---
 number: 6
 title: OOP, SOLID, Exception, Generics, String
-core: "OOP and SOLID aim at one thing: when requirements change, you edit few places and break nothing else."
+core: "OOP and SOLID have one goal: when something has to change, you edit few places and nothing else breaks."
 ideas:
-- "**Prefer composition over inheritance**; inherit only when it is genuinely an \"is-a\" relationship."
-- "**SOLID** is not law. Apply it when the code has a reason to change; do not create an interface for something with only one way to do it."
-- "**Checked exceptions** for errors the caller can handle; **unchecked** for programming and infrastructure errors."
-- "Generics catch type errors at compile time; remember **PECS**: `extends` to take values out, `super` to put them in."
+- "**Choose composition before inheritance.** Inherit only when one thing really **is** the other thing (\"a dog is an animal\")."
+- "**SOLID** is not a law. Use it when the code really has to change. Do not write an interface when there is only one way to do the thing."
+- "**Checked exception**: the caller can do something about it. **Unchecked**: a bug in the code, or a broken system."
+- "Generics find type mistakes when you compile. Remember **PECS**: `extends` to take things out, `super` to put things in."
 quiz:
 - q: "Abstract class or interface: which one?"
-  a: "An interface for a capability shared by many unrelated classes. An abstract class when related subclasses need to share state or code."
+  a: "Use an interface for an ability that many different classes can have. Use an abstract class when similar classes share fields or code."
 - q: "What does PECS mean?"
-  a: "Producer Extends, Consumer Super. A list you read T from is List<? extends T>; a list you write T into is List<? super T>."
+  a: "Producer Extends, Consumer Super. You take T out of the list: List<? extends T>. You put T into the list: List<? super T>."
 - q: "Why is String immutable?"
-  a: "So it can be shared in the String Pool, cache its hashCode, stay safe across threads, and not change behind your back after being validated."
+  a: "Because nobody can change it, many places can share it (String Pool), its hashCode can be saved, threads can use it safely, and a value you have checked cannot change afterwards."
 - q: "In what order does try-with-resources close resources?"
-  a: "In reverse order of declaration. Errors during close are attached to the main one as suppressed exceptions."
+  a: "The last one opened is closed first. If closing fails too, that error is attached to the main one as a suppressed exception."
 sources:
 - title: 'Spring Data: repository core concepts'
   url: https://docs.spring.io/spring-data/jpa/reference/repositories/core-concepts.html
@@ -29,7 +29,7 @@ sources:
 
 | | Abstract class | Interface |
 | --- | --- | --- |
-| Nature | A shared skeleton, partly implemented | A **contract** |
+| What it is | A half-finished class that others complete | A **contract**: what you can do, not how |
 | State (fields) | **Yes** | No instance state |
 | Constructor | Yes | No |
 | Relationship | **is-a** ("Dog is an Animal") | **can-do** ("Duck can Fly") |
@@ -39,10 +39,10 @@ sources:
 
 **The real benefits of an interface:**
 
-1. **Loose coupling**: code depends on an abstraction, not on a concrete implementation.
-2. **Easy to test:** swap in a **mock**.
-3. **Polymorphism**.
-4. **Implementations are easy to swap**.
+1. **Loose coupling:** your code knows only the contract, not the class behind it.
+2. **Easy to test:** in a test you put in a fake one (a **mock**).
+3. **Polymorphism:** one call, and each class does it in its own way.
+4. **Easy to change:** swap one class for another.
 
 🧪 **Example: a payment gateway:**
 
@@ -58,23 +58,23 @@ class CheckoutService {
 // Test: new CheckoutService(mockGateway). Switching from Stripe to Paypal: CheckoutService is unchanged.
 ```
 
-🧪 **Example, Open Banking:** many banks follow **one CDR standard** → client code works with one shared interface, and each bank is an implementation.
+🧪 **Example, Open Banking:** many banks follow **one standard (CDR)**. Your code talks to one interface, and each bank is one class behind it.
 
-💡 The "restaurant menu" analogy really describes the **API/Controller** layer rather than a Java interface, so do not use it when asked about interfaces.
+💡 People often compare an interface to a restaurant menu. That picture fits an **API or Controller** better, so do not use it for a Java interface.
 
-### 6.2 Composition vs Inheritance ("favor composition over inheritance")
+### 6.2 Composition vs Inheritance (choose composition first)
 
 - **Inheritance** = **is-a**.
-- **Composition** = **has-a** (contains another object and **delegates** to it).
+- **Composition** = **has-a**: your object holds another object and **lets it do the work**.
 
 **Problems with inheritance:**
 
-- **Fragile Base Class:** changing the parent can break subclasses you did not expect.
-- **Exposes the parent's implementation:** as in `Stack extends Vector` (see 5.6).
-- Only **single inheritance**.
-- Tight coupling **at compile time**.
+- **The parent is fragile (Fragile Base Class):** you change the parent, and a child you forgot about breaks.
+- **You inherit everything**, also the things you do not want. Look at `Stack extends Vector` (see 5.6).
+- You can have only **one parent**.
+- Parent and child are tied together **when you compile**. You cannot change it later.
 
-**Composition:** flexible, and the **implementation can change at run time**. This is the foundation of **DI in Spring**.
+**Composition** is flexible: you can **change the inner object while the app runs**. **DI in Spring** works this way.
 
 🧪 **Example:**
 
@@ -91,33 +91,33 @@ new Logger(new ConsoleWriter());  new Logger(new FileWriter("a.log"));
 
 #### S: Single Responsibility
 
-Each class has only **1 reason to change**.
-🧪 ❌ A `UserService` that validates, saves to the DB, sends email and exports PDFs → every change request edits the same class. ✅ Split out `UserValidator`, `UserRepository`, `EmailSender`.
+A class should have only **1 reason to change**.
+🧪 ❌ A `UserService` checks input, saves to the DB, sends email and makes PDFs. Every new wish changes this one class. ✅ Split it: `UserValidator`, `UserRepository`, `EmailSender`.
 
 #### O: Open/Closed
 
-**Open for extension, closed for modification**: add features by **adding a new class**, without editing tested code.
-🧪 ❌ `if (type == "VISA") ... else if (type == "MOMO") ...` (edited again for every new gateway). ✅ A `PaymentMethod` interface, then add `ZaloPayMethod implements PaymentMethod`.
+**Open to add, closed to edit.** To get a new feature, **write a new class**. Do not touch code that already works.
+🧪 ❌ `if (type == "VISA") ... else if (type == "MOMO") ...`: every new payment type means editing this again. ✅ Make a `PaymentMethod` interface, then add `ZaloPayMethod implements PaymentMethod`.
 
 #### L: Liskov Substitution
 
-**A subtype must be able to replace its supertype without breaking behaviour.**
+**You can use a child anywhere the parent is expected, and nothing surprising happens.**
 
-- The classic violation: `Square extends Rectangle`, where `setWidth(5)` on a Square also changes `height` → code written for Rectangle gets a surprise.
-- A real-world violation: a `PaymentGateway` implementation **throws an exception** that the interface's contract **never declared**.
+- The famous bad example: `Square extends Rectangle`. Call `setWidth(5)` on a Square and the `height` changes too. Code written for a Rectangle does not expect that.
+- A real one: a `PaymentGateway` class **throws an exception** that the interface **never mentioned**.
 
 #### I: Interface Segregation
 
 **Several small interfaces are better than one big one.**
 🧪 ❌ `interface Worker { work(); eat(); }` → `Robot implements Worker` is forced to implement `eat()`. ✅ Split into `Workable` and `Eatable`.
-🧪 In Spring Data, `CrudRepository` (CRUD) and `PagingAndSortingRepository` (paging) are **two separate interfaces**; extend whichever you need. `JpaRepository` combines both (through the `List…` versions) and adds JPA-specific methods.
+🧪 In Spring Data, `CrudRepository` (save, read, delete) and `PagingAndSortingRepository` (pages) are **two small interfaces**. Take only what you need. `JpaRepository` has both, plus some JPA methods.
 
 #### D: Dependency Inversion
 
-**High-level and low-level modules both depend on an abstraction.**
+**Important code must not depend on details. Both depend on an interface.**
 
-- 💡 **DIP is the "why" (the principle); DI is the "how" (the injection technique).**
-- 🧪 `OrderService` (high level) does not call `new MySqlOrderRepo()` directly; it depends on the `OrderRepository` interface, and the concrete implementation is injected.
+- 💡 **DIP is the "why" (the idea). DI is the "how" (the way to do it).**
+- 🧪 `OrderService` does not write `new MySqlOrderRepo()`. It only asks for an `OrderRepository`. Somebody else gives it the real one.
 
 ### 6.4 Exception
 
@@ -125,9 +125,9 @@ Each class has only **1 reason to change**.
 | --- | --- | --- |
 | Extends | `Exception` (not `RuntimeException`) | `RuntimeException` |
 | Compiler | **Requires** `try/catch` or `throws` | Not required |
-| Meaning | **Expected, recoverable** errors (`IOException`) | **Programming bugs / logic errors** (`NPE`, `IllegalArgumentException`) |
+| Meaning | You can **expect it and recover** (`IOException`) | A **bug in the code** (`NPE`, `IllegalArgumentException`) |
 
-⚠️ **By default Spring's `@Transactional` rolls back only for unchecked exceptions** (+ `Error`). Checked exceptions do **not** roll back unless you declare it:
+⚠️ **Spring's `@Transactional` rolls back only for unchecked exceptions** (and `Error`). For a checked exception it does **not** roll back, unless you say so:
 
 ```java
 @Transactional(rollbackFor = Exception.class)
@@ -142,19 +142,19 @@ try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatemen
 }   // closed automatically in REVERSE ORDER: ps first, then c
 ```
 
-- The resource must implement `AutoCloseable`.
-- If **both the body and `close()` throw**, the exception from `close()` is **suppressed** (attached to the main one; read it with `e.getSuppressed()`), so it does **not** hide the original error.
+- It works with any class that implements `AutoCloseable`.
+- What if **the code fails and `close()` fails too**? You get the first error. The error from `close()` is attached to it (read it with `e.getSuppressed()`). So the real cause is **not** hidden.
 
 ### 6.5 Generics & Type Erasure
 
-- Generics **exist only at compile time**, for type checking. During compilation the type parameter is **erased** (`List<String>` becomes `List`) to stay **compatible with code from before Java 5** (the first version with generics). This is **type erasure**. Generic declarations on classes/fields/methods stay in the metadata, so reflection can read them; what is lost is the type of **each individual object** at run time.
+- Generics **exist only while you compile**. The compiler checks the types, then **erases** them: `List<String>` becomes `List`. This is **type erasure**. Java does it so that code from before Java 5 still works. Reflection can still read the types you wrote on classes, fields and methods. But **an object itself** no longer knows its type parameter.
 
-**Consequences:**
+**So you cannot do this:**
 
-- ❌ `new T[10]` is not allowed: arrays are **reified** (they must know their type **at run time**), and `T` has been erased.
-- ❌ `x instanceof T` is not allowed: `T` is no longer a concrete type.
+- ❌ `new T[10]`. An array must know its type **while the app runs**, and `T` is already erased.
+- ❌ `x instanceof T`. When the app runs, nobody knows what `T` was.
 
-**Workaround:** pass a `Class<T>` (**type token**):
+**The way around it:** pass the class yourself, as a `Class<T>` (a **type token**):
 
 ```java
 static <T> T[] makeArray(Class<T> type, int n) {
@@ -163,7 +163,7 @@ static <T> T[] makeArray(Class<T> type, int n) {
 String[] arr = makeArray(String.class, 5);
 ```
 
-**Wildcard — PECS (Producer Extends, Consumer Super):**
+**Wildcards: PECS (Producer Extends, Consumer Super):**
 
 ```java
 void copy(List<? extends Number> src,    // src PRODUCES (we only read)  → extends
@@ -174,7 +174,7 @@ void copy(List<? extends Number> src,    // src PRODUCES (we only read)  → ext
 
 ### 6.6 String
 
-- **Immutability was the design choice; the String Pool is a consequence** it makes possible. Benefits of immutability: **safe sharing**, **thread safety**, **security** (a validated file name/URL cannot change midway; **passwords** are the opposite case, where `char[]` is better because it can be wiped from RAM, while an immutable String stays on the heap until the GC cleans it), and a **cacheable `hashCode`** (ideal as a HashMap key).
+- A String **never changes**, and that is a decision, not an accident. It brings four good things. Many places can **share** one String (the String Pool). Threads can use it **safely**. A file name or URL that you checked **cannot change** afterwards. And its `hashCode` **can be saved**, so it is a perfect HashMap key. **Passwords** are the exception: use `char[]`, because you can wipe it from RAM. A String stays on the heap until the GC comes.
 
 🧪 **String Pool:**
 
@@ -191,7 +191,7 @@ a = "changed";               // does NOT modify "abc"; a simply points somewhere
 | Thread-safe | ✅ (because immutable) | ❌ | ✅ (synchronized) |
 | Concatenation speed | slow (a new object each time) | **fastest** | slower than StringBuilder |
 
-✅ **Use `StringBuilder` by default when concatenating many times in a loop.** `StringBuffer` is rarely needed.
+✅ **Joining many times in a loop? Use `StringBuilder`.** You almost never need `StringBuffer`.
 
 ```java
 String s = ""; for (...) s += x;            // ❌ a new String on every iteration → O(n²)
@@ -263,7 +263,7 @@ STACK                          HEAP
 a.equals(c) → true (same content),   a == c → false (different objects)
 ```
 
-- Always compare Strings with **`equals`**, never `==`. `c.intern()` returns the pooled one.
+- Compare Strings with **`equals`**, never with `==`. `c.intern()` gives you the copy from the pool.
 
 ### 6.11 📊 Type erasure: before and after compiling
 
@@ -295,14 +295,14 @@ public final class Money {                         // 1. final class (no subclas
 
 ### 6.13 Going further: the `equals` / `hashCode` contract
 
-- `equals` must be **reflexive** (`a.equals(a)`), **symmetric**, **transitive**, **consistent**, and `a.equals(null)=false`.
-- If `a.equals(b)` then **`a.hashCode() == b.hashCode()`** (the reverse is not required).
-- Do not use **mutable** fields in the `hashCode` of an object used as a HashMap key (change the field → the hash changes → you can no longer find it).
+- `equals` must follow five rules. An object equals itself: `a.equals(a)` (**reflexive**). If a equals b, then b equals a (**symmetric**). If a equals b and b equals c, then a equals c (**transitive**). The answer stays the same when nothing changed (**consistent**). And `a.equals(null)=false`.
+- If `a.equals(b)`, then **`a.hashCode() == b.hashCode()`**. The other way round is not needed: two different objects may have the same hash.
+- Is the object a HashMap key? Then do not use fields that **can change** in `hashCode`. If the field changes, the hash changes, and you cannot find the object any more.
 
 ### 6.14 Updates and further notes
 
-**LSP is about behaviour, not just types.** A subclass must not demand stricter inputs, nor return weaker results than its parent promises. A subclass that throws `UnsupportedOperationException` from a parent's method is a sign of a violation.
+**Liskov is about how the class behaves, not only its type.** A child must not ask for more than the parent, and must not give less than the parent promised. Does a child throw `UnsupportedOperationException` from a parent method? That is a warning sign.
 
-**String concatenation today.** Since Java 9, `a + b + c` in **a single expression** compiles to `invokedynamic`, so there is no need to replace it with `StringBuilder`. `StringBuilder` is only needed when accumulating **in a loop**.
+**Joining Strings today.** Since Java 9, `a + b + c` in **one line** is already fast (it uses `invokedynamic`). Do not replace it. You need `StringBuilder` only when you keep adding **in a loop**.
 
-**Spring and rollback.** By default Spring rolls back only for unchecked exceptions. Since Spring 6.2 you can change this for the whole app with `@EnableTransactionManagement(rollbackOn = RollbackOn.ALL_EXCEPTIONS)`.
+**Spring and rollback.** By default Spring rolls back only for unchecked exceptions. Since Spring 6.2 one line changes this for the whole app: `@EnableTransactionManagement(rollbackOn = RollbackOn.ALL_EXCEPTIONS)`.

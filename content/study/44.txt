@@ -10,13 +10,13 @@ cells: [ ] | a | b {g} | c {g} | b
 ]
 [ "sorted, find x" ~ "đã sắp xếp, tìm x" {y}
 search:Binary search ~ Tìm nhị phân {y}
-cells: ? | – | – | ½ {y} | ? | ?
+cells: ? | – | – | ½ {y} | ?
 ]
 [ "overlap, meeting" ~ "chồng nhau, cuộc họp" {p}
 clock:Sort by start ~ Sắp theo giờ bắt đầu {p}
 ]
-[ "top K" {r}
-tree:Heap of size K ~ Heap cỡ K {r}
+[ "top K"
+tree:Heap of size K ~ Heap cỡ K
 ]
 [ "nearest bigger, brackets" ~ "số lớn hơn gần nhất, dấu ngoặc" {n}
 stack:Stack

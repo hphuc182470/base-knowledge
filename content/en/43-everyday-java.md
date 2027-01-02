@@ -1,15 +1,15 @@
 ---
 number: 43
 title: "Everyday Java: money, time, streams, files"
-core: "These small things cause many production bugs: rounding money, mixing up time zones, and reading a whole file into memory."
+core: "Small things cause many bugs in production: rounding money, mixing up time zones, reading a whole file into memory."
 ideas:
 - "Create `BigDecimal` from a **string**, compare it with `compareTo`, and always say how to round."
-- "Store moments as `Instant`, calendar days as `LocalDate`, and future local appointments with their zone."
-- "`Collectors.toMap` throws on a duplicate key unless you give it a merge function."
-- "A sealed interface with records lets the compiler check that you handled every case."
+- "Something happened at a moment: `Instant`. A day in the calendar: `LocalDate`. A meeting in the future: local time plus the time zone."
+- "`Collectors.toMap` throws an error when a key comes twice, unless you say what to do with the two values."
+- "With a sealed interface and records, the compiler checks that you did not forget a case."
 quiz:
 - q: "Why is `new BigDecimal(0.1)` wrong?"
-  a: "`0.1` is a `double` and is already inexact, so the result has a long tail of digits. Use `new BigDecimal(\"0.1\")` or `BigDecimal.valueOf(0.1)`."
+  a: "`0.1` is a `double`, and a double cannot hold 0.1 exactly. So you get a long tail of digits. Write `new BigDecimal(\"0.1\")` or `BigDecimal.valueOf(0.1)`."
 - q: "Why does `new BigDecimal(\"2.0\").equals(new BigDecimal(\"2.00\"))` return false?"
   a: "`equals` also compares the scale (number of decimals). `compareTo` compares only the value and returns 0."
 - q: "`Instant`, `LocalDateTime` or `ZonedDateTime`?"
@@ -43,7 +43,7 @@ BigDecimal rest  = price.subtract(each.multiply(new BigDecimal("3")));        //
 - `divide` without a rounding mode throws `ArithmeticException` when the result never ends (100000 / 3).
 - Compare with `compareTo`: `2.0` and `2.00` are equal in value but not with `equals`. That also matters for keys in a `HashMap`.
 - **Splitting** an amount: round down, then hand out what is left. The parts must add up to the original.
-- `RoundingMode.HALF_EVEN` (banker's rounding) avoids a steady upward drift over many transactions. Which mode to use is a business rule: ask.
+- `RoundingMode.HALF_EVEN` (banker's rounding) rounds up as often as down, so the sum of many payments stays right. Which way is correct is a rule of the business: ask.
 - Keep the amount and the currency in one type: `record Money(BigDecimal amount, Currency currency)`. VND has no decimals, USD has 2, KWD has 3: `Currency.getDefaultFractionDigits()` knows.
 
 ### 43.2 Whole numbers: overflow and the Integer cache
@@ -152,7 +152,7 @@ static String next(PaymentResult r) {
 }
 ```
 
-There is no `default`. If someone adds a fourth result, this `switch` **stops compiling**, and the compiler shows every place to update. That is better than an `enum` plus fields that are sometimes `null`.
+There is no `default`. If somebody adds a fourth result, this `switch` **stops compiling**, and the compiler shows you every place to change. With an `enum` and fields that are sometimes `null`, you would find out in production.
 
 ### 43.8 Annotations and reflection
 
@@ -170,6 +170,6 @@ static String auditName() throws Exception {
 }
 ```
 
-⚠️ Without `RetentionPolicy.RUNTIME`, the annotation is not visible at run time and `getAnnotation` returns `null`. Reflection also hides mistakes from the compiler, and GraalVM native images need to be told about it. Frameworks need it; business code rarely does.
+⚠️ Without `RetentionPolicy.RUNTIME`, the annotation is gone when the app runs, and `getAnnotation` returns `null`. Reflection also hides mistakes from the compiler, and a GraalVM native image must be told about it. Frameworks need reflection. Your business code almost never does.
 
 🎤 **"How do you store money?"** "As `BigDecimal` in Java and `numeric` in the database, together with the currency. I create it from strings, round only at defined points with an explicit mode, and when I split an amount I make sure the parts add up. Never `double`."

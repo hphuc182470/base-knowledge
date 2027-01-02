@@ -1,7 +1,7 @@
 ---
 number: 46
 title: "Hệ thống chat và thông báo"
-core: "Cái khó của chat không phải là gửi. Cái khó là thứ tự, trùng lặp và những người đang offline."
+core: "Gửi tin thì dễ. Phần khó: đúng thứ tự, không trùng, và những người đang offline."
 ideas:
 - "**Lưu** tin nhắn trước, rồi mới giao. Giao lại được nhiều lần; tin đã mất thì không lấy lại được."
 - "Server cấp cho mỗi cuộc trò chuyện một số tăng dần riêng (`seq`). Thứ tự và việc đồng bộ lại đều dựa vào nó."
@@ -37,7 +37,7 @@ lưu trữ       2 tỷ × 200 byte            ≈ 400 GB/ngày, chưa tính b�
 kết nối       10 triệu cùng online, 100.000 mỗi máy → khoảng 100 máy gateway
 ```
 
-Con số cho biết: ghi rất nhiều, luôn đọc theo cuộc trò chuyện và thời gian, và hàng triệu kết nối mở. Từ đó dẫn tới kho lưu chia theo cuộc trò chuyện (41.4) và một lớp riêng chỉ lo kết nối.
+Con số cho biết: ghi rất nhiều, luôn đọc theo cuộc trò chuyện và thời gian, và hàng triệu kết nối mở. Vì vậy lưu tin theo cuộc trò chuyện (41.4), và để một phần riêng chỉ lo kết nối.
 
 ### 46.2 Kiến trúc
 

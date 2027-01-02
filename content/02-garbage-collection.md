@@ -1,21 +1,21 @@
 ---
 number: 2
 title: Garbage Collection (GC)
-core: GC giữ lại những gì còn với tới được từ GC Roots và dọn phần còn lại; chọn GC là chọn giữa throughput, thời gian dừng và bộ nhớ.
+core: "GC giữ lại mọi object nó đi tới được từ GC Root, và dọn phần còn lại. Chọn GC là chọn điều quan trọng nhất với bạn: làm được nhiều việc, dừng thật ngắn, hay tốn ít bộ nhớ."
 ideas:
-- Đa số object chết trẻ, nên heap chia **Young** (dọn thường xuyên, rẻ) và **Old** (dọn ít, đắt).
-- '**Memory leak trong Java** là object không cần nữa nhưng vẫn còn đường tham chiếu từ GC Root.'
-- '**G1** là lựa chọn cân bằng; **ZGC / Shenandoah** cho pause rất ngắn; **Parallel** cho batch cần throughput.'
-- Đo bằng GC log trước khi chỉnh cờ. Phần lớn vấn đề GC là vấn đề của **code cấp phát quá nhiều** hoặc leak.
+- "Đa số object chết sớm. Vì vậy heap chia hai phần: **Young** được dọn thường xuyên và rẻ, **Old** ít khi dọn và tốn kém hơn."
+- "**Memory leak trong Java** là object bạn không cần nữa, nhưng GC Root vẫn đi tới được nó."
+- "**G1** việc gì cũng khá. **ZGC / Shenandoah** chỉ dừng app trong chốc lát. **Parallel** làm được tổng lượng việc nhiều nhất, nên hợp với batch."
+- "Hãy đọc GC log trước khi đổi bất kỳ cờ nào. Đa số \"lỗi GC\" thật ra là **code tạo quá nhiều object**, hoặc leak."
 quiz:
 - q: GC Root gồm những gì?
-  a: Biến cục bộ trên stack của thread đang chạy, biến static của class đã nạp, tham chiếu từ JNI, và các monitor đang bị giữ.
+  a: "Biến cục bộ trên stack của thread đang chạy, biến static của class đã nạp, tham chiếu JNI, và khoá đang được giữ."
 - q: Vì sao hai object tham chiếu vòng vào nhau vẫn bị dọn?
-  a: GC của Java xét khả năng với tới từ GC Root, không đếm tham chiếu. Không có đường từ root thì cả vòng đều là rác.
+  a: "Java không đếm số tham chiếu. Nó bắt đầu từ GC Root và xem đi tới được đâu. Nếu không root nào dẫn tới hai object đó thì cả hai là rác."
 - q: Giai đoạn nào của G1 vẫn dừng app?
-  a: Evacuation (copy object sống sang region mới) ở Young và Mixed GC, cùng các bước Initial Mark, Remark và một phần Cleanup. Chỉ concurrent marking chạy song song với app.
+  a: "App dừng khi G1 chép object còn sống sang region mới (evacuation), trong Young GC và Mixed GC. App cũng dừng ở Initial Mark, Remark và một phần Cleanup. Chỉ có concurrent marking là chạy song song với app."
 - q: Khi nào chọn ZGC?
-  a: Khi cần pause dưới 1ms hoặc heap rất lớn, và chấp nhận tốn thêm CPU cùng bộ nhớ dự phòng.
+  a: "Khi app chỉ được dừng dưới 1ms, hoặc heap rất lớn. Cái giá là tốn thêm CPU và cần bộ nhớ dư."
 sources:
 - title: HotSpot GC Tuning Guide
   url: https://docs.oracle.com/en/java/javase/25/gctuning/
@@ -36,60 +36,60 @@ Eden → (Minor GC) → Survivor S0/S1 → (đủ tuổi) → Old Gen → (Major
 **Từng bước:**
 
 1. Object mới sinh ra ở **Eden**.
-2. Khi Eden đầy → **Minor GC**: object còn sống được chuyển sang **Survivor**; object chết bị xoá.
-3. **S0 và S1 luân phiên** vai trò *From* / *To*: mỗi lần Minor GC, object sống sót được copy từ From sang To, và **tuổi (age) +1**.
-4. Khi tuổi vượt ngưỡng (mặc định **15**, chỉnh bằng `-XX:MaxTenuringThreshold`) → được **thăng cấp lên Old Gen**.
-5. Khi **Old đầy** → **Major / Full GC** (tốn hơn, ít xảy ra hơn).
+2. Eden đầy thì **Minor GC** chạy. Object còn sống chuyển sang vùng **Survivor**. Object chết bị dọn.
+3. **S0 và S1 thay phiên nhau** làm *From* và *To*. Mỗi lần Minor GC, object còn sống được chép từ From sang To, và **tuổi tăng thêm 1**.
+4. Object đủ tuổi (mặc định **15**, `-XX:MaxTenuringThreshold`) thì **chuyển sang Old Gen**.
+5. Khi **Old đầy**, **Major / Full GC** chạy. Nó tốn kém hơn và ít xảy ra hơn.
 
-💡 **Giả thuyết nền tảng (generational hypothesis):** "Phần lớn object chết rất trẻ". Ví dụ một request HTTP tạo hàng nghìn object tạm, xong request là bỏ hết. Nên dọn riêng vùng Young thường xuyên (rẻ) hiệu quả hơn dọn cả heap.
+💡 **Ý tưởng phía sau:** "đa số object chết rất sớm" (generational hypothesis). Một HTTP request tạo ra hàng nghìn object nhỏ rồi vứt hết khi xong. Vì vậy chỉ dọn Young, và dọn thường xuyên, sẽ rẻ hơn dọn cả heap.
 
 🧪 **Ví dụ cụ thể:**
 
-- Request tạo `List<Dto>` 1000 phần tử → xong request, **cả list chết ở Eden** → Minor GC dọn rất rẻ.
-- Cache `Map` giữ dữ liệu lâu dài → sống sót nhiều lần Minor GC → lên **Old**.
+- Một request tạo `List<Dto>` có 1000 phần tử. Request kết thúc và **cả danh sách chết ngay trong Eden**. Minor GC dọn nó gần như không tốn gì.
+- Một `Map` dùng làm cache thì sống lâu. Nó qua được nhiều lần Minor GC rồi chuyển sang **Old**.
 
 **Phân biệt:**
 
-- **Minor GC:** chỉ dọn Young; thường xuyên; nhanh.
-- **Major/Full GC:** dọn Old (Full = cả heap); ít hơn nhưng tốn hơn, dễ gây pause dài.
-- G1 có **Mixed GC** (dọn Young + một số region Old) nên ranh giới Minor/Major mờ hơn.
+- **Minor GC:** chỉ dọn Young. Thường xuyên và nhanh.
+- **Major/Full GC:** dọn Old (Full là dọn cả heap). Ít xảy ra, nhưng tốn hơn và có thể làm app dừng lâu.
+- G1 còn có **Mixed GC**. Nó dọn Young và vài region Old cùng lúc, nên ranh giới Minor và Major không còn rõ.
 
 ### 2.2 Các loại GC
 
 | GC | Đặc điểm | Dùng khi |
 | --- | --- | --- |
-| **Serial** (`-XX:+UseSerialGC`) | 1 luồng, **stop-the-world** (dừng app khi dọn). Trước JDK 27, JVM **tự chọn Serial** nếu máy/container chỉ có 1 CPU hoặc dưới 1792 MB RAM | App nhỏ, máy single-core |
-| **Parallel** (`UseParallelGC`, default Java 8) | Nhiều luồng dọn, vẫn stop-the-world, ưu tiên **throughput** (tổng công việc/giây) | Batch job — không quan tâm pause lâu |
-| **G1** (`UseG1GC`, default Java 9+) | Chia heap thành nhiều **region**; dọn **region nhiều rác nhất trước** (*Garbage First*); **đánh dấu** chạy concurrent cùng app, còn **bước copy object (evacuation) vẫn stop-the-world**; chỉnh pause bằng `MaxGCPauseMillis` | Server tổng quát (lựa chọn mặc định hợp lý) |
-| **ZGC** (production từ Java 15) | Pause **dưới 1ms** **bất kể heap to cỡ nào**; dùng *colored pointers* + *load barrier*; tốn CPU hơn. Bản **generational** có từ Java 21, mặc định từ 23, và là chế độ duy nhất từ 24 | Latency-critical (trading, game), heap hàng trăm GB |
+| **Serial** (`-XX:+UseSerialGC`) | Một thread dọn, app phải dừng trong lúc dọn (**stop-the-world**). Trước JDK 27, JVM **tự chọn Serial** khi máy chỉ có 1 CPU hoặc dưới 1792 MB RAM | App nhỏ, máy một core |
+| **Parallel** (`UseParallelGC`, mặc định ở Java 8) | Nhiều thread cùng dọn, app vẫn phải dừng. Tổng lượng việc làm được là nhiều nhất (**throughput**) | Batch, nơi dừng lâu cũng không sao |
+| **G1** (`UseG1GC`, mặc định từ Java 9) | Chia heap thành nhiều **region** và dọn **region nhiều rác nhất trước** (*Garbage First*). Nó **đánh dấu** trong lúc app chạy, nhưng app **phải dừng khi nó chép object** (evacuation). Đặt mức dừng mong muốn bằng `MaxGCPauseMillis` | Server thông thường (lựa chọn đầu tiên hợp lý) |
+| **ZGC** (production từ Java 15) | Chỉ dừng app **dưới 1ms**, **dù heap lớn cỡ nào**. Nó dùng *colored pointer* và *load barrier*, và tốn thêm CPU. Bản **generational** có từ Java 21, thành mặc định ở 23, và là bản duy nhất từ 24 | Việc cần trả lời thật nhanh (trading, game), heap hàng trăm GB |
 
 **Giải thích thêm về G1:**
 
-- **IHOP** (*Initiating Heap Occupancy Percent*, khởi điểm **45%**): khi **vùng Old** chiếm tới ngưỡng này (tính trên tổng heap), G1 bắt đầu chu kỳ **concurrent marking** sớm để kịp dọn trước khi hết chỗ. Từ Java 9, G1 **tự điều chỉnh** ngưỡng (Adaptive IHOP), 45% chỉ là giá trị ban đầu.
-- Bạn đặt mục tiêu `-XX:MaxGCPauseMillis=200`, G1 sẽ cố chọn số region vừa đủ để pause ≤ 200ms (là mục tiêu, không phải cam kết).
+- **IHOP** (*Initiating Heap Occupancy Percent*) bắt đầu ở **45%**. Khi **Old** chiếm chừng đó so với cả heap, G1 bắt đầu **đánh dấu trong lúc app chạy**. Nó làm sớm để kịp xong trước khi heap đầy. Từ Java 9, G1 **tự chỉnh** con số này (Adaptive IHOP). 45% chỉ là giá trị ban đầu.
+- Bạn đặt mục tiêu bằng `-XX:MaxGCPauseMillis=200`. G1 chỉ dọn số region vừa đủ trong khoảng 200ms. Đây là mục tiêu, không phải cam kết.
 
-💡 **Chọn nhanh:** không biết chọn gì → G1. Cần pause cực thấp → ZGC. Chạy batch đêm → Parallel.
+💡 **Chọn nhanh:** chưa chắc? G1. Cần dừng cực ngắn? ZGC. Batch chạy đêm? Parallel.
 
 ### 2.3 Chẩn đoán memory leak vs GC pressure
 
-Hai bệnh có triệu chứng na ná nhau nhưng nguyên nhân khác hẳn:
+Hai bệnh này nhìn ngoài giống nhau, nhưng nguyên nhân khác hẳn:
 
 | | Memory leak | GC pressure |
 | --- | --- | --- |
-| Biểu hiện | Heap **tăng dần**, **không giảm** sau Full GC | Minor GC **dày đặc**, CPU cho GC cao |
-| Nguyên nhân | Object **còn được tham chiếu** (không dọn được) | **Allocation rate cao**: tạo quá nhiều object ngắn hạn |
-| Đồ thị heap | Hình **cầu thang đi lên** | Hình **răng cưa** dày nhưng quay về mức cũ |
+| Bạn thấy gì | Heap **cứ tăng mãi** và **không giảm** sau Full GC | Minor GC chạy **rất dày** và tốn nhiều CPU |
+| Vì sao | Có thứ gì đó **vẫn giữ object**, nên không dọn được | Code **tạo object quá nhanh**, đa số chỉ sống chốc lát |
+| Biểu đồ | **Bậc thang** đi lên | **Răng cưa**: lên xuống, luôn về lại cùng một mức |
 
-**Quy trình chẩn đoán thực tế (từng bước):**
+**Tìm nguyên nhân, từng bước:**
 
-1. **CloudWatch Container Insights**: xem trend memory của pod (tăng đều hay dao động).
-2. **Xuất JFR** (Java Flight Recorder) → mở bằng **JMC** xem: *Allocation by Class*, *Old Object Sample*, *GC pause*.
-3. Song song dùng **AppDynamics** xem usage của Old / Survivor / Young.
-4. Cần xác định *ai giữ object*: lấy **heap dump** (`jmap -dump`, hoặc tự động bằng `-XX:+HeapDumpOnOutOfMemoryError`) rồi mở bằng **Eclipse MAT** (xem **Dominator Tree**, **Leak Suspects**, **GC roots**).
+1. **CloudWatch Container Insights:** xem bộ nhớ của pod. Nó chỉ tăng, hay lên xuống?
+2. **Lưu một bản ghi JFR** (Java Flight Recorder) rồi mở bằng **JMC**. Xem *Allocation by Class*, *Old Object Sample* và *GC pause*.
+3. Cùng lúc đó, theo dõi Old / Survivor / Young trong **AppDynamics**.
+4. Muốn biết *ai đang giữ object*? Lấy **heap dump** bằng `jmap -dump`, hoặc để JVM tự làm với `-XX:+HeapDumpOnOutOfMemoryError`. Mở bằng **Eclipse MAT** và xem **Dominator Tree**, **Leak Suspects**, **GC roots**.
 
-**Nguyên nhân leak hay gặp (kèm ví dụ):**
+**Nguyên nhân leak hay gặp, kèm ví dụ:**
 
-1. **static collection / cache không có eviction**
+1. **Collection static hoặc cache không bao giờ bỏ bớt thứ gì**
 
 ```java
 public class UserCache {
@@ -98,11 +98,11 @@ public class UserCache {
 }
 ```
 
-✅ Sửa: dùng cache có giới hạn + TTL (Caffeine, Guava).
+✅ Cách chữa: dùng cache có giới hạn số lượng và có TTL (Caffeine, Guava).
 
-⚠️ **Không** thay bằng `WeakHashMap` cho ví dụ này: nó giữ **key** bằng weak reference, nên key `Long` không còn ai tham chiếu sẽ biến mất ở lần GC kế tiếp và cache gần như luôn trống. `WeakHashMap` chỉ hợp khi muốn gắn dữ liệu phụ theo vòng đời của chính object key.
+⚠️ **Đừng** dùng `WeakHashMap` ở đây. Nó giữ **key** rất lỏng (weak). Không ai khác giữ key `Long` đó, nên lần GC sau sẽ dọn nó, và cache gần như luôn trống. `WeakHashMap` chỉ hợp khi muốn gắn thêm dữ liệu sống đúng bằng đời của object làm key.
 
-2. **`ThreadLocal` không `remove()` trong thread pool**
+2. **`ThreadLocal` không gọi `remove()` trong thread pool**
 
 ```java
 private static final ThreadLocal<UserContext> CTX = new ThreadLocal<>();
@@ -111,23 +111,23 @@ try { CTX.set(ctx); handle(); }
 finally { CTX.remove(); }   // ✅ bắt buộc dọn
 ```
 
-3. **Resource không `close()`** (connection, stream) → dùng try-with-resources.
-4. **Listener không unsubscribe** → publisher giữ reference tới listener mãi.
-5. **Inner class giữ reference tới outer class** → outer không được giải phóng.
+3. **Connection hoặc stream không ai đóng.** Dùng try-with-resources thay cho tự gọi `close()`.
+4. **Listener không bao giờ được gỡ.** Bên phát sự kiện giữ chúng mãi.
+5. **Inner class giữ object bên ngoài nó.** Object bên ngoài không bao giờ được dọn.
 
-**Cách giảm GC pressure:**
+**Làm sao để GC đỡ việc:**
 
-- Tune `-Xmx`. Với Parallel/Serial có thể chỉnh thêm `-XX:NewRatio` (tỷ lệ Old:Young). Với **G1 thì đừng** cố định `-Xmn`/`NewRatio`: G1 tự co giãn Young để giữ mục tiêu pause, cố định là mất khả năng đó.
-- Dùng `StringBuilder` thay vì nối `String` trong vòng lặp.
-- Tránh **boxing** (`Integer` ↔ `int`) trong vòng lặp nóng.
-- **Tái sử dụng object** chỉ với thứ **đắt để tạo** (buffer lớn, connection, thread). Object nhỏ ngắn hạn thì cứ tạo mới: chúng chết ở Eden nên rất rẻ, còn object pool tự viết lại dễ gây leak và bug.
+- Chọn `-Xmx` hợp lý. Với Parallel hoặc Serial, có thể chỉnh thêm `-XX:NewRatio` (Old lớn gấp mấy lần Young). Với **G1 thì đừng** đặt cứng `-Xmn` hay `NewRatio`: G1 tự đổi cỡ Young để giữ thời gian dừng ngắn.
+- Trong vòng lặp, dùng `StringBuilder`. Đừng cộng `String` bằng `+`.
+- Trong vòng lặp chạy rất nhiều lần, dùng `int`, đừng dùng `Integer` (**boxing** tạo thêm object).
+- Chỉ **dùng lại object** khi nó **tốn kém để tạo**: buffer lớn, connection, thread. Object nhỏ thì cứ tạo: chúng chết trong Eden, gần như không tốn gì. Object pool tự viết hay gây leak và bug.
 
 **JFR vs heap dump:**
 
-- **JFR:** như "camera hành trình" — ghi **theo thời gian** (thấy allocation pattern), overhead thấp (~1–2%).
-- **Heap dump:** như "ảnh chụp" **một thời điểm** — cho biết *ai đang giữ bộ nhớ lúc đó* nhưng không cho biết diễn biến.
+- **JFR** là **đoạn phim** (camera hành trình). Nó ghi **theo thời gian**, nên bạn thấy object được tạo ra thế nào. Tốn rất ít (~1–2%).
+- **Heap dump** là **tấm ảnh** chụp **một thời điểm**. Nó cho biết *ai đang giữ bộ nhớ lúc đó*, không cho biết vì sao ra nông nỗi ấy.
 
-🎤 **Câu trả lời mẫu:** "Em phân biệt leak và pressure bằng đồ thị heap sau Full GC: nếu mức đáy tăng dần là leak, em lấy heap dump và xem Dominator Tree trong MAT. Nếu mức đáy ổn định nhưng Minor GC dày thì là allocation pressure, em dùng JFR xem Allocation by Class để tìm chỗ tạo object nhiều."
+🎤 **Trả lời mẫu:** "Tôi nhìn biểu đồ heap sau Full GC. Nếu đáy cứ cao dần thì là leak. Tôi lấy heap dump và mở Dominator Tree trong MAT. Nếu đáy không đổi nhưng Minor GC chạy rất dày thì code tạo quá nhiều object. Khi đó tôi dùng Allocation by Class trong JFR để tìm ra chỗ nào."
 
 ### 2.4 📊 Sơ đồ di chuyển của object qua Young / Old
 
@@ -147,7 +147,7 @@ Bước N: c đủ tuổi (15) → lên Old
 Old đầy → Major/Full GC (chậm, có thể pause lâu)
 ```
 
-💡 Trong mỗi lần Minor GC, **một trong S0/S1 luôn trống** (đóng vai "To" để nhận object sống sót).
+💡 Sau mỗi lần Minor GC, **S0 hoặc S1 luôn có một cái trống**. Nó sẽ là vùng "To" cho lần sau.
 
 ### 2.5 📊 Sơ đồ G1: heap chia thành region
 
@@ -161,7 +161,7 @@ G1 không dọn cả heap một lần. Nó chấm điểm từng region (cái n�
 và chỉ dọn một số region sao cho pause ≤ MaxGCPauseMillis.
 ```
 
-**Chu kỳ của G1:** Young GC (thường xuyên) → khi Old đạt IHOP (45% heap lúc đầu) → **concurrent marking** (chạy cùng app) → **Mixed GC** (dọn Young + vài region Old nhiều rác) → lặp lại.
+**Một vòng của G1:** Young GC chạy thường xuyên. Old chạm IHOP (ban đầu là 45% heap). G1 **đánh dấu trong lúc app chạy**. Sau đó **Mixed GC** dọn Young và vài region Old nhiều rác. Rồi lặp lại.
 
 ### 2.6 📊 Nhận dạng leak và pressure qua đồ thị heap
 
@@ -196,19 +196,19 @@ GC Roots (điểm xuất phát)             Heap
 └──────────────────────┘                           (dù E, F tham chiếu lẫn nhau)
 ```
 
-- Java **không đếm tham chiếu**; nó đi từ root và **đánh dấu** mọi thứ với tới được (*mark*), phần còn lại bị dọn. Vì vậy **vòng tham chiếu** (E ↔ F) **không gây leak** nếu không còn root nào dẫn tới.
-- **Leak trong Java = object vẫn còn đường từ root nhưng app không dùng nữa** (VD nằm trong static `Map`).
+- Java **không đếm tham chiếu**. Nó bắt đầu từ root và **đánh dấu** mọi thứ đi tới được. Phần còn lại bị dọn. Vì vậy hai object trỏ vào nhau (E ↔ F) **không phải leak** nếu không có root nào dẫn tới.
+- **Leak trong Java** là object app không dùng nữa, nhưng vẫn có root dẫn tới. Ví dụ nó nằm trong một `Map` static.
 
-**Ba bước của một số GC:** *Mark* (đánh dấu sống) → *Sweep* (xoá chết) → *Compact* (dồn object sống lại cho liền, chống phân mảnh). Copying GC (như Young) gộp sweep+compact bằng cách **copy object sống sang vùng mới**.
+**Ba bước của một số GC:** *Mark* đánh dấu object sống, *Sweep* quét object chết, *Compact* dồn object sống lại cho hết lỗ hổng. Ở Young, GC làm hai bước cuối cùng lúc: nó **chép object sống sang vùng mới**.
 
 ### 2.8 Mở rộng: 4 loại reference
 
 | Loại | Bị GC khi nào | Dùng cho |
 | --- | --- | --- |
-| **Strong** (`A a = new A()`) | Không bao giờ nếu còn tham chiếu | Mặc định |
-| **Soft** | Chỉ khi **sắp thiếu RAM** | Cache nhạy bộ nhớ |
-| **Weak** | **Lần GC kế tiếp** nếu không còn strong ref | `WeakHashMap`, tránh leak listener |
-| **Phantom** | Không giữ object lại; được đưa vào `ReferenceQueue` khi object không còn với tới được (để làm cleanup) | Cleaner, giải phóng tài nguyên native |
+| **Strong** (`A a = new A()`) | Không bao giờ, chừng nào còn thứ trỏ tới | Loại bình thường |
+| **Soft** | Chỉ khi **RAM sắp hết** | Cache được phép co lại |
+| **Weak** | Ở **lần GC kế tiếp**, nếu không có gì giữ chặt | `WeakHashMap`, listener không bị leak |
+| **Phantom** | Không giữ object sống. Khi không còn ai tới được object, tham chiếu này vào `ReferenceQueue` để bạn dọn dẹp | Trả lại native memory (Cleaner) |
 
 ### 2.9 Mở rộng: đọc nhanh một dòng GC log (G1)
 
@@ -222,7 +222,7 @@ GC Roots (điểm xuất phát)             Heap
                             └ số thứ tự lần GC
 ```
 
-- Mức dùng **sau GC** cứ tăng qua các lần → nghi **leak**. Pause dài bất thường → xem lại IHOP/`MaxGCPauseMillis`, hoặc cân nhắc ZGC.
+- Bộ nhớ dùng **sau GC** lần nào cũng cao hơn? Nghi **leak**. App dừng lâu hơn hẳn bình thường? Xem lại IHOP và `MaxGCPauseMillis`, hoặc nghĩ tới ZGC.
 
 ### 2.10 📊 Sơ đồ chọn GC
 
@@ -237,13 +237,13 @@ Cần pause cực thấp (<1ms) hoặc heap rất lớn?
 
 ### 2.11 Cập nhật và mở rộng
 
-**Shenandoah** là GC pause thấp thứ hai bên cạnh ZGC. Bản **generational** của nó là tính năng chính thức từ Java 25 (JEP 521). Một số bản dựng, trong đó có Oracle JDK, không kèm Shenandoah.
+**Shenandoah** là GC thứ hai có thời gian dừng rất ngắn, bên cạnh ZGC. Bản **generational** của nó chính thức từ Java 25 (JEP 521). Một số bản JDK, như Oracle JDK, không có Shenandoah.
 
-**G1 là mặc định ở mọi môi trường từ Java 27** (JEP 523). Trước đó, container 1 CPU hoặc dưới 1792 MB RAM âm thầm dùng Serial GC. Muốn biết chắc đang chạy GC nào:
+**Từ Java 27, G1 là mặc định ở mọi nơi** (JEP 523). Trước đó, container có 1 CPU hoặc dưới 1792 MB RAM dùng Serial GC mà không báo gì. Muốn biết chắc GC nào đang chạy:
 
 ```bash
 java -XX:+PrintFlagsFinal -version | grep -E "Use(Serial|Parallel|G1|Z)GC"
 jcmd <pid> VM.flags
 ```
 
-**Object lên Old có thể sớm hơn 15 lần GC.** 15 là trần của `MaxTenuringThreshold`. JVM tự hạ ngưỡng khi Survivor đầy, và nếu Survivor không đủ chỗ thì object được đẩy thẳng lên Old (premature promotion).
+**Object có thể vào Old trước khi qua 15 lần GC.** 15 là mức cao nhất của `MaxTenuringThreshold`. Khi Survivor đầy dần, JVM tự hạ con số này. Khi Survivor hết chỗ, object đi thẳng vào Old (premature promotion).

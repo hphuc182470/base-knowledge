@@ -1,11 +1,11 @@
 ---
 number: 47
 title: "News feed"
-core: "Làm việc lúc có người đăng hay lúc có người đọc? Hệ thống thật thường làm cả hai, tuỳ tác giả có bao nhiêu người theo dõi."
+core: "Làm việc lúc có người đăng bài, hay lúc có người đọc? Hệ thống thật làm cả hai. Tuỳ tác giả có bao nhiêu người theo dõi."
 ideas:
-- "**Fan-out khi ghi**: đọc nhanh, tốn kém với tác giả đông người theo dõi."
-- "**Fan-out khi đọc**: đăng rẻ, đọc chậm."
-- "Kết hợp: đẩy trước cho người thường, kéo khi đọc với người nổi tiếng, rồi trộn lại lúc đọc."
+- "**Push (fan-out on write)**: bỏ bài vào feed của từng người theo dõi. Đọc rất nhanh. Nhưng tốn kém khi tác giả có nhiều người theo dõi."
+- "**Pull (fan-out on read)**: lưu bài một lần. Đăng thì rẻ, đọc thì chậm."
+- "Làm cả hai: push cho người thường, pull cho người nổi tiếng, rồi ghép lại khi có người đọc."
 - "Feed chỉ lưu **id bài viết**. Nội dung tải sau, nên sửa và xoá bài tự nhiên đúng."
 quiz:
 - q: "Fan-out khi ghi gặp chuyện gì với tác giả 50 triệu người theo dõi?"

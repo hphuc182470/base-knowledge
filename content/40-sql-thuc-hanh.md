@@ -1,17 +1,17 @@
 ---
 number: 40
 title: "SQL thực hành"
-core: "Phần lớn câu hỏi SQL khi phỏng vấn rơi vào năm dạng: top N mỗi nhóm, tổng cộng dồn, tìm cái không có, xoá trùng và đi theo cây."
+core: "Gần như câu SQL phỏng vấn nào cũng thuộc năm dạng: top N mỗi nhóm, tổng cộng dồn, tìm cái bị thiếu, bỏ trùng, và đi theo cây."
 ideas:
-- "`ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` giải được mọi câu \"mới nhất / top N của mỗi nhóm\"."
-- "`NOT IN` mà trong danh sách có `NULL` thì không trả về dòng nào. Dùng `NOT EXISTS`."
-- "Đọc `EXPLAIN` thì so số dòng **ước lượng** với số dòng **thật** trước tiên."
-- "Đổi schema đang chạy theo ba bước: mở rộng, chuyển dữ liệu, thu gọn."
+- "Câu hỏi \"cái mới nhất của mỗi nhóm\" hay \"top N mỗi nhóm\"? Dùng `ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)`."
+- "Trong danh sách có một `NULL` thì `NOT IN` không tìm ra gì. Dùng `NOT EXISTS`."
+- "Trong `EXPLAIN`, trước hết so số dòng DB **dự đoán** với số dòng **thật**."
+- "Sửa bảng đang có người dùng theo ba bước: thêm cái mới, chuyển sang, bỏ cái cũ (expand, migrate, contract)."
 quiz:
 - q: "Lấy đơn hàng mới nhất của mỗi khách như thế nào?"
   a: "Đánh số đơn trong từng khách bằng `ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC)` rồi giữ số 1. Cột sắp xếp thứ hai giúp kết quả ổn định khi hai đơn trùng giờ."
 - q: "Vì sao `NOT IN (subquery)` có thể không trả về dòng nào?"
-  a: "Nếu subquery có một `NULL` thì `x <> NULL` là không xác định, nên cả điều kiện không bao giờ đúng. `NOT EXISTS` không bị lỗi này."
+  a: "Nếu subquery trả về một `NULL`, SQL không biết `x <> NULL` đúng hay sai. Nên điều kiện không bao giờ đúng, và bạn không nhận được dòng nào. `NOT EXISTS` không bị vậy."
 - q: "Đổi tên một cột mà không dừng hệ thống thì làm sao?"
   a: "Thêm cột mới, ghi cả hai cột, chép dữ liệu cũ theo lô, chuyển sang đọc cột mới, rồi bản phát hành sau mới xoá cột cũ. Trong lúc deploy, bản cũ và bản mới chạy cùng lúc nên bước nào cũng phải hợp với cả hai."
 - q: "Trong PostgreSQL, tiền và thời điểm nên dùng kiểu gì?"
@@ -87,7 +87,7 @@ WHERE customer_id = 1
 ORDER BY created_at;
 ```
 
-⚠️ Khi window có `ORDER BY`, khung mặc định kết thúc ở **dòng hiện tại**, không phải cuối nhóm. Vì thế `LAST_VALUE(...)` trả về giá trị của dòng hiện tại chứ không phải dòng cuối. Hãy sắp xếp ngược lại rồi dùng `FIRST_VALUE`, hoặc ghi rõ `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
+⚠️ Viết `ORDER BY` trong window thì nó chỉ nhìn từ đầu tới **dòng hiện tại**, không tới cuối nhóm. Nên `LAST_VALUE(...)` cho ra chính dòng hiện tại. Hãy sắp xếp ngược lại rồi dùng `FIRST_VALUE`, hoặc viết `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
 
 ### 40.4 Tìm cái không có
 
@@ -177,10 +177,10 @@ Limit  (cost=0.43..12.20 rows=20) (actual time=0.05..0.11 rows=20 loops=1)
 
 Dùng `EXPLAIN (ANALYZE, BUFFERS)`. ⚠️ `ANALYZE` chạy câu lệnh thật: với `UPDATE` thì bọc trong `BEGIN … ROLLBACK`.
 
-1. **Số dòng ước lượng lệch xa số thật?** Thống kê đã cũ hoặc các cột liên quan nhau. Chạy `ANALYZE`, cân nhắc `CREATE STATISTICS`.
+1. **DB dự đoán số dòng lệch xa thực tế?** Thống kê đã cũ, hoặc hai cột đi liền với nhau mà DB không biết. Chạy `ANALYZE`, và cân nhắc `CREATE STATISTICS`.
 2. **`Rows Removed by Filter` lớn?** Index tìm ra quá nhiều dòng thừa. Thêm cột đang lọc vào index.
-3. **`Nested Loop` có `loops` rất lớn?** Thời gian hiển thị là **của mỗi vòng**: phải nhân lên. Thường do ước lượng sai.
-4. **`Sort Method: external merge Disk`?** Sắp xếp không vừa `work_mem`. Index đúng thứ tự sẽ bỏ được bước sắp xếp.
+3. **`Nested Loop` có rất nhiều `loops`?** Thời gian bạn thấy là của **một vòng**, nên phải nhân lên. Thường là do dự đoán sai.
+4. **`Sort Method: external merge Disk`?** Không đủ bộ nhớ (`work_mem`) nên nó sắp xếp trên đĩa. Có index đúng thứ tự thì khỏi phải sắp xếp.
 
 ### 40.9 Vì sao index không được dùng?
 
@@ -203,11 +203,11 @@ Dùng `EXPLAIN (ANALYZE, BUFFERS)`. ⚠️ `ANALYZE` chạy câu lệnh thật: 
 | Trạng thái | `text` + `CHECK`, hoặc bảng tra cứu | con số không ai hiểu |
 | Thuộc tính linh hoạt | `jsonb` | `jsonb` cho cột ngày nào cũng lọc |
 
-💡 `timestamptz` **không** lưu múi giờ. Nó đổi về UTC và hiển thị theo múi giờ của phiên làm việc. Cần nhớ "9 giờ sáng ở Tokyo" cho một sự kiện sắp tới thì lưu thêm tên múi giờ ở cột riêng.
+💡 `timestamptz` **không** lưu múi giờ. Nó lưu thời điểm theo UTC và hiện theo múi giờ của bạn. Cần "9:00 ở Tokyo" cho một ngày trong tương lai? Hãy lưu tên múi giờ ở một cột khác.
 
 ### 40.11 Đổi schema khi hệ thống đang chạy
 
-Lúc rolling deploy, code cũ và code mới chạy **cùng lúc**. Migration nào cũng phải hợp với cả hai.
+Khi rolling deploy, code cũ và code mới chạy **cùng lúc**. Lần sửa bảng nào cũng phải chạy được với cả hai.
 
 ```
 Đổi tên  phone  →  phone_number
@@ -217,7 +217,7 @@ Lúc rolling deploy, code cũ và code mới chạy **cùng lúc**. Migration n�
  bản 3  THU GỌN   code bỏ hẳn phone; sau đó mới xoá cột
 ```
 
-- `ALTER TABLE` cần một khoá mạnh. Lệnh nhanh vẫn phải **chờ** sau một query dài, và mọi query đến sau lại chờ nó. Đặt `lock_timeout` (ví dụ 2 giây) rồi thử lại.
+- `ALTER TABLE` cần khoá mạnh. Lệnh nhanh tới đâu cũng phải **chờ** sau một query dài, rồi mọi query mới lại chờ sau nó. Đặt `lock_timeout` (ví dụ 2 giây) rồi thử lại.
 - Từ PostgreSQL 11, thêm cột có default là **hằng số** thì xong ngay. Default thay đổi theo từng dòng như `random()` sẽ ghi lại cả bảng.
 - Thêm ràng buộc theo hai bước để phần kiểm tra chậm không chặn việc ghi:
 
@@ -230,10 +230,10 @@ ALTER TABLE orders VALIDATE CONSTRAINT total_positive;
 
 ### 40.12 VACUUM và transaction kéo dài
 
-`UPDATE` trong PostgreSQL ghi một phiên bản mới và để lại bản cũ (12.8). **Autovacuum** dọn chỗ đó để dùng lại. Nó không dọn được phiên bản mà một transaction đang mở còn có thể cần.
+Khi bạn `UPDATE` một dòng, PostgreSQL ghi phiên bản mới và để phiên bản cũ lại đó (12.8). **Autovacuum** dọn các bản cũ. Nhưng nó không được dọn thứ mà một transaction đang mở còn có thể cần.
 
 - Một transaction mở quên hàng giờ làm **mọi** bảng bận rộn phình ra. Đặt `idle_in_transaction_session_timeout` và tìm transaction cũ trong `pg_stat_activity`.
 - `VACUUM` thường cho bảng dùng lại chỗ trống, nhưng bình thường không thu nhỏ file. `VACUUM FULL` thì có, và chặn cả đọc lẫn ghi trong lúc chạy.
 - Vacuum còn cập nhật visibility map, thứ mà index-only scan cần (12.16).
 
-🎤 **"Một query tự nhiên chậm sau một đêm, bạn làm gì?"** "Em tìm nó trong `pg_stat_statements`, chạy `EXPLAIN (ANALYZE, BUFFERS)` rồi so số dòng ước lượng với số thật. Sau đó em hỏi cái gì vừa đổi: lượng dữ liệu, thống kê, một lần deploy, thiếu index, hay khoá và transaction kéo dài. Em sửa nguyên nhân trên bản sao dữ liệu trước, rồi so plan trước và sau."
+🎤 **"Một query tự nhiên chậm từ tối qua. Bạn làm gì?"** "Tôi tìm nó trong `pg_stat_statements` rồi chạy `EXPLAIN (ANALYZE, BUFFERS)`. Tôi so số dòng dự đoán với số dòng thật. Rồi tôi hỏi: cái gì đã thay đổi? Dữ liệu nhiều hơn, thống kê cũ, một lần deploy, thiếu index, hay một transaction dài đang giữ khoá? Tôi thử cách chữa trên bản sao dữ liệu trước, rồi so trước và sau."

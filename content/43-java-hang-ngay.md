@@ -1,15 +1,15 @@
 ---
 number: 43
 title: "Java hằng ngày: tiền, thời gian, stream, file"
-core: "Những chuyện nhỏ gây nhiều lỗi production: làm tròn tiền, lẫn múi giờ, và đọc cả file vào bộ nhớ."
+core: "Chuyện nhỏ gây ra nhiều bug trên production: làm tròn tiền, lẫn múi giờ, đọc cả file vào bộ nhớ."
 ideas:
 - "Tạo `BigDecimal` từ **chuỗi**, so sánh bằng `compareTo`, và luôn nói rõ cách làm tròn."
-- "Thời điểm lưu bằng `Instant`, ngày trên lịch lưu bằng `LocalDate`, lịch hẹn sắp tới thì lưu kèm múi giờ."
-- "`Collectors.toMap` ném lỗi khi trùng key, trừ khi bạn đưa hàm gộp."
-- "Sealed interface cùng record giúp compiler kiểm tra bạn đã xử lý đủ mọi trường hợp."
+- "Việc đã xảy ra lúc nào: `Instant`. Một ngày trên lịch: `LocalDate`. Cuộc hẹn trong tương lai: giờ địa phương kèm múi giờ."
+- "`Collectors.toMap` báo lỗi khi một key xuất hiện hai lần, trừ khi bạn nói phải làm gì với hai giá trị."
+- "Với sealed interface và record, trình biên dịch kiểm tra bạn có quên trường hợp nào không."
 quiz:
 - q: "Vì sao `new BigDecimal(0.1)` là sai?"
-  a: "`0.1` là `double`, bản thân nó đã không chính xác, nên kết quả có một đuôi số rất dài. Dùng `new BigDecimal(\"0.1\")` hoặc `BigDecimal.valueOf(0.1)`."
+  a: "`0.1` là `double`, mà double không giữ được đúng 0.1. Nên bạn nhận một đuôi số rất dài. Hãy viết `new BigDecimal(\"0.1\")` hoặc `BigDecimal.valueOf(0.1)`."
 - q: "Vì sao `new BigDecimal(\"2.0\").equals(new BigDecimal(\"2.00\"))` trả về false?"
   a: "`equals` so cả scale (số chữ số thập phân). `compareTo` chỉ so giá trị và trả về 0."
 - q: "Dùng `Instant`, `LocalDateTime` hay `ZonedDateTime`?"
@@ -43,7 +43,7 @@ BigDecimal rest  = price.subtract(each.multiply(new BigDecimal("3")));        //
 - `divide` mà không ghi cách làm tròn sẽ ném `ArithmeticException` khi phép chia không dứt (100000 / 3).
 - So sánh bằng `compareTo`: `2.0` và `2.00` bằng nhau về giá trị nhưng `equals` nói khác. Điều này cũng ảnh hưởng khi làm key trong `HashMap`.
 - **Chia nhỏ** một số tiền: làm tròn xuống, rồi phân phát phần dư. Các phần cộng lại phải đúng bằng số ban đầu.
-- `RoundingMode.HALF_EVEN` (làm tròn kiểu ngân hàng) tránh việc tổng bị đẩy dần lên qua nhiều giao dịch. Dùng cách nào là luật nghiệp vụ: phải hỏi.
+- `RoundingMode.HALF_EVEN` (làm tròn kiểu ngân hàng) làm tròn lên và xuống ngang nhau, nên tổng nhiều giao dịch vẫn đúng. Dùng kiểu nào là luật nghiệp vụ: hãy hỏi.
 - Gói số tiền và loại tiền vào một kiểu: `record Money(BigDecimal amount, Currency currency)`. VND không có số lẻ, USD có 2, KWD có 3: `Currency.getDefaultFractionDigits()` biết điều này.
 
 ### 43.2 Số nguyên: tràn số và cache của Integer
@@ -152,7 +152,7 @@ static String next(PaymentResult r) {
 }
 ```
 
-Ở đây không có `default`. Ai đó thêm kết quả thứ tư thì `switch` này **không biên dịch được nữa**, và compiler chỉ ra mọi chỗ cần sửa. Cách này tốt hơn một `enum` kèm mấy field lúc có lúc `null`.
+Không có `default`. Ai đó thêm kết quả thứ tư thì `switch` này **không biên dịch được nữa**, và trình biên dịch chỉ ra mọi chỗ phải sửa. Với `enum` kèm các field lúc có lúc `null`, bạn chỉ phát hiện ra khi đã lên production.
 
 ### 43.8 Annotation và reflection
 
@@ -170,6 +170,6 @@ static String auditName() throws Exception {
 }
 ```
 
-⚠️ Thiếu `RetentionPolicy.RUNTIME` thì lúc chạy không thấy annotation và `getAnnotation` trả về `null`. Reflection còn làm compiler không bắt được lỗi, và native image của GraalVM phải được khai báo trước. Framework cần nó; code nghiệp vụ thì hiếm khi.
+⚠️ Không có `RetentionPolicy.RUNTIME` thì lúc app chạy annotation đã mất, và `getAnnotation` trả về `null`. Reflection còn che lỗi khỏi trình biên dịch, và native image của GraalVM phải được khai báo trước. Framework cần reflection. Code nghiệp vụ gần như không bao giờ cần.
 
 🎤 **"Bạn lưu tiền thế nào?"** "Trong Java là `BigDecimal`, trong database là `numeric`, luôn đi kèm loại tiền. Em tạo từ chuỗi, chỉ làm tròn ở những điểm đã định với cách làm tròn ghi rõ, và khi chia tiền thì đảm bảo các phần cộng lại đúng bằng số gốc. Không bao giờ dùng `double`."

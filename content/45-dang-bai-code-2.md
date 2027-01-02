@@ -1,11 +1,11 @@
 ---
 number: 45
 title: "Dạng bài code 2: danh sách, cây, đồ thị, DP"
-core: "Cây và đồ thị là BFS hoặc DFS. Quy hoạch động là đệ quy có ghi nhớ đáp án."
+core: "Cây và đồ thị: đi rộng (BFS) hoặc đi sâu (DFS). Quy hoạch động: giải bài nhỏ một lần rồi nhớ kết quả."
 ideas:
 - "**BFS** (dùng queue) tìm đường ngắn nhất khi mọi bước có giá như nhau. **DFS** đi hết mọi ngả."
 - "\"A phải xong trước B\" là **topological sort**."
-- "DP cần ba thứ: trạng thái, quy tắc nối các trạng thái, và giá trị ban đầu."
+- "Quy hoạch động cần ba thứ: lưu cái gì, một đáp án suy ra từ đáp án nhỏ hơn thế nào, và bắt đầu từ đâu."
 - "LRU cache là hash map cộng danh sách liên kết đôi, cả hai thao tác đều O(1)."
 quiz:
 - q: "Tìm ít bước nhất trong mê cung thì dùng BFS hay DFS?"
@@ -13,7 +13,7 @@ quiz:
 - q: "Phát hiện vòng lặp trong linked list với bộ nhớ O(1) thế nào?"
   a: "Hai con trỏ, một đi 1 bước, một đi 2 bước. Chúng gặp nhau là có vòng; con nhanh đi tới cuối là không có."
 - q: "Làm sao biết một bài là quy hoạch động?"
-  a: "Đề hỏi giá trị tốt nhất hoặc số cách, và cách đệ quy thông thường giải đi giải lại cùng một bài toán nhỏ."
+  a: "Bài hỏi giá trị tốt nhất hoặc có bao nhiêu cách, và cách đệ quy đơn giản cứ giải đi giải lại cùng một bài nhỏ."
 - q: "Vì sao LRU cache cần cả map lẫn danh sách liên kết?"
   a: "Map tìm phần tử trong O(1). Danh sách liên kết đôi giữ thứ tự sử dụng và chuyển chỗ hay xoá phần tử trong O(1)."
 sources:

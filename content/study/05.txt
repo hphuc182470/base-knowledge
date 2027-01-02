@@ -16,7 +16,7 @@ end
 [ Inside a HashMap: how put("An", 7) finds its place ~ Bên trong HashMap: put("An", 7) tìm chỗ thế nào {b}
 key:"An" ->(hashCode) hash:A number / mixed ~ Một con số / đã trộn ->(& (size - 1)) pin:Bucket 3 / O(1) jump ~ nhảy thẳng O(1) {y}
 cells: 16 buckets ~ 16 bucket | 0 | 1 | 2 | 3: An → Bo {y} | 4 | 5 | … | 15
-note Two keys in one bucket form a chain. A chain of 8 or more becomes a tree (when the table has at least 64 buckets). More than 75% full: the table doubles. ~ Hai key cùng bucket thì nối thành chuỗi. Chuỗi từ 8 phần tử thành cây (khi bảng có ít nhất 64 bucket). Đầy quá 75% thì bảng gấp đôi.
+note Two keys in one bucket form a chain. A chain longer than 8 becomes a tree (when the table has at least 64 buckets). More than 75% full: the table doubles. ~ Hai key cùng bucket thì nối thành chuỗi. Chuỗi dài hơn 8 thành cây (khi bảng có ít nhất 64 bucket). Đầy quá 75% thì bảng gấp đôi.
 ]
 cols
 [ Many threads? ~ Nhiều thread? {g}
@@ -47,7 +47,7 @@ hashCode finds the corridor, equals finds the door. ~ hashCode tìm ra dãy, equ
 5.6 Vector locks every method and is still not safe for check-then-act. ~ Vector khoá mọi method mà vẫn không an toàn khi kiểm tra rồi mới làm.
 5.7 Map is not a Collection; it stands on its own. ~ Map không phải Collection; nó đứng riêng.
 5.8 ArrayList is one block of memory, so the CPU reads it fast. ~ ArrayList là một khối bộ nhớ liền, nên CPU đọc rất nhanh.
-5.9 A chain that grows to 8 becomes a tree; 75% full means the table doubles. ~ Chuỗi dài tới 8 thì thành cây; đầy 75% thì bảng gấp đôi.
+5.9 A chain longer than 8 becomes a tree; 75% full means the table doubles. ~ Chuỗi dài hơn 8 thì thành cây; đầy 75% thì bảng gấp đôi.
 5.10 Empty bucket: CAS. Used bucket: a short lock on its first node. ~ Bucket trống: CAS. Bucket đã có: khoá ngắn ở node đầu.
 5.11 Hash is O(1), tree is O(log n), walking a list is O(n). ~ Hash là O(1), cây là O(log n), đi dọc danh sách là O(n).
 5.12 PriorityQueue always gives the smallest first, but it is not fully sorted. ~ PriorityQueue luôn đưa phần tử nhỏ nhất trước, nhưng bên trong không xếp hết.

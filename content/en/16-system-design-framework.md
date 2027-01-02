@@ -1,19 +1,19 @@
 ---
 number: 16
 title: "A framework for system design interviews"
-core: "A system design interview grades how you make decisions, not how many boxes you draw. Every choice needs its reason and its price."
+core: "In a system design interview, people look at how you decide, not at how many boxes you draw. For every choice, say why, and say what it costs."
 ideas:
-- "Follow the order: **requirements → estimates → API → data → high level → deep dive**."
-- "**Settle the requirements before drawing.** Estimates only need the right order of magnitude to tell whether you need a cache or shards."
-- "Find the **invariant**, the thing that must never go wrong (no seat sold twice, no double charge), and design around it."
-- "Start with the **simplest version that works**, and add components only when the numbers demand it."
+- "Go in this order: **what is needed, how much, the API, the data, the big picture, the hard part**."
+- "**Ask before you draw.** Your numbers can be rough. They only have to tell you if you need a cache or shards."
+- "Find the one thing that **must never happen** (a seat sold twice, a card charged twice). Build everything around it."
+- "Start with the **simplest thing that works**. Add a part only when a number says you need it."
 quiz:
 - q: "How many QPS is 10 million requests a day?"
-  a: "10,000,000 / 86,400 ≈ 115 QPS on average. Peak is usually 3 to 10 times that."
+  a: "10,000,000 / 86,400 ≈ 115 QPS on average. At the busiest hour it is usually 3 to 10 times more."
 - q: "The interviewer asks something you do not know. What do you do?"
-  a: "Say which part you are unsure of, reason from principles you do know, and explain how you would verify it. Do not make things up."
+  a: "Say honestly which part you do not know. Think aloud, starting from what you do know. Say how you would check it. Never make something up."
 - q: "When should you add a cache to the design?"
-  a: "When reads exceed what the DB can handle or latency misses the requirement, and the data may be slightly old."
+  a: "When the DB cannot handle all the reads, or it answers too slowly, and the data may be a little old."
 sources:
 - title: 'Google SRE Book: Service Level Objectives'
   url: https://sre.google/sre-book/service-level-objectives/
@@ -21,60 +21,60 @@ sources:
   url: https://aws.amazon.com/builders-library/
 ---
 
-### 16.1 What is being assessed
+### 16.1 What they look at
 
-Interviewers do not only grade "the right answer"; they grade **how you think**. Specifically, they want to see you:
+There is no single right answer. They want to see **how you think**. They want to see that you can:
 
-- Design a solution that **works**.
-- **Break** a big problem into smaller ones that are easy to solve.
-- **Model the domain** (identify entities and relationships).
-- **Map the high level onto components/services**.
-- Propose **several options** (not just 1).
-- **Fix design flaws** when the interviewer points them out (open to feedback, not defensive).
+- find a solution that **works**;
+- **cut** a big problem into small, easy ones;
+- name the **things** in the problem and how they belong together;
+- turn the big picture into **parts and services**;
+- show **more than one way**;
+- **repair your design** when they find a weak point, without getting defensive.
 
-They assess the **process** (approach, communication, brainstorming, handling disagreement); **an open ending still counts**.
-Many companies want to hear **plenty about the high level**, the **API for each use case**, and then a **DB designed from the API**.
+They look at the **way you work**: how you start, how you talk, what you do when you disagree. **You do not have to finish everything.**
+Many companies want to hear a lot about the **big picture**, then the **API for each use case**, and then the **tables that this API needs**.
 
 ### 16.2 The steps (45–50 minutes)
 
 | # | Step | Time | What to do |
 | - | --- | --- | --- |
-| 1 | **Clarify** | 5–7' | Ask about functional + non-functional needs; **summarise** to confirm you understood |
-| 2 | **Estimate** | 3–5' | QPS, storage, read:write ratio → **these decide the architecture** |
-| 3 | **Derive problems from the numbers** |  | Combine "problem" + "traffic analysis": **every later solution must come from a number/problem already stated** |
+| 1 | **Ask** | 5–7' | What must it do? How fast, how safe, how big? Then **say it back in your own words** |
+| 2 | **Count** | 3–5' | QPS, storage, reads compared with writes. **These numbers decide the design** |
+| 3 | **What is the problem?** |  | Look at your numbers and say what will hurt. **Every later choice must answer one of these problems** |
 | 4 | **API** | 8–10' | List the endpoints for each use case |
-| 5 | **DB schema derived from the API** | 5–7' | ⚠️ Do not swap 4 ↔ 5 |
+| 5 | **Tables that fit the API** | 5–7' | ⚠️ First the API, then the tables. Not the other way round |
 | 6 | **High-level diagram** | 3–5' | Box & arrow |
-| 7 | **Bad → Good** | 10–12' | Present a **bad** solution yourself, analyse it, then **fix it** (shows "several options" + "fix flaws" without waiting to be told) |
+| 7 | **Bad, then good** | 10–12' | Show a **weak** solution yourself, say what is wrong with it, and **make it better**. This shows several ways without being asked |
 | 8 | **Deep dive** into 1–2 hard parts | 8–10' | Race conditions, Redis… |
 
-- A **detailed step-by-step flow** belongs only in the deep dive or when asked for; speak naturally, **do not read out a table**; draw a **sequence diagram** if you have a tool.
-- ✅ **Watch the clock:** do not let infrastructure eat the time for API/DB. Midway, **actively ask** the interviewer which part to go deeper into.
+- Explain **every small step** only in the hard part, or when they ask. Talk normally, **do not read a table aloud**. If you have a tool, draw a **sequence diagram**.
+- ✅ **Watch the clock.** Do not spend all your time on servers and forget the API and the tables. In the middle, **ask them** which part they want to see in detail.
 
-🧪 **Example of steps 2→3 (from numbers to decisions):** "10M searches/day ≈ 115 QPS on average, peak ×10 ≈ 1.2k QPS; bookings are only ≈ 1–2 write QPS. The read:write ratio is ~**100:1** → so I **separate the Search path from the Booking path**, and Search uses ES."
+🧪 **From numbers to a decision (steps 2→3):** "10M searches a day is about 115 QPS, and at the busiest hour ×10, about 1.2k. Bookings are only 1–2 writes a second. So people read **100 times** more than they write. So I **separate Search from Booking**, and Search gets Elasticsearch (ES)."
 
-### 16.3 A bad → good chain (example)
+### 16.3 From bad to good (an example)
 
-1. **Bad:** reads & writes on **the same Postgres cluster** → they **compete for CPU, RAM, I/O and connections** and choke at peak. (Not for locks: thanks to MVCC, writes do not block a plain `SELECT`.)
-2. **Split into Aurora writer/reader:** reads get their own CPU, RAM and connections. Downsides: the reader lags slightly behind (**replica lag**); the reader still has a **limited connection pool**, and SQL is not strong at **complex search**.
-3. **Debezium → Kafka → Consumer → Elasticsearch:** fully separate from Postgres, with **fast, flexible** queries/filters; in exchange you run one more system and results are **near real time**.
-4. **Race conditions → add Redis.**
-   🎤 Say it precisely: *"If every request went straight to the DB, even with locks, heavy load would pile up on the connection pool/CPU. Redis is an atomic buffer in front; the DB lock remains the final source of truth."*
-   → Redis and the DB lock **complement each other; neither replaces the other**.
+1. **Bad:** everybody reads and writes on **one Postgres**. They **fight for CPU, RAM, disk and connections**, and at the busiest hour it is too much. (They do not fight for locks: a write does not stop a normal `SELECT`, thanks to MVCC.)
+2. **Better: Aurora with a writer and readers.** Reading gets its own machine. But a reader is a little behind (**replica lag**), it still has **few connections**, and SQL is not good at **difficult searches**.
+3. **Good: Debezium → Kafka → Consumer → Elasticsearch.** Search is now fully separate, **fast and flexible**. The price: one more system, and the results are **a moment late**.
+4. **Two people want the same seat? Add Redis.**
+   🎤 Say it like this: *"If all requests go straight to the DB, its connections run out, even with good locks. Redis stands in front and decides quickly. The lock in the DB still has the last word."*
+   → **You need both. One does not replace the other.**
 
-### 16.4 Non-functional questions (ask with a purpose)
+### 16.4 Questions you should ask
 
-Each question should lead to **a design decision**:
+Ask only if the answer **changes your design**:
 
 | Topic | How to ask | The decision it leads to |
 | --- | --- | --- |
-| **Scale** | How many users? Any seasonal spikes? | Do we need Redis atomics, or is a pessimistic DB lock enough? |
-| **Consistency** | Must we never double-book, or is controlled overbooking acceptable? | Pessimistic vs Optimistic + buffer |
-| **Latency** | *"Do users need the result immediately, or within a few seconds?"* | Sync vs async, cache |
-| **Availability** | *"Would 5–10' of downtime at rush hour cost revenue?"* | Level of redundancy, failover |
-| **Retention / compliance** | How long must it be kept? | Cleaning up the idempotency table, the ledger |
+| **Size** | How many users? Are there very busy days? | Do I need Redis, or is a lock in the DB enough? |
+| **Correct** | Must a double booking never happen, or may we sell a little too much? | Pessimistic, or optimistic with a buffer |
+| **Speed** | *"Must the user see the result at once, or after a few seconds?"* | Wait for the answer or not, cache |
+| **Always on** | *"If it is down for 5–10' at rush hour, do we lose money?"* | How many spare machines |
+| **Keeping data** | How long must we keep it? | When to delete old keys, the ledger |
 
-✅ If the interviewer's **answer is vague**: **state a concrete assumption yourself** + say you will adjust if it is wrong, then **move on** (do not stand still).
+✅ The answer is **not clear**? **Say what you will assume**, say that you can change it, and **go on**. Do not get stuck.
 
 ### 16.5 📊 How to spend 45–50 minutes
 
@@ -105,7 +105,7 @@ min   0         7       10        18        28       33         38          50
                        └ very uneven load ────────────────────────────────────────▶ cache + sharding + CDN
 ```
 
-### 16.7 Going further: "back-of-envelope" numbers to memorise
+### 16.7 Going further: numbers to know by heart
 
 | Quantity | Value |
 | --- | --- |
@@ -144,13 +144,13 @@ min   0         7       10        18        28       33         38          50
 
 ### 16.9 A quick answer template for a new system design question
 
-1. **Repeat the question** + ask 3–5 clarifying ones (scale, consistency, latency, availability).
-2. **Estimate** (QPS, storage) → state the **architectural conclusion from the numbers**.
+1. **Say the question again** and ask 3–5 things (how big, how correct, how fast, always on?).
+2. **Count** (QPS, storage) and say **what these numbers mean for the design**.
 3. **API** → **DB** (tables, primary keys, indexes, constraints).
-4. **Overview diagram** (client → gateway → service → DB/cache/queue).
-5. **The hard part** (races, scale, consistency) → present **bad → good**.
-6. **Fault tolerance** (what happens when X is down), **idempotency**, **observability** (logs/metrics/traces).
-7. **Summarise the trade-offs** + ask: *"Which part would you like me to go deeper into?"*
+4. **The big picture** (client → gateway → service → DB/cache/queue).
+5. **The hard part** (races, size, correctness). Show **bad, then good**.
+6. **What if X is down?** What if a request comes twice (**idempotency**)? How do you **see** problems (logs, metrics, traces)?
+7. **Say what your design is good at and what it costs.** Then ask: *"Which part would you like to see in more detail?"*
 
 ### 16.10 Updates and further notes
 
@@ -163,4 +163,4 @@ min   0         7       10        18        28       33         38          50
 | 1 billion requests/day | about **12,000 QPS** |
 | 1 KB × 1 million rows | **1 GB** |
 
-**A sentence pattern for trade-offs:** "I choose X because [the agreed requirement]. In exchange we accept [the downside]. If [the condition changes], I would switch to Y."
+**A sentence you can always use:** "I choose X because [what we agreed]. The price is [the weak point]. If [this changes], I would take Y."

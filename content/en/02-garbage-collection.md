@@ -1,21 +1,21 @@
 ---
 number: 2
 title: Garbage Collection (GC)
-core: "The GC keeps whatever is still reachable from the GC Roots and clears the rest; choosing a GC means choosing between throughput, pause time and memory."
+core: "The GC keeps every object it can reach from the GC Roots and clears the rest. When you choose a GC, you choose what matters most: total work done, short pauses, or less memory."
 ideas:
-- "Most objects die young, so the heap is split into **Young** (collected often, cheap) and **Old** (collected rarely, expensive)."
-- "A **memory leak in Java** is an object you no longer need that can still be reached from a GC Root."
-- "**G1** is the balanced choice; **ZGC / Shenandoah** give very short pauses; **Parallel** suits batch work that needs throughput."
-- "Measure with GC logs before touching flags. Most GC problems are really **code that allocates too much**, or a leak."
+- "Most objects die young. So the heap has two parts: **Young** is cleaned often and cheaply, **Old** is cleaned rarely and costs more."
+- "A **memory leak in Java** is an object you do not need any more, but a GC Root can still reach it."
+- "**G1** is good at everything. **ZGC / Shenandoah** stop the app for a very short time. **Parallel** does the most work in total, so it suits batch jobs."
+- "Read the GC log before you change any flag. Most \"GC problems\" are really **code that creates too many objects**, or a leak."
 quiz:
 - q: "What counts as a GC Root?"
-  a: "Local variables on the stacks of live threads, static variables of loaded classes, JNI references, and monitors currently held."
+  a: "Local variables on the stacks of running threads, static variables of loaded classes, JNI references, and locks that are held right now."
 - q: "Why are two objects that reference each other still collected?"
-  a: "Java's GC looks at reachability from the GC Roots; it does not count references. With no path from a root, the whole cycle is garbage."
+  a: "Java does not count references. It starts from the GC Roots and looks at what it can reach. If no root leads to the two objects, both are garbage."
 - q: "Which G1 phases still stop the app?"
-  a: "Evacuation (copying live objects to new regions) in Young and Mixed GCs, plus Initial Mark, Remark and part of Cleanup. Only concurrent marking runs alongside the app."
+  a: "The app stops while G1 copies live objects to new regions (evacuation), in Young and Mixed GCs. It also stops for Initial Mark, Remark and a part of Cleanup. Only concurrent marking runs next to the app."
 - q: "When should you choose ZGC?"
-  a: "When you need pauses under 1ms or have a very large heap, and accept extra CPU and spare memory."
+  a: "When pauses must be under 1ms, or the heap is very big. You pay with more CPU and some spare memory."
 sources:
 - title: HotSpot GC Tuning Guide
   url: https://docs.oracle.com/en/java/javase/25/gctuning/
@@ -36,60 +36,60 @@ Eden → (Minor GC) → Survivor S0/S1 → (old enough) → Old Gen → (Major/F
 **Step by step:**
 
 1. A new object is born in **Eden**.
-2. When Eden is full → **Minor GC**: live objects move to a **Survivor** space; dead ones are removed.
-3. **S0 and S1 alternate** as *From* and *To*: on each Minor GC, survivors are copied from From to To and their **age goes up by 1**.
-4. When the age passes the threshold (**15** by default, set with `-XX:MaxTenuringThreshold`) → the object is **promoted to Old Gen**.
-5. When **Old is full** → **Major / Full GC** (more expensive, less frequent).
+2. When Eden is full, a **Minor GC** runs. Live objects move to a **Survivor** space. Dead objects are gone.
+3. **S0 and S1 take turns** as *From* and *To*. At each Minor GC, the living objects are copied from From to To, and their **age goes up by 1**.
+4. When an object is old enough (**15** by default, `-XX:MaxTenuringThreshold`), it **moves to Old Gen**.
+5. When **Old is full**, a **Major / Full GC** runs. It costs more and happens less often.
 
-💡 **The underlying idea (generational hypothesis):** "most objects die very young". An HTTP request, for instance, creates thousands of temporary objects and drops them all when it ends. So cleaning only Young, often and cheaply, beats cleaning the whole heap.
+💡 **The idea behind it:** "most objects die very young" (the generational hypothesis). One HTTP request creates thousands of small objects and throws them all away at the end. So it is cheaper to clean only Young, and do it often, than to clean the whole heap.
 
 🧪 **Concrete examples:**
 
-- A request creates a `List<Dto>` of 1000 elements → the request ends and the **whole list dies in Eden** → the Minor GC clears it very cheaply.
-- A `Map` cache holds data long term → survives many Minor GCs → moves to **Old**.
+- A request creates a `List<Dto>` with 1000 elements. The request ends and **the whole list dies in Eden**. The Minor GC clears it almost for free.
+- A `Map` used as a cache lives for a long time. It survives many Minor GCs and moves to **Old**.
 
 **Telling them apart:**
 
-- **Minor GC:** cleans only Young; frequent; fast.
-- **Major/Full GC:** cleans Old (Full = the whole heap); less frequent but costlier, and prone to long pauses.
-- G1 has **Mixed GC** (cleans Young + some Old regions), so the Minor/Major line is blurrier.
+- **Minor GC:** cleans only Young. Often, and fast.
+- **Major/Full GC:** cleans Old (Full means the whole heap). Not often, but it costs more and can stop the app for a long time.
+- G1 also has a **Mixed GC**. It cleans Young and some Old regions together, so the line between Minor and Major is less clear.
 
 ### 2.2 Types of GC
 
-| GC | Characteristics | Use when |
+| GC | What it is like | Use it when |
 | --- | --- | --- |
-| **Serial** (`-XX:+UseSerialGC`) | 1 thread, **stop-the-world** (pauses the app while cleaning). Before JDK 27, the JVM **picked Serial by itself** on a machine/container with only 1 CPU or under 1792 MB of RAM | Small apps, single-core machines |
-| **Parallel** (`UseParallelGC`, default in Java 8) | Several cleaning threads, still stop-the-world, favours **throughput** (total work per second) | Batch jobs that do not care about long pauses |
-| **G1** (`UseG1GC`, default since Java 9) | Splits the heap into many **regions**; cleans **the regions with the most garbage first** (*Garbage First*); **marking** runs concurrently with the app, while **copying objects (evacuation) is still stop-the-world**; tune pauses with `MaxGCPauseMillis` | General-purpose servers (a sensible default) |
-| **ZGC** (production since Java 15) | Pauses **under 1ms** **no matter how big the heap is**; uses *colored pointers* + *load barriers*; costs more CPU. The **generational** version arrived in Java 21, became the default in 23, and is the only mode since 24 | Latency-critical work (trading, games), heaps of hundreds of GB |
+| **Serial** (`-XX:+UseSerialGC`) | One thread cleans, and the app stops while it cleans (**stop-the-world**). Before JDK 27, the JVM **chose Serial by itself** on a machine with only 1 CPU or under 1792 MB of RAM | Small apps, machines with one core |
+| **Parallel** (`UseParallelGC`, default in Java 8) | Many threads clean, and the app still stops. It gets the most work done in total (**throughput**) | Batch jobs, where a long pause is no problem |
+| **G1** (`UseG1GC`, default since Java 9) | Cuts the heap into many **regions** and cleans **the ones with the most garbage first** (*Garbage First*). It **marks** while the app runs, but the app **stops while it copies objects** (evacuation). Set the pause you want with `MaxGCPauseMillis` | Normal servers (a good first choice) |
+| **ZGC** (production since Java 15) | Stops the app for **less than 1ms**, **even with a huge heap**. It uses *colored pointers* and *load barriers*, and more CPU. The **generational** version came in Java 21, became the default in 23, and is the only one since 24 | Work that must answer fast (trading, games), heaps of hundreds of GB |
 
 **More on G1:**
 
-- **IHOP** (*Initiating Heap Occupancy Percent*, starting at **45%**): when the **Old area** reaches this threshold (as a share of the total heap), G1 starts a **concurrent marking** cycle early, to finish before space runs out. Since Java 9, G1 **adjusts** the threshold itself (Adaptive IHOP); 45% is only the initial value.
-- You set a target with `-XX:MaxGCPauseMillis=200`, and G1 tries to pick just enough regions to keep pauses ≤ 200ms (a goal, not a guarantee).
+- **IHOP** (*Initiating Heap Occupancy Percent*) starts at **45%**. When **Old** fills this much of the whole heap, G1 starts **marking while the app runs**. It starts early so that it finishes before the heap is full. Since Java 9, G1 **changes** this number by itself (Adaptive IHOP). 45% is only the first value.
+- You set a goal with `-XX:MaxGCPauseMillis=200`. G1 then cleans only as many regions as it can in about 200ms. It is a goal, not a promise.
 
-💡 **Quick pick:** not sure → G1. Need extremely short pauses → ZGC. Nightly batch → Parallel.
+💡 **Quick choice:** not sure? G1. Pauses must be very short? ZGC. A nightly batch? Parallel.
 
 ### 2.3 Diagnosing a memory leak vs GC pressure
 
-Two problems with similar symptoms but very different causes:
+These two problems look the same from outside, but the causes are very different:
 
 | | Memory leak | GC pressure |
 | --- | --- | --- |
-| Symptom | The heap **keeps growing** and **does not drop** after a Full GC | Minor GCs are **very frequent**, high CPU spent on GC |
-| Cause | Objects are **still referenced** (cannot be cleaned) | **High allocation rate**: too many short-lived objects |
-| Heap graph | A **rising staircase** | A dense **sawtooth** that returns to the same level |
+| What you see | The heap **keeps growing** and **does not go down** after a Full GC | Minor GCs run **very often** and use a lot of CPU |
+| Why | Something **still holds the objects**, so they cannot be cleaned | The code **creates objects too fast**, and most of them live very short |
+| The graph | A **staircase** going up | The teeth of a **saw**: up and down, always back to the same level |
 
-**A practical diagnosis, step by step:**
+**How to find the cause, step by step:**
 
-1. **CloudWatch Container Insights**: look at the pod's memory trend (steady rise or fluctuation).
-2. **Export a JFR recording** (Java Flight Recorder) → open it in **JMC** and check *Allocation by Class*, *Old Object Sample* and *GC pause*.
-3. In parallel, use **AppDynamics** to watch Old / Survivor / Young usage.
-4. To find *who is holding the objects*: take a **heap dump** (`jmap -dump`, or automatically with `-XX:+HeapDumpOnOutOfMemoryError`) and open it in **Eclipse MAT** (see **Dominator Tree**, **Leak Suspects**, **GC roots**).
+1. **CloudWatch Container Insights:** look at the pod's memory. Does it only go up, or up and down?
+2. **Save a JFR recording** (Java Flight Recorder) and open it in **JMC**. Look at *Allocation by Class*, *Old Object Sample* and *GC pause*.
+3. At the same time, watch Old / Survivor / Young in **AppDynamics**.
+4. Want to know *who holds the objects*? Take a **heap dump** with `jmap -dump`, or let the JVM do it with `-XX:+HeapDumpOnOutOfMemoryError`. Open it in **Eclipse MAT** and look at **Dominator Tree**, **Leak Suspects** and **GC roots**.
 
-**Common causes of leaks (with examples):**
+**Common causes of a leak, with examples:**
 
-1. **A static collection / cache with no eviction**
+1. **A static collection or cache that never throws anything away**
 
 ```java
 public class UserCache {
@@ -98,9 +98,9 @@ public class UserCache {
 }
 ```
 
-✅ Fix: use a bounded cache with a TTL (Caffeine, Guava).
+✅ Fix: use a cache with a size limit and a TTL (Caffeine, Guava).
 
-⚠️ Do **not** swap in a `WeakHashMap` for this example: it holds its **keys** by weak reference, so a `Long` key that nothing else references disappears at the next GC and the cache is almost always empty. `WeakHashMap` only fits when you want to attach extra data to the lifetime of the key object itself.
+⚠️ Do **not** use a `WeakHashMap` here. It holds its **keys** weakly. Nobody else holds the `Long` key, so the next GC removes it, and your cache is almost always empty. `WeakHashMap` is only for extra data that should live exactly as long as the key object.
 
 2. **A `ThreadLocal` without `remove()` in a thread pool**
 
@@ -111,23 +111,23 @@ try { CTX.set(ctx); handle(); }
 finally { CTX.remove(); }   // ✅ cleanup is mandatory
 ```
 
-3. **Resources without `close()`** (connections, streams) → use try-with-resources.
-4. **Listeners never unsubscribed** → the publisher keeps references to them forever.
-5. **An inner class holding a reference to its outer class** → the outer object is never freed.
+3. **Connections or streams that nobody closes.** Use try-with-resources instead of calling `close()` by hand.
+4. **Listeners that are never removed.** The publisher holds them for ever.
+5. **An inner class that holds its outer object.** The outer object can never be cleaned.
 
-**Ways to reduce GC pressure:**
+**How to give the GC less work:**
 
-- Tune `-Xmx`. With Parallel/Serial you can also adjust `-XX:NewRatio` (the Old:Young ratio). With **G1, do not** fix `-Xmn`/`NewRatio`: G1 resizes Young itself to meet the pause target, and a fixed size takes that away.
-- Use `StringBuilder` instead of concatenating `String`s in a loop.
-- Avoid **boxing** (`Integer` ↔ `int`) in hot loops.
-- **Reuse objects** only when they are **expensive to create** (large buffers, connections, threads). Just create small short-lived objects: they die in Eden, which is very cheap, while hand-written object pools tend to cause leaks and bugs.
+- Choose a good `-Xmx`. With Parallel or Serial you can also set `-XX:NewRatio` (the size of Old compared with Young). With **G1, do not** fix `-Xmn` or `NewRatio`: G1 changes the size of Young by itself to keep pauses short.
+- In a loop, use `StringBuilder`. Do not join `String`s with `+`.
+- In loops that run very often, use `int`, not `Integer` (**boxing** creates objects).
+- **Use an object again** only when it is **expensive to create**: big buffers, connections, threads. Small objects are fine: they die in Eden, which costs almost nothing. Object pools you write yourself often cause leaks and bugs.
 
 **JFR vs heap dump:**
 
-- **JFR:** like a "dashcam", it records **over time** (you see the allocation pattern) with low overhead (~1–2%).
-- **Heap dump:** like a "photo" of **one moment**; it shows *who is holding memory right then* but not how things got there.
+- **JFR** is a **video** (a dashcam). It records **over time**, so you see how objects are created. It costs little (~1–2%).
+- **A heap dump** is a **photo** of **one moment**. It shows *who holds the memory now*, but not how it got there.
 
-🎤 **Sample answer:** "I tell a leak from pressure by the heap graph after a Full GC. If the floor keeps rising it is a leak, so I take a heap dump and look at the Dominator Tree in MAT. If the floor is stable but Minor GCs are frequent, it is allocation pressure, so I use JFR's Allocation by Class to find where too many objects are created."
+🎤 **Sample answer:** "I look at the heap graph after a Full GC. If the lowest point keeps going up, it is a leak. I take a heap dump and open the Dominator Tree in MAT. If the lowest point stays the same but Minor GCs run very often, the code creates too many objects. Then I use Allocation by Class in JFR to find where."
 
 ### 2.4 📊 How objects move through Young / Old
 
@@ -147,7 +147,7 @@ Step N: c is old enough (15) → moves to Old
 Old full → Major/Full GC (slow, may pause for long)
 ```
 
-💡 During every Minor GC, **one of S0/S1 is always empty** (acting as "To" and receiving the survivors).
+💡 After each Minor GC, **one of S0/S1 is always empty**. It is the "To" space for the next time.
 
 ### 2.5 📊 G1: the heap is split into regions
 
@@ -161,7 +161,7 @@ G1 does not clean the whole heap at once. It scores each region (which has the m
 and cleans only some regions, so that the pause ≤ MaxGCPauseMillis.
 ```
 
-**G1's cycle:** Young GC (frequent) → Old reaches IHOP (45% of the heap at first) → **concurrent marking** (alongside the app) → **Mixed GC** (cleans Young + a few garbage-heavy Old regions) → repeat.
+**One G1 cycle:** Young GC runs often. Old reaches IHOP (45% of the heap at first). G1 **marks while the app runs**. Then **Mixed GC** cleans Young and a few Old regions with a lot of garbage. Then it starts again.
 
 ### 2.6 📊 Spotting a leak or pressure from the heap graph
 
@@ -196,19 +196,19 @@ GC Roots (starting points)               Heap
 └─────────────────────────────┘                           (even if E, F reference each other)
 ```
 
-- Java **does not count references**; it starts from the roots and **marks** everything it can reach (*mark*); the rest is cleaned. So a **reference cycle** (E ↔ F) **does not leak** if no root leads to it.
-- **A leak in Java = an object that still has a path from a root but that the app no longer uses** (e.g. sitting in a static `Map`).
+- Java **does not count references**. It starts from the roots and **marks** everything it can reach. The rest is cleaned. So two objects that point at each other (E ↔ F) **are not a leak** if no root leads to them.
+- **A leak in Java** is an object your app does not use any more, but a root still leads to it. For example, it sits in a static `Map`.
 
-**Three steps in some GCs:** *Mark* (mark the living) → *Sweep* (remove the dead) → *Compact* (pack the living together to fight fragmentation). A copying GC (as in Young) merges sweep and compact by **copying live objects to a new area**.
+**Three steps in some GCs:** *Mark* the living, *Sweep* away the dead, *Compact*: push the living together so there are no holes. In Young, the GC does the last two at once: it **copies the living objects to a new area**.
 
 ### 2.8 Going further: the 4 reference types
 
 | Type | When it is collected | Used for |
 | --- | --- | --- |
-| **Strong** (`A a = new A()`) | Never while still referenced | The default |
-| **Soft** | Only when **RAM is running low** | Memory-sensitive caches |
-| **Weak** | At the **next GC** if there is no strong reference | `WeakHashMap`, avoiding listener leaks |
-| **Phantom** | Does not keep the object alive; placed in a `ReferenceQueue` once the object is unreachable (for cleanup) | Cleaner, freeing native resources |
+| **Strong** (`A a = new A()`) | Never, while something still points to it | The normal kind |
+| **Soft** | Only when **RAM is almost gone** | Caches that may shrink |
+| **Weak** | At the **next GC**, if nothing strong points to it | `WeakHashMap`, listeners that must not leak |
+| **Phantom** | It does not keep the object alive. When nothing can reach the object, the reference goes into a `ReferenceQueue`, so you can clean up | Freeing native memory (Cleaner) |
 
 ### 2.9 Going further: reading a GC log line quickly (G1)
 
@@ -222,7 +222,7 @@ GC Roots (starting points)               Heap
                             └ GC sequence number
 ```
 
-- If usage **after GC** keeps rising from one GC to the next → suspect a **leak**. Unusually long pauses → revisit IHOP/`MaxGCPauseMillis`, or consider ZGC.
+- Is the memory used **after GC** higher every time? Suspect a **leak**. Are pauses much longer than usual? Look at IHOP and `MaxGCPauseMillis`, or think about ZGC.
 
 ### 2.10 📊 Choosing a GC
 
@@ -237,13 +237,13 @@ Need very short pauses (<1ms) or a huge heap?
 
 ### 2.11 Updates and further notes
 
-**Shenandoah** is the second low-pause GC alongside ZGC. Its **generational** version is a product feature since Java 25 (JEP 521). Some builds, including Oracle JDK, do not ship Shenandoah.
+**Shenandoah** is the other GC with very short pauses, next to ZGC. Its **generational** version is official since Java 25 (JEP 521). Some builds, such as Oracle JDK, do not include Shenandoah.
 
-**G1 is the default in every environment since Java 27** (JEP 523). Before that, containers with 1 CPU or under 1792 MB of RAM silently used Serial GC. To know for certain which GC is running:
+**G1 is the default everywhere since Java 27** (JEP 523). Before that, a container with 1 CPU or under 1792 MB of RAM used Serial GC without telling you. To see which GC is really running:
 
 ```bash
 java -XX:+PrintFlagsFinal -version | grep -E "Use(Serial|Parallel|G1|Z)GC"
 jcmd <pid> VM.flags
 ```
 
-**Objects can reach Old before 15 GCs.** 15 is the ceiling for `MaxTenuringThreshold`. The JVM lowers the threshold by itself when Survivor fills up, and if Survivor has no room, objects are pushed straight to Old (premature promotion).
+**An object can reach Old before 15 GCs.** 15 is the highest value of `MaxTenuringThreshold`. When Survivor gets full, the JVM lowers the number by itself. When Survivor has no room at all, objects go straight to Old (premature promotion).

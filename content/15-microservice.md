@@ -1,23 +1,23 @@
 ---
 number: 15
 title: Microservice, REST, Saga, Resilience, Observability, CDC
-core: Tách service thì mỗi lời gọi hàm thành một lời gọi mạng có thể chậm, mất hoặc lặp. Phần lớn pattern ở đây để sống chung với ba điều đó.
+core: "Khi tách app thành nhiều service, một lời gọi hàm đơn giản biến thành lời gọi qua mạng. Nó có thể chậm, bị mất, hoặc tới hai lần. Gần như mọi pattern trong chương này sinh ra vì ba vấn đề đó."
 ideas:
-- Mọi lời gọi ra ngoài cần **timeout**, retry có **backoff + jitter**, và **circuit breaker**. Chỉ retry thứ idempotent.
-- '**Saga** thay transaction phân tán bằng chuỗi bước cục bộ, mỗi bước có bước bù. Saga **không có isolation**.'
-- '**Outbox** giải quyết ghi DB và phát event cùng lúc; **Inbox** giải quyết nhận trùng.'
-- 'Quan sát bằng ba tín hiệu: **metrics** báo có chuyện, **traces** chỉ chỗ, **logs** nói lý do.'
+- "Mỗi lời gọi sang hệ thống khác cần **timeout**, retry **chờ lâu dần (backoff + jitter)**, và **circuit breaker**. Chỉ retry việc làm hai lần cũng không sao."
+- "**Saga** thay một transaction lớn bằng nhiều bước nhỏ. Bước nào cũng có bước hoàn tác. Nhưng Saga **không có isolation**: người khác nhìn thấy việc đang làm dở."
+- "**Outbox** lưu dữ liệu và sự kiện cùng lúc. **Inbox** bỏ đi message tới lần thứ hai."
+- "Ba tín hiệu: **metrics** báo có gì đó sai, **traces** chỉ ra ở đâu, **logs** cho biết vì sao."
 quiz:
 - q: Choreography hay Orchestration?
-  a: Flow ngắn, ít service thì choreography. Flow nhiều bước, nhiều nhánh, cần theo dõi tập trung thì orchestration.
+  a: "Choreography: luồng ngắn, ít service. Orchestration: nhiều bước, nhiều nhánh, và bạn muốn nhìn cả luồng ở một chỗ."
 - q: Vì sao cần outbox thay vì lưu DB rồi gửi Kafka?
-  a: Hai hệ thống không có transaction chung. Chết giữa hai bước là mất event hoặc có event ma. Outbox ghi cả hai vào cùng một transaction DB.
+  a: "Database và Kafka không chung transaction. App chết ở giữa thì sự kiện mất, hoặc có sự kiện cho một việc chưa từng xảy ra. Outbox ghi cả hai trong một transaction của DB."
 - q: Có outbox rồi thì hết trùng chưa?
-  a: Chưa. Relay có thể gửi xong rồi chết trước khi đánh dấu, nên gửi lại. Consumer vẫn phải idempotent.
+  a: "Chưa. Relay có thể gửi xong rồi chết trước khi ghi \"đã gửi\", và gửi lại lần nữa. Consumer vẫn phải idempotent."
 - q: Liveness probe có nên kiểm tra DB không?
-  a: Không. DB chậm sẽ khiến mọi pod bị restart cùng lúc. Kiểm tra DB thuộc về readiness, và cũng nên cân nhắc.
+  a: "Không. DB chậm là mọi pod cùng restart. Kiểm tra DB thuộc về readiness, và cả ở đó cũng nên cân nhắc kỹ."
 - q: Retry không có jitter thì gây ra gì?
-  a: Các client lỗi cùng lúc sẽ thử lại cùng lúc, tạo từng đợt sóng tải làm service không hồi được.
+  a: "Mọi client lỗi cùng lúc thì cũng thử lại cùng lúc. Service bị dội hết đợt này tới đợt khác và không hồi lại được."
 sources:
 - title: 'Microsoft: Saga pattern'
   url: https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
@@ -37,33 +37,33 @@ sources:
 
 **Nguyên tắc chia service:**
 
-- Dựa trên **DDD Bounded Context** (ranh giới nghiệp vụ).
-- **High cohesion** (bên trong gắn kết) / **low coupling** (bên ngoài lỏng lẻo).
-- **Data ownership:** mỗi service **sở hữu DB riêng**; service khác phải **đi qua API**.
+- Theo **mảng nghiệp vụ** (trong DDD gọi là **Bounded Context**).
+- Thứ gì đi cùng nhau thì ở cùng nhau (**high cohesion**). Các service biết ít về nhau (**low coupling**).
+- **Mỗi service có database riêng.** Ai cần dữ liệu thì **hỏi qua API**.
 
 **Sai lầm hay gặp:**
 
-- Chia **theo tầng kỹ thuật** (`UserService`, `ValidationService`…).
-- Chia **quá nhỏ** (nano-service).
-- **Shared database ẩn** — coupling ở tầng dữ liệu.
+- Tách **theo việc kỹ thuật** (`UserService`, `ValidationService`…).
+- Tách **quá nhỏ** (nano-service).
+- **Hai service lén dùng chung một database.** Vậy là chưa tách thật.
 
-**Shared DB/Redis — ngoài vi phạm ownership còn gây nhiều hậu quả:**
+**Dùng chung DB hoặc Redis thì hỏng những gì:**
 
-1. **Noisy neighbor:** 1 service tệ chiếm connection pool/lock → làm service khác chậm.
-2. **Migrate schema phải phối hợp** → mất **independent deploy**.
-3. Cám dỗ **ACID xuyên service** (coupling ẩn; sau này tách rất đau, lúc đó mới cần Saga).
-4. **Không scale độc lập**; không chọn được công nghệ phù hợp (**polyglot persistence**).
-5. **Bảo mật:** 1 credential dùng chung → lộ là lộ cả bảng `payments`.
-6. **Backup / retention / compliance** không tách được theo độ nhạy cảm.
-7. **Redis chung bị eviction chéo:** key quan trọng của service này bị đẩy ra vì áp lực của service kia.
-8. **Testing / CI-CD nặng:** Testcontainers phải biết schema của service khác.
-   → **Shared DB = tái tạo lại monolith ở tầng dữ liệu.**
+1. **Một service hư làm chậm tất cả** (noisy neighbour): nó chiếm hết connection và khoá.
+2. Sửa một bảng phải hỏi mọi team. Vậy là **không tự deploy được nữa**.
+3. Dễ bị cám dỗ viết **một transaction ACID xuyên nhiều service**. Sau này muốn tách thì rất đau, và lúc đó mới biết là cần Saga.
+4. Không thể **mở rộng riêng một service**, cũng không chọn được database hợp nhất cho từng cái (**polyglot persistence**).
+5. **Bảo mật:** mọi người dùng chung một mật khẩu. Lộ ra là bảng `payments` cũng lộ theo.
+6. Dữ liệu nhạy cảm và dữ liệu thường phải **chung backup, chung quy định**.
+7. **Trong Redis dùng chung, service này có thể đẩy mất key của service kia** khi hết bộ nhớ.
+8. **Test nặng nề:** phải có cả bảng của service khác.
+   → **Dùng chung DB là bạn lại dựng một khối monolith, chỉ khác là nằm trong database.**
 
-**Không có FK xuyên DB:** `payments.booking_id` chỉ là **tham chiếu logic**. Muốn JOIN thì **gọi API + gộp ở BFF/read model**; chấp nhận rủi ro **orphan reference**, tự đảm bảo bằng event/code.
+**Không có khoá ngoại giữa hai database.** `payments.booking_id` chỉ là con số bạn tự tin tưởng. Muốn ghép dữ liệu thì **gọi API rồi ghép lại** ở BFF hoặc read model. Booking có thể đã mất mà payment vẫn còn (**bản ghi mồ côi**). Code và sự kiện của bạn phải lo chuyện đó.
 
 ### 15.2 REST API
 
-**Resource là danh từ:**
+**URL gọi tên một thứ (danh từ):**
 
 ```
 GET    /orders          → danh sách
@@ -81,15 +81,15 @@ GET    /orders/{id}/items   → lồng khi có quan hệ
 
 | Cách | Ưu / nhược |
 | --- | --- |
-| **URI** (`/v1/orders`) | Dễ route/audit, banking hay dùng |
-| **Header** | URL sạch nhưng khó test |
-| **Query param** | Dễ nhầm |
+| **URI** (`/v1/orders`) | Dễ nhìn, dễ định tuyến. Ngân hàng hay dùng |
+| **Header** | URL sạch, nhưng khó test hơn |
+| **Query param** | Dễ quên |
 
-**Idempotency:** GET/PUT/DELETE vốn idempotent (gọi nhiều lần = kết quả như 1 lần). **POST thì không**, và **PATCH cũng không được đảm bảo** (VD "cộng thêm 1") → dùng **`Idempotency-Key`** (UUID do client sinh): server lưu key + kết quả; gọi trùng key thì **trả lại kết quả cũ**. `UNIQUE` constraint ở DB là lớp bảo vệ cuối.
+**Idempotency:** gọi GET, PUT, DELETE nhiều lần thì kết quả vẫn như gọi một lần. **POST thì khác**: gọi hai lần là ra hai thứ. **PATCH** cũng có thể khác (ví dụ "cộng 1"). Vì vậy client gửi một **`Idempotency-Key`** (UUID). Server lưu key kèm kết quả. Key tới lần nữa thì **trả lại kết quả cũ**. Ràng buộc `UNIQUE` trong DB là chốt chặn cuối.
 
 **Errors:**
 
-- Dùng **HTTP status đúng nghĩa:** 400 (request sai), 401 (chưa xác thực), 403 (không có quyền), 404, 409 (xung đột), 422 (không hợp lệ về nghiệp vụ), 500.
+- Dùng **đúng HTTP status:** 400 (request sai), 401 (bạn là ai?), 403 (bạn không được phép), 404 (không có), 409 (xung đột), 422 (hiểu rồi, nhưng nghiệp vụ không cho), 500 (lỗi của chúng tôi).
 - ❌ **Không** trả `200` kèm `success:false`.
 - Body theo **RFC 9457** (Problem Details, thay thế RFC 7807 từ 2023), `Content-Type: application/problem+json`:
 
@@ -102,102 +102,102 @@ GET    /orders/{id}/items   → lồng khi có quan hệ
 | | Offset | Cursor |
 | --- | --- | --- |
 | Cách | `?offset=100&limit=20` | `?cursor=<token>&limit=20` |
-| Ưu | Đơn giản | **Ổn định**, nhanh với data lớn/traffic cao |
-| Nhược | **Lệch** khi data đổi (thêm/xoá giữa chừng), **chậm khi offset lớn** | Không nhảy tới trang bất kỳ |
+| Lợi | Đơn giản | **Không bị xô lệch**, và vẫn nhanh khi dữ liệu nhiều |
+| Hại | Có dòng thêm hoặc xoá là bạn thấy trùng hoặc bị sót. **Chậm ở trang xa** | Không nhảy thẳng tới trang 50 được |
 
-- Luôn có `limit` **mặc định và tối đa**.
+- Luôn đặt **mặc định và tối đa** cho `limit`.
 
 ### 15.3 Sync vs Async
 
-- **Sync (REST):** cần **kết quả ngay**; nhưng có **coupling về thời gian**, và **cascading failure** (lỗi dây chuyền) nếu thiếu circuit breaker.
-- **Async (Kafka):** **decouple** thời gian & khả dụng.
-  - **Event Notification:** event **chỉ chứa ID**; consumer **gọi lại** để lấy data (message nhỏ, nhưng thêm 1 call).
-  - **Event-Carried State Transfer:** event **mang đủ data** (giảm số call; cần quản lý **schema evolution**).
+- **Sync (REST):** khi cần câu trả lời **ngay**. Nhưng cả hai bên phải cùng đang chạy. Và một bên chậm thì **sự cố lan** sang mọi bên đang chờ, trừ khi có circuit breaker.
+- **Async (Kafka):** bên kia có thể chậm, thậm chí đang sập. Nó đọc message sau.
+  - **Event Notification:** sự kiện **chỉ có id**. Bên đọc **gọi lại** để lấy dữ liệu. Message nhỏ, thêm một lời gọi.
+  - **Event-Carried State Transfer:** sự kiện **mang đủ dữ liệu**. Ít lời gọi hơn, nhưng phải cẩn thận khi **đổi schema**.
 
 ### 15.4 Data consistency: Saga, Outbox, Eventual Consistency
 
-#### 15.4.1 Vấn đề: không có một ACID transaction xuyên service
+#### 15.4.1 Vấn đề: các service không dùng chung một transaction được
 
-Mỗi microservice có **database riêng**, nên không thể mở một `BEGIN ... COMMIT` bao trùm cả Order, Seat và Payment. Hai-phase commit (**2PC / XA**) tồn tại, nhưng nó giữ lock xuyên service, chậm, và nếu một bên không trả lời thì cả nhóm bị treo. Vì vậy hệ thống phân tán thường dùng **Saga**.
+Mỗi service có **database riêng**. Nên không thể gói Order, Seat và Payment trong một `BEGIN ... COMMIT`. Có một cách commit nhiều database cùng lúc là two-phase commit (**2PC / XA**). Nhưng nó giữ khoá ở mọi nơi, chậm, và một bên không trả lời là tất cả phải chờ. Vì vậy người ta thường dùng **Saga**.
 
-> **Saga** = một chuỗi **local transaction**. Mỗi step tự **commit** trong database của service đó. Nếu một step sau thất bại, Saga chạy **compensating transaction** để hoàn tác nghiệp vụ của các step đã commit trước đó.
+> **Saga** = một chuỗi **transaction nhỏ**. Mỗi bước **commit** trong service của nó. Nếu bước sau hỏng, Saga chạy **bước hoàn tác (compensating transaction)** cho từng bước đã làm.
 
-💡 **Saga chỉ có ACD, thiếu chữ I.** Mỗi local transaction vẫn Atomic, Consistent, Durable với chính nó. Nhưng **Isolation xuyên suốt cả saga không có**: dữ liệu của step đã commit lộ ra cho người khác đọc ngay, trong khi saga chưa kết thúc. Toàn bộ mục **15.4c** (race condition trong Saga) là hệ quả trực tiếp của điều này.
+💡 **Saga có A, C và D, nhưng không có I.** Mỗi bước nhỏ là một transaction thật. Nhưng **cả chuỗi thì không có Isolation**: một bước vừa commit là ai cũng thấy, dù Saga chưa xong. Mọi rắc rối ở mục **15.4c** đều từ đây mà ra.
 
-🧪 **Ví dụ đặt vé** (dùng xuyên suốt):
+🧪 **Ví dụ của chúng ta: đặt vé** (dùng suốt mục này):
 
-| Step | Local transaction đã commit | Compensating transaction nếu step sau lỗi |
+| Bước | Lưu cái gì | Hoàn tác thế nào nếu bước sau hỏng |
 | --- | --- | --- |
 | 1. Order | Tạo order `PENDING` | `CancelOrder` |
 | 2. Seat | `ReserveSeat` (ghế `AVAILABLE` → `RESERVED`) | `ReleaseSeat` |
 | 3. Payment | `ChargePayment` (trừ 150.000 đồng) | `RefundPayment` |
 | 4. Order | `ConfirmOrder` (`CONFIRMED`) | Không còn step sau |
 
-#### 15.4.2 Ba loại transaction trong một Saga (quyết định thứ tự step)
+#### 15.4.2 Ba loại bước (chúng quyết định thứ tự)
 
 | Loại | Ý nghĩa | Ví dụ |
 | --- | --- | --- |
-| **Compensable transaction** | Có thể hoàn tác bằng compensating transaction | `ReserveSeat`, `CreateOrder` |
-| **Pivot transaction** | Điểm "không quay đầu": nếu nó commit thì saga phải chạy tới cuối (go/no-go) | `ChargePayment` |
-| **Retriable transaction** | Đứng sau pivot, **luôn retry được cho đến khi thành công**, không cần compensation | `ConfirmOrder`, gửi email, xuất vé |
+| **Compensable transaction** | Hoàn tác được | `ReserveSeat`, `CreateOrder` |
+| **Pivot transaction** | Điểm không quay lại. Qua đây, Saga phải đi tới cùng | `ChargePayment` |
+| **Retriable transaction** | Nằm sau pivot. **Thử lại tới khi được**. Không cần hoàn tác | `ConfirmOrder`, gửi email, xuất vé |
 
-✅ **Quy tắc sắp xếp step:** compensable (dễ tranh chấp, dễ hoàn tác) đứng **trước** → pivot → retriable (không hoàn tác được) đứng **sau**.
+✅ **Thứ tự:** bước hoàn tác được thì làm **trước**. Rồi tới pivot. Bước không hoàn tác được thì làm **cuối**.
 
 #### 15.4.3 Hai kiểu Saga: Choreography và Orchestration
 
-**Choreography** — mỗi service **lắng nghe event** và tự **publish event kế tiếp** (qua Kafka). Không có người điều phối.
+**Choreography** giống các vũ công thuộc bài. Mỗi service **nghe sự kiện**, làm phần của mình, rồi **phát sự kiện tiếp theo** (qua Kafka). Không ai làm sếp.
 
-- ✅ Không có **SPOF**, **loose coupling**: thêm Notification chỉ cần **thêm một consumer**, không phải sửa Payment.
-- ❌ Khó thấy **toàn bộ flow** (logic rải rác trong nhiều service); khó test và debug; có nguy cơ **cyclic dependency** giữa các topic.
-- 💡 Cần một **saga log / tracking service** chỉ để quan sát (không điều khiển).
+- ✅ Không có một điểm nào chết là dừng tất cả (**SPOF**). Các service biết ít về nhau. Muốn thêm Notification? Chỉ **thêm một consumer**. Payment không phải sửa.
+- ❌ Không ai thấy được **cả luồng**, vì nó rải rác ở nhiều service. Khó test, khó debug. Và các topic có thể chạy thành **vòng tròn**.
+- 💡 Vì vậy hãy thêm một service nhỏ chỉ để **ghi lại chuyện gì đã xảy ra** (saga log). Nó không ra lệnh gì.
 
-**Orchestration** — một **orchestrator** gọi từng step và quyết định **step tiếp theo hoặc compensation**. Orchestrator lưu **saga state** vào **database riêng** (không chỉ cache, vì cần **durability**) và **ghi state trước khi gọi step tiếp**, để crash giữa chừng vẫn resume được.
+**Orchestration** giống dàn nhạc có nhạc trưởng. **Orchestrator** gọi từng bước và quyết định làm gì tiếp, hay phải hoàn tác gì. Nó giữ **trạng thái của Saga** trong **database riêng** (cache thì chưa đủ an toàn). Nó **ghi trạng thái trước mỗi lời gọi**, nên chết giữa chừng vẫn biết phải làm tiếp từ đâu.
 
-- ✅ Logic **tập trung** một chỗ, dễ audit, dễ test.
-- ❌ Thêm một service phải vận hành; thêm step mới (VD Notification) phải **sửa orchestrator**; nếu nhồi cả logic nghiệp vụ vào thì thành **God object** (orchestrator chỉ nên điều phối, quy tắc nghiệp vụ để ở từng service).
+- ✅ Logic nằm **ở một chỗ**. Dễ theo dõi, dễ test.
+- ❌ Thêm một service phải vận hành. Thêm bước mới là **phải sửa orchestrator**. Và đừng nhồi hết luật nghiệp vụ vào nó, không thì nó thành **God object**. Nó chỉ nên điều phối. Luật nằm ở từng service.
 
 | | Choreography | Orchestration |
 | --- | --- | --- |
 | Ai quyết định step kế tiếp | Mỗi service tự quyết | Orchestrator quyết |
-| Coupling | Thấp (qua event) | Cao hơn (orchestrator biết các service con) |
+| Có biết nhau không? | Ít (chỉ qua sự kiện) | Nhiều hơn (orchestrator biết mọi service) |
 | Quan sát toàn flow | Khó | Dễ |
-| Thêm step mới | Thêm consumer, không sửa service cũ | Sửa orchestrator |
-| Hợp với | Flow **đơn giản, ít service** (2–4 bước), hoặc chỉ cần phát event cho nhiều bên nghe | Flow **phức tạp, nhiều bước/nhánh điều kiện**, cần theo dõi và xử lý lỗi tập trung |
+| Thêm một bước | Thêm consumer. Không sửa gì khác | Sửa orchestrator |
+| Hợp với | **Luồng đơn giản, ít service** (2–4 bước), hoặc một sự kiện cho nhiều bên nghe | **Luồng dài, nhiều bước, nhiều nhánh**, khi muốn thấy mọi thứ ở một chỗ |
 
-**Cách tự thiết kế** "A produce lên topic A, B consume rồi produce lên topic state của B, A consume lại" chính là **Choreography chuẩn**.
+Có khi bạn đã tự nghĩ ra cách này: "A gửi vào topic A. B đọc rồi gửi vào topic B. A đọc cái đó." Đó chính là **Choreography**.
 
-#### 15.4.4 Compensation (compensating transaction)
+#### 15.4.4 Bước hoàn tác (compensation)
 
-- Chạy theo **thứ tự ngược lại (LIFO)** của các step đã commit.
-- Là **hành động nghiệp vụ ngược** (refund, cancel order, release seat), **không phải rollback** của database.
-- Compensation **cũng có thể fail** → **retry với exponential backoff** → vẫn lỗi thì đẩy vào **Dead Letter Queue (DLQ)** và cảnh báo để người can thiệp. Cần **dashboard theo dõi stuck saga**.
-- Compensation phải **idempotent** (chạy 2 lần kết quả như 1 lần) và **retryable** (chạy lại được bao nhiêu lần cũng an toàn).
-- Cần **timeout cho từng step**. Rủi ro của timeout: compensate nhầm một step thực ra vẫn đang chạy → xử lý ở **Case 5** (15.4c).
+- Hoàn tác theo **thứ tự ngược lại**: bước cuối trước (LIFO).
+- Nó là **một hành động nghiệp vụ mới** (trả lại tiền, huỷ đơn, nhả ghế). Nó **không phải rollback của database**.
+- **Hoàn tác cũng có thể hỏng.** Thử lại, mỗi lần chờ lâu hơn. Vẫn không được? Đưa vào **Dead Letter Queue (DLQ)** và báo cho người xử lý. Bạn cần một **màn hình hiện các Saga bị kẹt**.
+- Nó phải **idempotent**: làm hai lần cũng như làm một lần.
+- **Bước nào cũng cần timeout.** Nhưng cẩn thận: bạn hoàn tác một bước vì nó chậm, rồi sau đó nó lại chạy xong. Xem **Case 5** (15.4c).
 
 #### 15.4.5 Outbox, delivery semantics, eventual consistency
 
-- **Dual write problem:** ghi database rồi `kafka.send()` là **hai thao tác không atomic**. Database commit xong, app chết → **mất event**. Giải pháp là **Transactional Outbox** (xem **Case 4**, sơ đồ **15.12**).
-- **Delivery semantics:** message broker chỉ đảm bảo **at-least-once** (có thể giao lặp). Ở tầng nghiệp vụ ta đạt **effectively-once** bằng **idempotent consumer** (xem **Case 3**). "Exactly-once" thuần túy giữa các service gần như không tồn tại.
-- **Eventual consistency:** dữ liệu của các service nhất quán **sau một khoảng thời gian**, không phải ngay lập tức. UI phải có trạng thái trung gian như **"Processing…"**.
-- **Saga trong Booking:** reserve resource → initiate payment → thành công: confirm; thất bại: compensation (release seat). Với Choreography, sơ đồ **không có "hộp" riêng** cho Saga: logic nằm trong hai consumer.
+- **Dual write:** bạn lưu database, rồi gọi `kafka.send()`. Đó là **hai việc riêng**. App chết ở giữa là **mất sự kiện**. Cách giải là **Transactional Outbox** (**Case 4**, hình ở **15.12**).
+- **Một message tới mấy lần?** Kafka chỉ hứa **ít nhất một lần**, nên có khi hai lần. Ta làm cho việc đó **idempotent** (**Case 3**), thì tác dụng chỉ như một lần (**effectively-once**). "Đúng một lần" thật sự giữa các service thì không có.
+- **Eventual consistency:** các service không khớp nhau ở mọi lúc, nhưng **sau một lát** thì khớp. Vì vậy màn hình cần một chữ cho lúc chờ, ví dụ **"Đang xử lý…"**.
+- **Saga khi đặt vé:** giữ ghế, bắt đầu thanh toán. Thành công? Xác nhận. Thất bại? Nhả ghế. Với Choreography, trong hình **không có ô nào tên là "Saga"**. Logic nằm trong hai consumer.
 
-### 15.4b Chọn Orchestration hay Choreography khi trình bày
+### 15.4b Orchestration hay Choreography: nói gì khi phỏng vấn
 
-🎤 Chọn **Choreography** khi flow ngắn, tuyến tính và muốn thể hiện **decoupling** (Booking ↔ Payment là ví dụ vừa vặn). Chọn **Orchestration** khi có nhiều bước, nhiều nhánh, cần nhìn thấy trạng thái toàn flow ở một chỗ. **Quan trọng là nói rõ lý do** của lựa chọn.
+🎤 "Luồng này ngắn, chỉ có Booking và Payment, nên tôi chọn **Choreography**. Các service vẫn tách rời. Nếu có nhiều bước, nhiều nhánh, tôi sẽ chọn **Orchestration**, để thấy cả luồng ở một chỗ." **Lý do quan trọng hơn lựa chọn.**
 
 *(Ghi chú: trong bản gốc mục này tên là "Distributed lock & ở ranh giới" nhưng nội dung nói về Orchestration vs Choreography; đã đổi tên cho đúng.)*
 
-### 15.4c Race condition trong Saga (8 trường hợp hay gặp, mỗi trường hợp một cách dùng phổ biến nhất)
+### 15.4c Race condition trong Saga (8 trường hợp hay gặp, mỗi cái một cách giải tốt)
 
-**Một câu:** race condition trong Saga là kết quả đúng hay sai phụ thuộc vào **thứ tự xen kẽ** giữa các lần commit, các message, và các request. Mỗi step là một local transaction đã commit. Step sau chỉ chạy khi message tới. Trong khoảng giữa hai lần commit, dữ liệu đã lộ ra ngoài trong khi nghiệp vụ chưa có kết quả cuối.
+**Nói một câu:** kết quả đúng hay sai tuỳ vào **ai tới trước**. Mỗi bước của Saga được lưu ngay. Bước sau chỉ chạy khi message tới. Ở giữa, ai cũng đã thấy dữ liệu, dù chưa có gì là chắc chắn.
 
-💡 Trong Java, race là hai thread xen vào giữa lúc **read** và lúc **write** của một biến dùng chung (`count++`). Trong Saga, "hai thread" là **hai saga** (hoặc một saga và một job, hoặc một message bị giao hai lần), còn "biến dùng chung" là ghế, số dư, status của order. Cửa sổ race **dài hơn nhiều**, vì nó trải qua cả message queue.
+💡 Bạn đã gặp chuyện này trong Java: hai thread cùng làm `count++`, một cái chen vào giữa lúc **đọc** và lúc **ghi** của cái kia. Trong Saga, "thread" là **hai Saga** (hoặc một Saga và một job, hoặc một message tới hai lần). "Biến" là một cái ghế, số tiền, hoặc trạng thái đơn. Và khoảng hở **dài hơn nhiều**, vì message phải đi qua mạng.
 
-✅ **Nguyên tắc của mục này:** mỗi trường hợp chỉ giữ **một** cách làm, là cách **phổ biến và được khuyên dùng nhất** trong thực tế. Không liệt kê phương án thay thế để tránh phân vân.
+✅ **Trong mục này mỗi trường hợp chỉ có một cách giải:** cách **được dùng nhiều nhất**. Bạn khỏi phải phân vân.
 
-#### Bối cảnh dùng xuyên suốt
+#### Câu chuyện của chúng ta
 
-Còn **đúng 1 ghế A1**, giá **150.000 đồng**. Hai khách **An** và **Bình** cùng bấm đặt. Seat có ba status: `AVAILABLE` → `RESERVED(holder=sagaId)` → `CONFIRMED`.
+Còn **đúng 1 ghế: A1**. Giá **150.000đ**. Hai khách, **An** và **Bình**, cùng bấm "Đặt". Một ghế có thể là `AVAILABLE`, rồi `RESERVED(holder=sagaId)`, rồi `CONFIRMED`.
 
 ```
  Order          Seat            Payment          Order
@@ -209,31 +209,31 @@ Còn **đúng 1 ghế A1**, giá **150.000 đồng**. Hai khách **An** và **B�
            mà saga vẫn có thể fail và chạy compensation
 ```
 
-#### Bảng tổng quan 8 case (mỗi case một cách)
+#### Cả 8 trường hợp trong một bảng
 
 | # | Race condition | Cách dùng duy nhất | Chặn ở đâu |
 | - | --- | --- | --- |
-| 1 | **Duplicate request** từ client (double click, retry) tạo 2 saga | **Idempotency-Key** + `UNIQUE` constraint | API của service khởi tạo saga |
-| 2 | **Lost update / oversell** (2 saga cùng đọc còn 1 ghế) | **Conditional UPDATE** (`WHERE status = 'AVAILABLE'`) | Database của Seat |
-| 3 | **Duplicate message** (at-least-once giao lặp) | **Idempotent Consumer** với **Inbox table** | Consumer |
-| 4 | **Dual write** (DB commit nhưng message mất) | **Transactional Outbox** + **Debezium** | Producer |
-| 5 | **Out-of-order / late reply** (Cancel tới trước Reserve, success tới sau timeout) | **State machine guard** (conditional UPDATE theo status) | Mọi handler |
-| 6 | **Dirty read nghiệp vụ** (đọc dữ liệu saga chưa xong rồi hành động) | **Semantic Lock** (status `PENDING`/`RESERVED`, chỉ hành động khi `CONFIRMED`) | Mọi reader/job |
-| 7 | **Late compensation** (lệnh `Release` tới sau khi ghế thuộc saga khác) | **Compensation có điều kiện owner** (`WHERE holder = :sagaId`) | Handler của compensation |
-| 8 | **Concurrent commands trên cùng một aggregate** (user Cancel cùng lúc Payment success) | **Optimistic Locking** (`@Version`) | Aggregate (Order) |
+| 1 | **Client gửi request hai lần** (bấm đúp, retry), thế là có 2 Saga | **Idempotency-Key** + `UNIQUE` | API của service đầu tiên |
+| 2 | **Một ghế bán hai lần** (2 Saga cùng đọc "còn 1") | **Conditional UPDATE** (`WHERE status = 'AVAILABLE'`) | Database của Seat |
+| 3 | **Message tới hai lần** (at-least-once) | **Idempotent Consumer** với **bảng Inbox** | Consumer |
+| 4 | **Đã lưu DB, nhưng message bị mất** (dual write) | **Transactional Outbox** + **Debezium** | Producer |
+| 5 | **Message tới sai thứ tự, hoặc quá muộn** (Cancel tới trước Reserve, "đã trả tiền" tới sau timeout) | **State machine guard** (chỉ UPDATE khi trạng thái cho phép) | Mọi handler |
+| 6 | **Ai đó dùng dữ liệu của Saga chưa xong** | **Semantic Lock** (chỉ làm khi `CONFIRMED`, không làm khi `PENDING`/`RESERVED`) | Mọi bên đọc và job |
+| 7 | **Hoàn tác tới quá muộn** (`Release` tới khi ghế đã thuộc về người khác) | **Kiểm tra chủ ghế** (`WHERE holder = :sagaId`) | Handler hoàn tác |
+| 8 | **Hai lệnh cho một đơn cùng lúc** (khách huỷ đúng lúc tiền tới) | **Optimistic Locking** (`@Version`) | Order |
 
 ---
 
-#### Case 1 — Duplicate request từ client
+#### Case 1: Client gửi request hai lần
 
-**Tình huống:** An bấm "Đặt vé" hai lần, hoặc app mobile bị timeout rồi **retry**. Hai request `POST /bookings` giống hệt nhau tới. Nếu không chặn, hệ thống tạo **hai order và hai saga**, giữ chỗ và trừ tiền hai lần.
+**Chuyện gì xảy ra:** An bấm "Đặt" hai lần. Hoặc app không nhận được trả lời nên **thử lại**. Hai `POST /bookings` giống hệt nhau tới. Không bảo vệ thì có **hai đơn, hai Saga**, và An trả tiền hai lần.
 
 ```
  t1  POST /bookings (lần 1) ──▶ tạo order #1, start saga #1
  t2  POST /bookings (lần 2, retry) ──▶ tạo order #2, start saga #2   ← 2 saga cho 1 ý định
 ```
 
-✅ **Cách dùng: Idempotency-Key.** Client sinh một UUID cho mỗi ý định đặt vé, gửi trong header `Idempotency-Key`. Server lưu key vào bảng có **`PRIMARY KEY`/`UNIQUE`** **trong cùng transaction** với việc tạo order. Request thứ hai insert trùng key → 0 row → trả lại **response đã lưu**.
+✅ **Cách giải: Idempotency-Key.** Với mỗi lần đặt, client tạo một UUID và gửi trong header `Idempotency-Key`. Server lưu key vào bảng có ràng buộc **`PRIMARY KEY`/`UNIQUE`**, **trong cùng transaction** với đơn hàng. Request thứ hai cố lưu đúng key đó và đổi được 0 dòng. Nên nó nhận **câu trả lời đã lưu**.
 
 ```java
 @Transactional
@@ -251,15 +251,15 @@ public BookingResponse create(String idempotencyKey, CreateBooking req) {
 
 ⚠️ **Lưu ý:**
 
-- Vì sao **UNIQUE constraint của database** mà không phải check-rồi-insert hay Redis `SETNX`: hai request đến **cùng lúc** thì check-rồi-insert vẫn race (TOCTOU). `UNIQUE` là atomic và nằm **cùng transaction** với việc ghi order.
-- Cùng `Idempotency-Key` nhưng **payload khác** → trả `422`. Request đầu vẫn **đang xử lý** → trả `409` hoặc `202` kèm trạng thái "in progress".
-- Key cần **TTL/cleanup** (ví dụ 24–48 giờ).
+- **Vì sao dùng `UNIQUE`, mà không "xem trước rồi chèn", hay Redis `SETNX`?** Hai request có thể tới **cùng một lúc**, và cả hai đều thấy "chưa có". `UNIQUE` là một bước duy nhất, và nằm **trong cùng transaction** với đơn hàng.
+- Cùng `Idempotency-Key` mà **nội dung khác**: trả `422`. Request đầu **đang chạy**: trả `409`, hoặc `202` kèm "đang xử lý".
+- Xoá key cũ sau một thời gian (ví dụ 24–48 giờ).
 
 ---
 
-#### Case 2 — Lost update / oversell (hai saga cùng giành ghế cuối)
+#### Case 2: Một ghế bán hai lần
 
-**Tình huống:** Seat Service **đọc ra ứng dụng rồi mới ghi lại**:
+**Chuyện gì xảy ra:** Seat Service **đọc ghế, quyết định trong Java, rồi mới ghi**:
 
 ```java
 // ❌ read-then-write: TOCTOU
@@ -270,7 +270,7 @@ seat.setHolder(sagaId);
 repo.save(seat);
 ```
 
-`findById` và `save` nằm trong một transaction, nhưng **hai transaction của hai saga vẫn xen vào nhau được**. Với `READ COMMITTED`, cả An và Bình cùng đọc `AVAILABLE` trước khi ai kịp ghi.
+`findById` và `save` nằm trong một transaction. Nhưng **hai transaction vẫn chạy cùng lúc được**. Với `READ COMMITTED`, An và Bình cùng đọc ra `AVAILABLE` trước khi có ai ghi.
 
 ```
  t1  An   đọc A1 = AVAILABLE
@@ -280,7 +280,7 @@ repo.save(seat);
  t5  Payment trừ tiền An; t6 Payment trừ tiền Bình   → 1 ghế, 2 lần trừ tiền
 ```
 
-✅ **Cách dùng: Conditional UPDATE** (atomic check-and-set trong **một câu SQL**). Việc kiểm tra điều kiện và ghi diễn ra **nguyên tử** trong database.
+✅ **Cách giải: UPDATE có điều kiện.** Hỏi và ghi trong **một câu SQL**. Không ai chen vào giữa được.
 
 ```sql
 UPDATE seat
@@ -302,17 +302,17 @@ if (seatRepo.reserveIfAvailable("A1", cmd.sagaId()) == 0) {
 }
 ```
 
-💡 **Vì sao đúng:** hai `UPDATE` cùng lúc trên một row thì **update thứ hai chờ row lock**, sau khi update thứ nhất commit nó **đánh giá lại** `WHERE` và thấy `status` không còn `AVAILABLE` → **0 rows affected**. Saga thua nhận `0` và kết thúc `SOLD_OUT` ngay, **trước khi** gọi Payment. (Đây là `READ COMMITTED`. Ở `REPEATABLE READ`, PostgreSQL báo lỗi `40001` thay vì trả 0 dòng, nên phải thử lại.)
+💡 **Vì sao đúng:** hai câu `UPDATE` cùng muốn một dòng, nên **câu thứ hai phải chờ**. Khi câu đầu commit xong, database **kiểm tra lại `WHERE`**. `status` không còn là `AVAILABLE`, nên đổi được **0 dòng**. Saga thua nhận `0` và dừng với `SOLD_OUT`, **trước khi** ai phải trả tiền. (Đây là `READ COMMITTED`. Ở `REPEATABLE READ`, PostgreSQL báo lỗi `40001`, và bạn phải thử lại.)
 
-⚠️ **Lưu ý:** luôn kiểm tra **rows affected**. Với **nhiều ghế trong một booking** (multi-seat) thì chạy nhiều `UPDATE` trong **một transaction** và rollback nếu bất kỳ cái nào trả `0`.
+⚠️ **Luôn xem đã đổi được mấy dòng.** Đặt nhiều ghế một lần? Để mọi câu `UPDATE` trong **một transaction**. Có câu nào trả về `0` thì rollback tất cả.
 
 ---
 
-#### Case 3 — Duplicate message (at-least-once giao lặp)
+#### Case 3: Message tới hai lần
 
-**Tình huống:** Kafka giao **at-least-once**. Consumer xử lý xong `ReserveSeat` nhưng crash **trước khi commit offset** (hoặc có rebalance) → message được giao lại. Nếu consumer không nhận ra, lần hai có thể thực hiện lại side effect (trừ tiền lần nữa, gửi email lần nữa).
+**Chuyện gì xảy ra:** consumer làm xong `ReserveSeat` rồi chết **trước khi commit offset** (hoặc có rebalance). Kafka gửi lại message. Consumer không nhận ra thì làm lại: thu tiền lần nữa, gửi email lần nữa.
 
-✅ **Cách dùng: Idempotent Consumer với Inbox table.** Ghi `messageId` vào bảng **inbox** (`PRIMARY KEY`) **trong cùng local transaction** với thay đổi nghiệp vụ. Lần giao thứ hai insert trùng → bỏ qua.
+✅ **Cách giải: bảng Inbox.** Lưu `messageId` vào bảng **inbox** (`PRIMARY KEY`), **trong cùng transaction** với việc thật. Message tới lần nữa thì id đã có sẵn. Bỏ qua.
 
 ```sql
 CREATE TABLE inbox (
@@ -334,22 +334,22 @@ public void on(ReserveSeat cmd) {
 
 ⚠️ **Lưu ý:**
 
-- Inbox insert và thay đổi nghiệp vụ **phải cùng một transaction**. Nếu tách ra, crash ở giữa sẽ mất tính idempotent.
-- **Idempotency không chọn người thắng** giữa hai khách (An và Bình có `sagaId` khác nhau, cả hai message đều hợp lệ). Việc đó thuộc về **Case 2**.
-- Inbox cần **cleanup/retention** theo thời gian (ví dụ 7 ngày).
-- Kết quả: **at-least-once delivery + idempotent consumer = effectively-once**.
+- Inbox và việc thật **phải nằm trong một transaction**. Không thì chết ở giữa là hỏng.
+- **Inbox không chọn giữa hai khách.** An và Bình có `sagaId` khác nhau, và cả hai message đều hợp lệ. Đó là việc của **Case 2**.
+- Xoá dòng cũ sau một thời gian (ví dụ 7 ngày).
+- **Message tới ít nhất một lần + consumer bỏ qua bản trùng = tác dụng như đúng một lần.**
 
 ---
 
-#### Case 4 — Dual write (DB commit nhưng message mất)
+#### Case 4: Đã lưu DB, nhưng message bị mất
 
-**Tình huống:** Seat Service commit `RESERVED` vào database rồi mới `kafka.send(SeatReserved)`. App chết **giữa hai việc** → ghế đã `RESERVED` nhưng **Payment không bao giờ nhận được message**. Saga treo, ghế bị giữ vô ích. Ngược lại, nếu `send` trước rồi commit lỗi → message cho một thay đổi **chưa từng xảy ra**.
+**Chuyện gì xảy ra:** Seat Service lưu `RESERVED`. Rồi gọi `kafka.send(SeatReserved)`. App chết **ở giữa hai việc**. Ghế là `RESERVED`, nhưng **Payment không hề hay biết**. Saga treo, và không ai mua được ghế đó. Làm ngược lại cũng hỏng: gửi trước, rồi commit lỗi. Thế là có message về một việc **chưa từng xảy ra**.
 
 ```
  SAI (dual write):   BEGIN; UPDATE seat ...; COMMIT;   rồi   kafka.send(event)   ← chết ở giữa = mất event
 ```
 
-✅ **Cách dùng: Transactional Outbox + Debezium (CDC).** Ghi event vào bảng **outbox** **trong cùng transaction** với thay đổi dữ liệu. Debezium đọc **WAL** của database và publish lên Kafka (dùng **Outbox Event Router**).
+✅ **Cách giải: Transactional Outbox + Debezium (CDC).** Lưu sự kiện vào bảng tên là **outbox**, **trong cùng transaction** với ghế. Debezium đọc log của database (**WAL**) và gửi sự kiện lên Kafka (bằng **Outbox Event Router**).
 
 ```java
 @Transactional
@@ -363,22 +363,22 @@ public void reserve(ReserveSeat cmd) {
 
 ⚠️ **Lưu ý:**
 
-- Message **key = aggregate id** (ví dụ `sagaId` hoặc `orderId`) để các event của cùng một aggregate vào **cùng partition** và giữ thứ tự.
-- Debezium giao **at-least-once**, nên consumer phải **idempotent** (Case 3). Hai case này luôn đi thành cặp.
+- **Key của message = aggregate id** (ví dụ `sagaId` hoặc `orderId`). Nhờ vậy mọi sự kiện của một đơn nằm trong **một partition**, đúng thứ tự.
+- Debezium có thể gửi một sự kiện hai lần. Nên consumer cần **inbox** (Case 3). Hai cái này luôn đi cùng nhau.
 - Cần dọn bảng outbox định kỳ.
-- Chi tiết Debezium và Outbox Event Router: **15.21 và 15.22**; sơ đồ: **15.12**.
+- Nói thêm về Debezium và Event Router: **15.21 và 15.22**. Hình vẽ: **15.12**.
 
 ---
 
-#### Case 5 — Out-of-order message và late reply
+#### Case 5: Message tới sai thứ tự, hoặc quá muộn
 
-Message trong Saga **không đảm bảo tới đúng thứ tự** xảy ra (retry, nhiều topic, timeout). Hai biến thể hay gặp:
+Trong Saga, message **không phải lúc nào cũng tới đúng thứ tự** các việc đã xảy ra. Hai trường hợp hay gặp:
 
-**5a. Late reply sau timeout.** Payment chậm hơn 30 giây. Saga **timeout** → order thành `CANCELLED`, seat được release. Sau đó `PaymentSucceeded` mới tới. Nếu handler vô tư chuyển order sang `CONFIRMED` thì khách **bị trừ tiền mà vé đã huỷ**.
+**5a. Câu trả lời tới sau timeout.** Payment mất hơn 30 giây. Saga **bỏ cuộc**, đơn thành `CANCELLED`, ghế được nhả. Rồi `PaymentSucceeded` mới tới. Nếu code cứ thế đổi đơn thành `CONFIRMED`, khách **đã trả tiền cho tấm vé bị huỷ**.
 
-**5b. Compensation tới trước action.** `CancelSaga` tới Seat **trước** `ReserveSeat` (do retry hoặc delay). Cancel không có gì để release → bỏ qua. Rồi `ReserveSeat` tới và **giữ ghế cho một saga đã huỷ** → ghế kẹt vĩnh viễn.
+**5b. Hoàn tác tới trước hành động.** `CancelSaga` tới Seat **trước** `ReserveSeat`. Chưa có gì để nhả, nên không có gì xảy ra. Rồi `ReserveSeat` tới và **giữ ghế cho một Saga đã huỷ**. Không bao giờ có ai nhả ghế đó.
 
-✅ **Cách dùng: State machine guard.** Mọi thay đổi status đều là **conditional UPDATE theo status hiện tại** (chỉ cho phép các transition hợp lệ). Message không hợp lệ ở trạng thái hiện tại thì **0 rows affected** → xử lý như "đến muộn", không phá dữ liệu.
+✅ **Cách giải: state machine guard.** Ghi rõ thay đổi nào được phép (ví dụ từ `PENDING` sang `PAID`). Mỗi lần đổi là một câu UPDATE **có kiểm tra trạng thái cũ**. Message không hợp thì đổi được **0 dòng**. Vậy là biết: nó tới muộn. Không có gì hỏng.
 
 ```
  PENDING ──▶ RESERVED ──▶ PAID ──▶ CONFIRMED
@@ -410,13 +410,13 @@ INSERT INTO saga_state(saga_id, state) VALUES (:id, 'RESERVING')
 ON CONFLICT (saga_id) DO NOTHING;           -- 0 rows nếu đã có (CANCELLED) → bỏ qua Reserve
 ```
 
-⚠️ **Lưu ý:** đặt **partition key = aggregate id** để giữ thứ tự trong **một topic** là điều kiện nền, nhưng **không đủ** (timeout và nhiều topic vẫn đảo thứ tự). Guard theo status mới là lớp bảo vệ thật.
+⚠️ Dùng **aggregate id làm key** giữ đúng thứ tự trong **một topic**. Cần làm vậy, nhưng **chưa đủ**: còn có timeout, còn có nhiều topic. Kiểm tra trạng thái mới là lớp bảo vệ thật.
 
 ---
 
-#### Case 6 — Dirty read nghiệp vụ
+#### Case 6: Ai đó dùng dữ liệu của Saga chưa xong
 
-**Tình huống:** Payment đã commit trừ 150.000 đồng của An. Message "trừ tiền xong" tới Order bị **chậm**, order vẫn `PENDING`. Một **job xuất vé** thấy "ghế đã gán An, tiền đã trừ" → in vé, gửi email. Sau đó step sau lỗi → compensation: refund, release ghế. An cầm email "đã có vé" nhưng ghế đã được trả về kho.
+**Chuyện gì xảy ra:** Payment đã thu 150.000đ của An. Message tới Order bị **chậm**, nên đơn vẫn là `PENDING`. Một **job xuất vé** nhìn dữ liệu: ghế của An, tiền đã trả. Nó in vé và gửi email. Rồi bước sau hỏng, mọi thứ bị hoàn tác: trả tiền, nhả ghế. Giờ An có email nói "bạn đã có vé", nhưng ghế lại đang được bán.
 
 ```
  t1  Payment commit: số dư An -150k, order vẫn PENDING
@@ -425,9 +425,9 @@ ON CONFLICT (saga_id) DO NOTHING;           -- 0 rows nếu đã có (CANCELLED)
  t4  An cầm email "đã có vé", ghế đã release
 ```
 
-💡 Đây là **dirty read ở mức nghiệp vụ**. **Isolation level của database không bắt được**, vì Payment đã commit thật.
+💡 Đây là dirty read, nhưng **ở mức nghiệp vụ, không phải ở database**. **Không isolation level nào chặn được**, vì Payment đã commit thật.
 
-✅ **Cách dùng: Semantic Lock.** Status `PENDING` / `RESERVED` đóng vai trò **semantic lock**: nó đánh dấu "dữ liệu này đang nằm trong một saga chưa xong, có thể bị compensation". Quy tắc cho **mọi reader và mọi job**: chỉ thực hiện **hành động không thu hồi được** (xuất vé, gửi email chốt, giao hàng) khi status là **`CONFIRMED`**.
+✅ **Cách giải: Semantic Lock.** Chính trạng thái là cái khoá. `PENDING` hoặc `RESERVED` nghĩa là: "cẩn thận, chưa xong, còn có thể bị hoàn tác". Quy tắc cho **mọi bên đọc và mọi job**: việc **không lấy lại được** (xuất vé, gửi email cuối, giao hàng) chỉ làm khi trạng thái là **`CONFIRMED`**.
 
 ```
  AVAILABLE ──reserve──▶ RESERVED(saga-An) ──charge OK──▶ CONFIRMED
@@ -444,14 +444,14 @@ SELECT id FROM orders WHERE status = 'CONFIRMED' AND ticket_issued = false;   --
 
 ⚠️ **Lưu ý:**
 
-- Semantic lock cần **được giải phóng**: khi saga kết thúc (`CONFIRMED` hoặc compensation đưa về `AVAILABLE`) hoặc khi **hết hạn** bởi một job. Job hết hạn dùng đúng điều kiện owner của **Case 7**.
-- Sắp xếp step theo **15.4.2**: compensable → pivot → retriable. Email và xuất vé là **retriable**, nên đứng **sau** `CONFIRMED`.
+- Cái khoá này phải có lúc **mở**. Hoặc Saga xong (`CONFIRMED`, hoặc quay về `AVAILABLE`), hoặc một job **nhả nó sau một thời gian**. Job đó cũng phải kiểm tra chủ ghế, như **Case 7**.
+- Nhớ thứ tự ở **15.4.2**. Email và vé không hoàn tác được, nên phải làm **sau** `CONFIRMED`.
 
 ---
 
-#### Case 7 — Late compensation
+#### Case 7: Hoàn tác tới quá muộn
 
-**Tình huống:** An giữ A1. Payment của An fail → gửi `ReleaseSeat(A1)`. Message nằm lâu trong queue. Trong lúc đó **job hết hạn** đã release A1, **Bình** giữ A1 và thanh toán xong. Rồi `ReleaseSeat` cũ của An mới tới. Nếu handler viết "set `AVAILABLE`, xoá holder" mà **không hỏi ghế đang của ai**, nó **xoá ghế của Bình**.
+**Chuyện gì xảy ra:** An giữ A1, nhưng An thanh toán hỏng. `ReleaseSeat(A1)` được gửi đi, rồi nằm chờ rất lâu trong hàng đợi. Trong lúc đó **job hết hạn** nhả A1. **Bình** lấy ghế và trả tiền. Giờ `ReleaseSeat` cũ của An mới tới. Nếu code chỉ nói "nhả ghế" **mà không hỏi ghế của ai**, thì **Bình mất ghế**.
 
 ```
  t1  An giữ A1                          status=RESERVED  holder=An
@@ -461,7 +461,7 @@ SELECT id FROM orders WHERE status = 'CONFIRMED' AND ticket_issued = false;   --
  t5  Release của An tới và chạy         status=AVAILABLE holder=NULL   ← xoá vé của Bình
 ```
 
-✅ **Cách dùng: Compensation có điều kiện owner.** Compensation luôn mang theo `sagaId` và chỉ có tác dụng nếu ghế **vẫn thuộc đúng saga đó**.
+✅ **Cách giải: kiểm tra chủ ghế.** Message hoàn tác luôn mang theo `sagaId`. Nó chỉ có tác dụng nếu ghế **vẫn thuộc về Saga này**.
 
 ```sql
 UPDATE seat
@@ -480,15 +480,15 @@ public void on(ReleaseSeat cmd) {
 
 ⚠️ **Lưu ý:**
 
-- **0 rows affected là kết quả bình thường** của compensation (đã release rồi, hoặc ghế đã thuộc người khác). Handler **không được throw** vì sẽ gây retry vô tận.
-- **Job hết hạn dùng cùng điều kiện** `holder = :sagaId`.
-- Compensation vì vậy **idempotent và an toàn khi tới muộn**.
+- **0 dòng ở đây là bình thường.** Ghế đã được nhả, hoặc đã thuộc về người khác. **Đừng ném lỗi**, không thì message cứ quay lại mãi.
+- **Job hết hạn cũng kiểm tra** `holder = :sagaId`.
+- Giờ hoàn tác đã an toàn, kể cả khi tới muộn hoặc tới hai lần.
 
 ---
 
-#### Case 8 — Concurrent commands trên cùng một aggregate
+#### Case 8: Hai lệnh cho một đơn cùng lúc
 
-**Tình huống:** An bấm **Cancel order** ngay lúc event `PaymentSucceeded` tới Order Service. Hai handler cùng đọc order (`RESERVED`, `version = 5`) rồi cùng quyết định theo hiểu biết cũ: một bên ghi `CANCELLED`, bên kia ghi `PAID`. Lần ghi sau **đè** lần ghi trước, order còn lại ở trạng thái sai.
+**Chuyện gì xảy ra:** An bấm **Huỷ**, đúng lúc đó `PaymentSucceeded` tới. Cả hai handler đọc đơn (`RESERVED`, `version = 5`). Một bên ghi `CANCELLED`, bên kia ghi `PAID`. Lần ghi sau **đè lên** lần ghi trước. Đơn giờ bị sai.
 
 ```
  t1  Handler Cancel  đọc order (RESERVED, v5)
@@ -497,7 +497,7 @@ public void on(ReleaseSeat cmd) {
  t4  Handler Payment ghi PAID                ← đè CANCELLED nếu không có version check
 ```
 
-✅ **Cách dùng: Optimistic Locking** (`@Version`). Mỗi lần ghi kiểm tra `version` chưa đổi kể từ lúc đọc. Bên thua nhận **0 rows / `OptimisticLockException`**, **đọc lại** order và **đánh giá lại** bằng state machine của **Case 5**.
+✅ **Cách giải: Optimistic Locking** (`@Version`). Mỗi lần ghi đều kiểm tra: `version` có còn như lúc tôi đọc không? Bên thua nhận **0 dòng / `OptimisticLockException`**. Nó **đọc lại đơn** và **quyết định lại**, theo luật ở **Case 5**.
 
 ```java
 @Entity
@@ -522,73 +522,73 @@ public void on(PaymentSucceeded e) {
 
 ⚠️ **Lưu ý:**
 
-- **Khác Case 2:** Case 2 là **một phép kiểm tra đơn giản trên một cột** (ghế còn trống không) nên nhét được vào `WHERE`. Case 8 là **read-modify-write nhiều field của cả aggregate**, nên dùng `version` để biết "có ai đổi gì kể từ lúc tôi đọc không".
-- **Vì sao Optimistic, không Pessimistic:** conflict hiếm, và các step của saga là các transaction **riêng biệt**, không giữ được lock xuyên nhiều message.
-- **Giới hạn số lần retry** (2–3 lần), sau đó đẩy vào **DLQ**.
-- Retry phải bọc **bên ngoài** transaction (mỗi lần thử là một transaction mới). Cách chắc chắn nhất là đặt `@Retryable` ở bean gọi, `@Transactional` ở bean được gọi. `@Retryable` ở trên là của Spring Retry; **Spring Framework 7** đã có `@Retryable` sẵn trong lõi, với tham số `maxRetries` thay cho `maxAttempts`.
+- **Khác gì Case 2?** Ở đó chỉ kiểm tra **một điều đơn giản** (ghế còn trống không?), nên viết vừa trong `WHERE`. Ở đây bạn đọc nhiều field, suy nghĩ, rồi mới ghi. Nên phải hỏi bằng `version`: "từ lúc tôi đọc tới giờ, có ai sửa gì không?"
+- **Sao không dùng pessimistic lock?** Chuyện này hiếm khi xảy ra. Và các bước của Saga là những transaction **riêng**, nên không thể giữ khoá từ message này sang message khác.
+- **Chỉ thử lại 2–3 lần.** Sau đó đưa vào **DLQ**.
+- Retry phải nằm **bên ngoài** transaction, vì mỗi lần thử cần một transaction mới. Chắc nhất: `@Retryable` ở bean gọi, `@Transactional` ở bean được gọi. `@Retryable` ở trên là của Spring Retry. **Spring Framework 7** có cái riêng, dùng `maxRetries` thay cho `maxAttempts`.
 
 ---
 
-#### Câu phỏng vấn hay gặp
+#### Các câu hay bị hỏi
 
-Nói theo thứ tự: **kết luận → ví dụ ghế A1 → cách chặn → cái giá phải trả**.
+Trả lời theo thứ tự: **câu trả lời ngắn, ví dụ ghế A1, cách chặn, cái giá phải trả**.
 
 **Hỏi: Saga khác two-phase commit (2PC) ở chỗ nào?**
 
-🎤 Saga chia nghiệp vụ thành các **local transaction**. Mỗi step tự commit. Step lỗi thì chạy **compensating transaction**. 2PC giữ lock và chờ mọi bên **vote** rồi mới commit chung: có Isolation nhưng khóa tài nguyên xuyên service và chịu lỗi kém khi một bên không trả lời. Saga chọn **availability**, đổi lại **không có Isolation xuyên suốt**: nó chỉ có ACD. Race condition là hệ quả của lựa chọn đó, và ta xử lý bằng các countermeasure như semantic lock.
+🎤 "Saga là một chuỗi **transaction nhỏ**. Mỗi cái tự commit. Có cái nào hỏng thì tôi chạy **các bước hoàn tác**. Với 2PC, mọi bên giữ khoá và **bỏ phiếu**, rồi cùng commit. Cách đó có Isolation. Nhưng một bên không trả lời là tất cả phải chờ. Saga giữ cho hệ thống **luôn chạy**, cái giá là **không có Isolation**. Nên tôi phải tự xử lý race condition, ví dụ bằng semantic lock."
 
-**Hỏi: Mỗi service đã có transaction rồi, race còn ở đâu?**
+**Hỏi: Service nào cũng có transaction rồi. Vậy race ở đâu?**
 
-🎤 Transaction cục bộ chỉ đúng với **một service tại một lần commit**. Saga commit seat ở Seat, commit tiền ở Payment, rồi mới `CONFIRMED` ở Order. Giữa các lần commit, saga khác đọc được status, job đọc được khoản đã trừ, message có thể bị giao lặp hoặc đảo thứ tự. Race nằm ở **khoảng trống giữa các commit**.
+🎤 "Transaction chỉ đúng **bên trong một service**. Seat commit, rồi Payment commit, sau đó đơn mới thành `CONFIRMED`. **Giữa các lần commit đó**, Saga khác đọc được ghế, job thấy được khoản tiền, và message có thể tới hai lần hoặc sai thứ tự. Race nằm ở đó."
 
 **Hỏi: Hai người mua cùng một ghế, anh/chị thiết kế thế nào?**
 
-🎤 Seat dùng **conditional UPDATE** `WHERE status = 'AVAILABLE'` gán `holder = sagaId`. Saga nhận `0 rows` thì kết thúc `SOLD_OUT`, không gọi Payment. Thay đổi và event ghi cùng transaction qua **Transactional Outbox**. Consumer có **Inbox** nên message giao lặp không giữ ghế lần hai. `ReleaseSeat` chỉ khớp khi `holder = sagaId`, và job hết hạn dùng cùng điều kiện. Email và xuất vé chỉ chạy khi `CONFIRMED`.
+🎤 "Tôi dùng một câu **UPDATE có điều kiện**: `WHERE status = 'AVAILABLE'`, và nó đặt `holder = sagaId`. Ai nhận `0 rows` thì dừng với `SOLD_OUT` và không phải trả tiền. Tôi lưu ghế và sự kiện cùng lúc bằng **Transactional Outbox**. Consumer có **Inbox**, nên message tới hai lần cũng không sao. `ReleaseSeat` chỉ có tác dụng khi `holder = sagaId`, và job hết hạn cũng kiểm tra như vậy. Còn vé thì chỉ gửi khi đơn đã `CONFIRMED`."
 
 **Hỏi: Idempotency có chặn được hai người mua cùng ghế không?**
 
-🎤 Không. Idempotency chặn **cùng một message bị xử lý hai lần**. Hai khách có hai `sagaId` khác nhau, cả hai message đều hợp lệ. Chọn người thắng là việc của conditional UPDATE.
+🎤 "Không. Idempotency chặn **cùng một message có tác dụng hai lần**. Hai khách có hai `sagaId` khác nhau, và cả hai message đều hợp lệ. Câu UPDATE có điều kiện mới chọn ai thắng."
 
 **Hỏi: Dirty read trong saga có phải lỗi isolation của database không?**
 
-🎤 Không. Payment đã commit thật. Nghiệp vụ mới là cái chưa xong. Cách xử lý là **semantic lock**: status `PENDING`/`RESERVED` báo "đang trong saga", và hành động không thu hồi được chỉ chạy khi `CONFIRMED`.
+🎤 "Không. Payment đã commit thật. Chưa xong là chuyện nghiệp vụ. Nên tôi dùng **semantic lock**: `PENDING` hoặc `RESERVED` nghĩa là 'chưa xong', và việc không hoàn tác được thì chỉ làm khi trạng thái là `CONFIRMED`."
 
-**Hỏi: Compensation đến muộn thì sao?**
+**Hỏi: Hoàn tác tới quá muộn thì sao?**
 
-🎤 Compensation mang `sagaId` và chạy `UPDATE ... WHERE holder = :sagaId`. Nếu ghế đã thuộc saga khác, `0 rows`, no-op. Compensation phải **idempotent** và không throw khi `0 rows`.
+🎤 "Lệnh hoàn tác mang theo `sagaId`: `UPDATE ... WHERE holder = :sagaId`. Nếu ghế đã thuộc về người khác, nó đổi `0 rows`, và không có gì xảy ra. Gặp `0 rows` tôi không ném lỗi. Và làm hai lần cũng phải an toàn."
 
-**Hỏi: Làm sao một thay đổi và một message đi cùng nhau?**
+**Hỏi: Làm sao để dữ liệu và message luôn đi cùng nhau?**
 
-🎤 **Transactional Outbox**: ghi event vào bảng outbox trong cùng transaction với dữ liệu, Debezium publish lên Kafka. Relay chết chỉ làm chậm, không mất event. Delivery là at-least-once nên consumer phải idempotent.
+🎤 "Bằng **Transactional Outbox**. Tôi lưu sự kiện vào bảng outbox, trong cùng transaction với dữ liệu. Debezium gửi nó lên Kafka. Debezium sập thì sự kiện tới muộn, nhưng không mất. Nó có thể tới hai lần, nên consumer phải idempotent."
 
 **Hỏi: Có exactly-once không?**
 
-🎤 Ở tầng broker là **at-least-once**. Ở tầng nghiệp vụ ta đạt **effectively-once** bằng Inbox: ghi `messageId` và đổi dữ liệu trong **cùng một transaction**.
+🎤 "Kafka chỉ hứa **ít nhất một lần**. Tôi có được **tác dụng như một lần** nhờ Inbox: lưu `messageId` và sửa dữ liệu trong **một transaction**."
 
-**Hỏi: Payment trả về sau khi saga đã timeout và huỷ order?**
+**Hỏi: Saga đã bỏ cuộc và huỷ đơn. Rồi Payment báo "đã trả tiền". Làm sao?**
 
-🎤 Handler dùng **state machine guard**: chuyển `PAID` chỉ khi status hiện tại cho phép. Order đã `CANCELLED` thì `0 rows`, và handler chạy compensation `RefundPayment`.
+🎤 "Câu UPDATE sang `PAID` chỉ chạy nếu trạng thái cũ cho phép. Đơn đã `CANCELLED`, nên đổi được `0 rows`. Vậy là tôi biết phải trả lại tiền bằng `RefundPayment`."
 
-**Hỏi: Orchestration và Choreography, race condition có khác không?**
+**Hỏi: Race trong Orchestration và Choreography có khác nhau không?**
 
-🎤 Race trên dữ liệu **giống nhau**, vì cả hai đều commit từng step. Orchestration gom quyết định "step tiếp hay compensation" vào một chỗ nên dễ kiểm soát thứ tự. Choreography có thêm nguy cơ các event tới các service không cùng lúc. Cả hai đều cần **Inbox, Outbox, state machine guard, và compensation có điều kiện owner**.
+🎤 "Race trên dữ liệu thì **như nhau**, vì cả hai đều commit từng bước. Với Orchestration, một chỗ quyết định làm gì tiếp, nên dễ kiểm soát thứ tự hơn. Với Choreography, sự kiện có thể tới các service vào lúc khác nhau. Cả hai đều cần **Inbox, Outbox, kiểm tra trạng thái và kiểm tra chủ**."
 
 ### 15.5 Resilience
 
-**Timeout mọi external call.** Thang timeout hợp lý:
+**Mọi lời gọi ra ngoài đều cần timeout.** Con số hợp lý:
 
 ```
 Redis: 50–100ms  <  DB fallback: 2–3s  <  Gateway: 10–15s
 ```
 
-Redis timeout dài sẽ **mất lợi ích fail nhanh**.
+Chờ Redis quá lâu thì cache **không còn ý nghĩa**.
 
 **Retry:**
 
-- Chỉ với lỗi **transient** (tạm thời).
-- **Exponential backoff + jitter** (1s, 2s, 4s… + random) → tránh **retry storm / thundering herd**.
-- Kèm **Idempotency-Key**.
-- ⚠️ **Không tự retry** khi gọi **cổng thanh toán** mà **không rõ đã charge chưa** → **verify before retry** (hỏi trạng thái giao dịch trước).
+- Chỉ khi trục trặc **có thể tự hết**.
+- **Mỗi lần chờ lâu hơn, cộng chút ngẫu nhiên** (1s, 2s, 4s… + random). Không thì mọi client quay lại cùng lúc (**retry storm / thundering herd**).
+- Gửi kèm **Idempotency-Key**.
+- ⚠️ **Cổng thanh toán không trả lời? Đừng cứ thế gửi lại.** Có thể nó **đã trừ tiền rồi**. Hãy **hỏi trạng thái** giao dịch trước (verify before retry).
 
 **Circuit Breaker** (cầu dao):
 
@@ -598,70 +598,70 @@ OPEN    → (hết thời gian chờ) → HALF-OPEN (thử vài request)
 HALF-OPEN → thành công: CLOSED | thất bại: OPEN
 ```
 
-Dùng **Resilience4j** (thay Hystrix). 🧪 Fallback: "Hệ thống thanh toán gián đoạn, thử lại sau" — booking vẫn ở `PENDING`.
+Dùng **Resilience4j** (Hystrix đã cũ). 🧪 Người dùng thấy: "Hệ thống thanh toán tạm thời không dùng được, vui lòng thử lại sau." Booking vẫn là `PENDING`.
 
-**Bulkhead:** cô lập **thread pool / connection pool** theo từng dependency (LB/pool riêng cho từng service) để 1 dependency lỗi không kéo sập mọi thứ.
+**Bulkhead:** cho mỗi hệ thống đối tác một **thread pool hoặc connection pool riêng**. Một cái bị treo cũng không ăn hết mọi thứ.
 
-**Dead Letter Queue (DLQ):** chuyển message xử lý lỗi sang một queue riêng, tránh **"poison pill"** (1 message hỏng chặn cả partition).
+**Dead Letter Queue (DLQ):** đưa message lúc nào cũng lỗi sang hàng đợi riêng. Không thì một message hỏng (**"poison pill"**) chặn cả partition.
 
-**Graceful degradation (suy giảm có kiểm soát):**
+**Graceful degradation: làm ít đi, nhưng vẫn chạy:**
 
-| Khi... sập | Fallback |
+| Cái gì sập | Dùng gì thay |
 | --- | --- |
-| Redis | **Pessimistic DB** |
+| Redis | Khoá trong **DB** (pessimistic) |
 | Elasticsearch | **Aurora Reader** |
-| Payment | **Circuit Breaker** |
+| Payment | **Circuit Breaker** mở ra |
 | Kafka publish | Gọi **API nội bộ** / chờ **scheduled job** |
-| Reader | LB chuyển Reader khác (cần **≥2 Reader**) |
+| Reader | Load balancer chuyển sang Reader khác (cần **≥2 Reader**) |
 
-**Health check:** endpoint có kiểm tra DB/Redis/Kafka chỉ dùng cho **LB và `readinessProbe`**. **Không** dùng nó cho `livenessProbe`: DB chậm sẽ khiến K8s restart hàng loạt pod (xem 33.4).
+**Health check:** endpoint có hỏi DB, Redis, Kafka chỉ dành cho **load balancer và `readinessProbe`**. **Đừng** dùng cho `livenessProbe`. DB chậm là Kubernetes restart hết pod của bạn (xem 33.4).
 
-**Redis sập ≠ "chỉ chậm":**
+**Redis sập. Không chỉ là "chậm hơn chút":**
 
-1. Có **2 loại lỗi** cần catch: **key miss** (script trả `-1`) và **connection exception**.
-2. Ở tải cao, **toàn bộ request dồn xuống DB** → hết connection pool → **suy giảm khả dụng thật** (partial outage). Tính **đúng đắn** vẫn giữ được nhờ DB lock.
-3. **Đường hoàn trả** (`INCR`/`SREM`) cũng cần fallback.
+1. Có **2 kiểu hỏng khác nhau**: **không có key** (script trả về `-1`), và **Redis không trả lời** (exception). Phải xử lý cả hai.
+2. Khi đông người dùng, **mọi request giờ dồn vào DB**. Connection cạn, và một số người gặp lỗi. Không bán trùng, vì khoá trong DB vẫn bảo vệ. Nhưng hệ thống **sập một phần**.
+3. **Việc trả ghế** (`INCR`/`SREM`) cũng cần đường dự phòng.
 
 ### 15.6 Observability
 
-**3 trụ cột:**
+**Ba tín hiệu:**
 
 - **Logs:** Splunk, OpenSearch, Datadog, Loki…
-- **Metrics:** theo **RED** — **R**ate (số request/s), **E**rrors (tỷ lệ lỗi), **D**uration (độ trễ).
+- **Metrics:** nhớ chữ **RED**. **R**ate (số request mỗi giây), **E**rrors (bao nhiêu cái lỗi), **D**uration (mất bao lâu).
 - **Traces:** đường đi của 1 request qua nhiều service.
 
-**Distributed tracing:**
+**Tracing chạy thế nào:**
 
-- **Trace ID** sinh từ gateway; mỗi service tạo **Span** (Span ID + Parent Span ID) → ghép thành cây gọi.
-- **Propagate** qua **HTTP header** (W3C `traceparent`) và **Kafka message header**.
-- ⚠️ **Consumer phải tự đọc lại** header và đặt vào **MDC**, vì **ThreadLocal không tự đi qua ranh giới message queue**.
+- Gateway cho request một **Trace ID**. Mỗi service thêm một **Span** của mình (có id riêng, và id của cái trước). Ghép lại thì thấy ai đã gọi ai.
+- Id đi theo trong **HTTP header** (`traceparent`, chuẩn W3C) và trong **header của message Kafka**.
+- ⚠️ **Consumer phải tự đọc header** và đưa id vào ngữ cảnh log (**MDC**). **ThreadLocal không tự đi qua hàng đợi được.**
 - Công cụ: Jaeger, Zipkin, Datadog APM, AppDynamics.
 
-🧪 **Ví dụ:** user báo lỗi → lấy `traceId` từ response (RFC 9457) → tìm trong log/trace → thấy chuỗi `Gateway → Booking → Payment` và biết Payment chậm 8s.
+🧪 **Ví dụ:** người dùng báo lỗi. Bạn lấy `traceId` trong câu trả lời (RFC 9457) rồi tìm. Bạn thấy `Gateway → Booking → Payment`, và Payment mất 8s. Tìm ra rồi.
 
 ### 15.7 Debezium / CDC
 
-**Debezium** là **Kafka Connect source connector** — chạy trong **Kafka Connect cluster**, **không phải service tự viết**.
+**Debezium** đọc thay đổi trong database rồi gửi lên Kafka. Nó là một **connector của Kafka Connect** có sẵn. Nó chạy trong **cluster Kafka Connect**. **Bạn không phải viết nó.**
 
 - Cần Postgres `wal_level=logical` + quyền `REPLICATION`.
 - Đọc **WAL** của DB → produce **thẳng vào Kafka topic**.
-- Snapshot, replication slot, dạng event `op = c/u/d/r`, và vì sao slot bị kẹt làm đầy đĩa: **15.21**.
+- Nó bắt đầu thế nào (snapshot), nhớ chỗ đang đọc ra sao (slot), sự kiện trông thế nào (`op = c/u/d/r`), và vì sao slot bị kẹt làm đầy đĩa: **15.21**.
 
-**Phần consume Kafka → index Elasticsearch phải tự viết** (Consumer/Indexer service): parse event (`op = c/u/d` = create/update/delete), map document, gọi ES. Đặt trong **Backend boundary**, **tách khỏi Search Service** cho đúng single-responsibility & scale độc lập; team nhỏ có thể gộp thành module nền.
+**Phần tiếp theo bạn phải tự viết:** một service nhỏ đọc Kafka rồi ghi vào Elasticsearch. Nó xem sự kiện (`op = c/u/d` = thêm/sửa/xoá), tạo document, rồi gọi Elasticsearch. Để nó **tách khỏi Search Service**, mỗi bên một việc. Team nhỏ thì có thể gộp làm phần chạy nền của service khác.
 
-**3 cách đồng bộ sang ES:**
+**3 cách giữ Elasticsearch luôn mới:**
 
-1. **Dual write** (ghi DB + ES từ app) — rủi ro **lệch dữ liệu**.
-2. **CDC Debezium** — **khuyến nghị**: gần real-time, đọc từ **nguồn sự thật**.
-3. **Batch `@Scheduled`** theo `updated_at` — đơn giản, **trễ hơn**, cần cursor.
+1. **App ghi cả hai nơi** (dual write): sớm muộn gì cũng **lệch nhau**.
+2. **CDC với Debezium**: **nên chọn**. Gần như tức thì, và đọc từ **dữ liệu gốc**.
+3. **Một job (`@Scheduled`)** nhìn vào `updated_at`: đơn giản, nhưng **trễ hơn**, và phải nhớ lần trước dừng ở đâu.
 
-**ES mapping:**
+**Hai kiểu chữ trong Elasticsearch:**
 
-- **`keyword`:** exact match / filter / sort / aggregate, **không tách từ** (tìm "vietnam" **không** ra "Vietnam Airlines").
-- **`text`:** tokenized, tìm **gần đúng**, có scoring.
-- Dùng **cả hai cho 1 field** (`airline` text + `airline.keyword`). `date` cho range query.
+- **`keyword`:** nguyên cả chuỗi, khớp chính xác. Để lọc, sắp xếp, đếm. Nó **không tách thành từ**: tìm "vietnam" thì **không** ra "Vietnam Airlines".
+- **`text`:** tách thành từng từ. Để tìm kiếm như Google, có chấm điểm, gõ sai chút vẫn ra.
+- Dùng **cả hai cho một field** (`airline` và `airline.keyword`). Ngày tháng thì dùng `date`.
 
-**ES vs Read Replica:** ES mạnh ở search/filter/aggregation phức tạp. Nhược điểm: thêm hệ thống cần vận hành, thêm pipeline CDC, **không hợp join/transaction**, **eventual consistency**.
+**Elasticsearch hay read replica?** Elasticsearch rất giỏi tìm kiếm, lọc và đếm. Nhưng thêm một hệ thống phải vận hành, cần đường ống CDC, **kém join và không có transaction**, và luôn trễ hơn một chút.
 
 ### 15.8 📊 Kiến trúc microservice điển hình
 
@@ -741,7 +741,7 @@ Dùng **Resilience4j** (thay Hystrix). 🧪 Fallback: "Hệ thống thanh toán 
    outbox row ─▶ publish to Kafka (key = aggregate id) ⇒ at-least-once ⇒ consumer must be idempotent (Inbox)
 ```
 
-Chi tiết Debezium Outbox Event Router, vì sao key phải là aggregate id: **15.22**. Cặp **Outbox (producer) + Inbox (consumer)** xem **15.4c Case 3 và Case 4**.
+Nói thêm về Event Router, và vì sao key phải là aggregate id: **15.22**. Cặp đôi **Outbox (bên gửi) + Inbox (bên nhận)**: **15.4c Case 3 và Case 4**.
 
 ### 15.13 📊 Circuit Breaker: máy trạng thái
 
@@ -804,18 +804,18 @@ Chi tiết Debezium Outbox Event Router, vì sao key phải là aggregate id: **
 
 | Thành phần | Vai trò | Ví dụ |
 | --- | --- | --- |
-| **Service Discovery** | Service tìm nhau mà không hardcode IP | Eureka, Consul, **K8s Service/DNS** |
-| **Config Server** | Cấu hình tập trung | Spring Cloud Config, K8s ConfigMap/Secret |
-| **API Gateway** | Cổng vào duy nhất: auth, rate limit, routing | Spring Cloud Gateway, Kong, AWS API Gateway |
-| **BFF** (Backend For Frontend) | Gateway riêng cho từng loại client (web/mobile), gộp dữ liệu | |
-| **Service Mesh** | Sidecar lo mTLS, retry, tracing giữa các service **không đổi code** | Istio, Linkerd |
+| **Service Discovery** | Service tìm nhau bằng tên, không bằng IP | Eureka, Consul, **K8s Service/DNS** |
+| **Config Server** | Mọi cấu hình ở một chỗ | Spring Cloud Config, K8s ConfigMap/Secret |
+| **API Gateway** | Cửa chính: đăng nhập, rate limit, định tuyến | Spring Cloud Gateway, Kong, AWS API Gateway |
+| **BFF** (Backend For Frontend) | Một backend nhỏ riêng cho web, một cái riêng cho app. Nó ghép dữ liệu lại |  |
+| **Service Mesh** | Mỗi service có một "trợ lý" đi kèm lo mTLS, retry, tracing, **không phải sửa code** | Istio, Linkerd |
 
 ### 15.19 Mở rộng: SLI / SLO / SLA
 
-- **SLI** (Indicator): số đo thực tế (VD % request < 200ms).
-- **SLO** (Objective): mục tiêu nội bộ (VD 99.9% request < 200ms).
-- **SLA** (Agreement): cam kết với khách + hậu quả nếu vi phạm.
-- **Error budget** = 100% − SLO (VD 99.9% → được "phép" lỗi 0.1%, ≈ 43 phút/tháng). Hết budget → ưu tiên độ tin cậy hơn tính năng mới.
+- **SLI** (Indicator): **thứ bạn đo**. Ví dụ: % request nhanh hơn 200ms.
+- **SLO** (Objective): **mục tiêu của bạn**. Ví dụ: 99,9% request nhanh hơn 200ms.
+- **SLA** (Agreement): **lời hứa với khách hàng**. Không giữ được thì phải đền.
+- **Error budget** = 100% − SLO. Với 99,9% thì bạn được phép lỗi 0,1%, khoảng 43 phút mỗi tháng. Dùng hết rồi? Dừng làm tính năng mới, lo cho hệ thống ổn định trước.
 
 | Availability | Downtime cho phép / năm | / tháng |
 | --- | --- | --- |
@@ -834,31 +834,31 @@ Chi tiết Debezium Outbox Event Router, vì sao key phải là aggregate id: **
  └──────────────────────────┘   (không giữ object)    └──────────────────────────┘
 ```
 
-- **Entity:** có danh tính (id), thay đổi theo thời gian. **Value Object:** định nghĩa bởi giá trị, bất biến (`Money`). **Aggregate:** cụm object luôn nhất quán cùng nhau, truy cập **chỉ qua Aggregate Root**; **mỗi transaction chỉ sửa 1 aggregate**.
+- **Entity:** có id, và thay đổi được. Đơn hàng đổi trạng thái vẫn là đơn hàng đó. **Value Object:** không có id và không bao giờ đổi. 100 đồng là 100 đồng (`Money`). **Aggregate:** nhóm object thuộc về nhau, như đơn hàng và các món trong đơn. Chỉ sửa chúng **qua cái chính (Aggregate Root)**, và **mỗi transaction chỉ sửa 1 aggregate**.
 
-### 15.21 Debezium đi sâu
+### 15.21 Debezium chi tiết
 
-**Vấn đề.** Service Search không được đọc DB của Booking. Job `SELECT * WHERE updated_at > ?` mỗi phút thì bỏ sót dòng bị sửa hai lần trong phút đó (chỉ thấy lần cuối), và không thấy `DELETE` nếu không có cột xóa mềm. Trigger trong DB đẩy Kafka thì logic phát tán nằm trong database, transaction kéo dài, và vẫn dễ lệch khi trigger lỗi. Dual-write từ ứng dụng (ghi DB rồi gọi ES) mất một trong hai bên.
+**Vấn đề.** Search service cần dữ liệu của Booking, nhưng không được đọc database của Booking. Làm sao? Job chạy `SELECT * WHERE updated_at > ?` mỗi phút thì bị sót: dòng đổi hai lần trong một phút chỉ thấy lần cuối, còn `DELETE` thì không thấy gì. Trigger trong database làm transaction nào cũng dài ra. Còn app ghi cả hai nơi thì một nơi có thể hỏng.
 
-**Vì sao đọc WAL.** Postgres đã ghi mọi commit vào WAL để tự phục hồi và để nuôi replica. Logical decoding đọc cuốn đó thành từng thay đổi dòng (insert, update, delete), đúng thứ tự commit, không thêm đường ghi thứ hai trong code nghiệp vụ. Debezium là một connector của Kafka Connect làm vai trò client replication đó. Khung ngắn nằm ở **15.7**.
+**Ý tưởng: đọc nhật ký của chính database.** Postgres ghi mọi thay đổi vào một cuốn log, gọi là **WAL**. Nó cần log này để hồi phục sau khi sập, và để nuôi replica. Debezium đọc đúng cuốn log đó, như một replica. Nó thấy mọi lần thêm, sửa, xoá, đúng thứ tự. Code nghiệp vụ không phải sửa. (Bản ngắn: **15.7**.)
 
-**Sau khi chạy được gì.**
+**Bạn được gì.**
 
-- Mọi commit trên bảng đã chọn trở thành event trên Kafka, gồm cả xóa.
-- Connector chết rồi sống lại thì đọc tiếp từ LSN đã xác nhận, không quét lại cả bảng.
-- Search, audit, warehouse bám cùng một dòng sự kiện, Booking không gọi từng chỗ.
+- Mọi thay đổi trong các bảng bạn chọn đều thành sự kiện trên Kafka, kể cả xoá.
+- Connector dừng rồi chạy lại thì đi tiếp từ chỗ cũ (nó nhớ một vị trí, gọi là LSN).
+- Search, audit và kho dữ liệu cùng đọc một dòng sự kiện. Booking không phải gọi từng nơi.
 
-Cái không nhận được: gần thời gian thực, không phải cùng transaction với người đọc ES. ES trễ vài trăm ms đến vài giây là bình thường. Connector dừng lâu thì WAL không được xóa.
+Đây không phải cùng một transaction: Elasticsearch trễ vài trăm ms tới vài giây. Chuyện đó bình thường. Nhưng connector ngừng lâu thì Postgres không xoá được log cũ.
 
 **Cách hoạt động.**
 
-Physical replication gửi các page đĩa. Logical replication gửi "dòng A1, remaining từ 1 thành 0". Logical cần `wal_level=logical` vì WAL mặc định không đủ thông tin để dựng lại từng cột. Đổi tham số này phải restart Postgres.
+Có hai cách chép một database Postgres. **Vật lý (physical)**: gửi các trang đĩa. **Logic (logical)**: gửi những câu như "dòng A1, remaining từ 1 xuống 0". Debezium cần cách logic, nên phải đặt `wal_level=logical` và khởi động lại Postgres.
 
 | Thành phần | Vai trò |
 | --- | --- |
-| Publication | Tập bảng `pgoutput` được phép phát. Bảng ngoài publication không thành event |
-| Replication slot | Nhớ LSN connector đã xác nhận. Mọi WAL sau LSN đó bị **giữ lại** |
-| Kafka Connect | Chạy connector, lưu offset riêng ở topic nội bộ (`connect-offsets`), ngoài slot |
+| Publication | Danh sách bảng Debezium được thấy. Bảng khác không tạo sự kiện |
+| Replication slot | Dấu trang: connector đã đọc tới đâu? Postgres **giữ lại** mọi log từ đó trở đi |
+| Kafka Connect | Chạy connector. Nó cũng có dấu trang riêng, trong topic `connect-offsets` |
 
 ```
  COMMIT trên primary
@@ -873,9 +873,9 @@ Physical replication gửi các page đĩa. Logical replication gửi "dòng A1,
  Postgres xóa được WAL có LSN < 2500, nếu không replica nào khác còn cần
 ```
 
-Slot được tạo **trước** snapshot. WAL sinh ra trong lúc quét bảng không rơi mất. Snapshot mặc định `initial` đọc bảng trong transaction repeatable read, mỗi dòng phát với `op = "r"`, rồi chuyển sang stream. Sự kiện vừa nằm trong snapshot vừa xuất hiện ở đầu stream có thể trùng. Consumer CDC phải chịu được trùng (upsert theo khóa chính, không insert mù).
+Trước hết Debezium đặt dấu trang (slot). Rồi nó đọc mọi dòng đã có sẵn (**snapshot**, chế độ `initial`) và gửi từng dòng với `op = "r"`. Sau đó nó đi theo log. Nhờ vậy không sót gì ở giữa. Nhưng lúc chuyển từ bước này sang bước kia, một dòng có thể tới hai lần. Vì vậy hãy ghi bằng **upsert** (theo khoá chính), đừng insert thẳng.
 
-🧪 **Một update ghế.**
+🧪 **Một cái ghế thay đổi:**
 
 ```json
 {
@@ -886,51 +886,51 @@ Slot được tạo **trước** snapshot. WAL sinh ra trong lúc quét bảng k
 }
 ```
 
-Ví dụ trên cần `REPLICA IDENTITY FULL`. Với `DEFAULT`, event `u` có `before` là **null** trừ khi khóa chính đổi, còn event `d` chỉ mang khóa chính. Muốn `before` đủ mọi cột (audit "giá cũ là bao nhiêu"), đặt `REPLICA IDENTITY FULL` cho bảng đó. Không có khóa và identity là `NOTHING` thì update/delete không đủ dữ liệu để biết dòng nào đổi.
+Muốn thấy cả giá trị cũ (`before`)? Bảng cần `REPLICA IDENTITY FULL`, như ví dụ này. Với cài đặt thường (`DEFAULT`), `before` là **null** khi update (`u`), trừ khi khoá chính đổi. Còn delete (`d`) chỉ mang khoá chính. Với `NOTHING` và không có khoá thì còn không biết là dòng nào.
 
 | `op` | Khi nào |
 | --- | --- |
 | `c` | insert |
 | `u` | update |
-| `d` | delete. `after` null. Có thể thêm tombstone (key, value null) để log compaction quên key |
+| `d` | delete. `after` là null. Sau đó thường có thêm một message chỉ có key và null (**tombstone**), để log compaction quên key đó |
 | `r` | dòng đọc lúc snapshot |
 
-Topic mặc định `{topic.prefix}.{schema}.{table}`. Thứ tự WAL là thứ tự trên primary. Kafka chỉ giữ thứ tự trong một partition, nên key message phải là khóa của dòng (`A1`). Hai ghế khác nhau đi hai partition vẫn đúng.
+Topic có tên `{topic.prefix}.{schema}.{table}`. Log thì đúng thứ tự. Nhưng Kafka chỉ giữ thứ tự trong một partition. Vì vậy key của message phải là key của dòng (`A1`).
 
-⚠️ **Slot và đĩa.** WAL là một chuỗi chung. Publication chỉ có bảng `outbox` thì connector chỉ nhận event của `outbox`, nhưng slot vẫn chặn xóa WAL của **mọi** bảng cho đến khi LSN được xác nhận. Bảng outbox im, bảng `seat` ghi liên tục, connector không nhận event nên không nhích slot, đĩa đầy. `heartbeat.interval.ms` để connector xác nhận LSN cả khi bảng nó theo dõi không có thay đổi; nếu ghi nhiều nằm ở **database khác** trên cùng server thì cần thêm `heartbeat.action.query` để tạo một thay đổi thật. Chốt an toàn phía Postgres: `max_slot_wal_keep_size` (mất slot còn hơn đầy đĩa). Connector bỏ hẳn thì phải xóa slot. Hai connector không chia sẻ một slot: xác nhận của một bên làm bên kia mất vị trí.
+⚠️ **Đĩa có thể đầy.** Postgres giữ toàn bộ log tới khi Debezium nói "tôi đọc rồi". Log này **mọi bảng dùng chung**. Giả sử Debezium chỉ theo dõi bảng `outbox`, và ở đó không có gì xảy ra. Nhưng bảng `seat` thì thay đổi liên tục. Debezium không nhận sự kiện nào, dấu trang đứng yên, và log cứ phình ra. **Cách tránh:** `heartbeat.interval.ms` giúp dấu trang nhích lên cả khi không có gì. Bảng bận rộn nằm ở **database khác** trên cùng server? Khi đó cần thêm `heartbeat.action.query`, để tạo một thay đổi nhỏ có thật. Chốt chặn cuối là `max_slot_wal_keep_size`: thà mất slot còn hơn đầy đĩa. Không dùng connector nữa thì xoá slot của nó. Và đừng bao giờ cho hai connector dùng chung một slot.
 
-⚠️ **Snapshot bảng lớn.** `initial` giữ slot suốt thời gian quét. Quét vài giờ thì WAL vài giờ nằm trên đĩa. Outbox không cần phát lịch sử: `snapshot.mode=no_data` (bản cũ gọi `schema_only`) chỉ lấy schema rồi stream từ LSN hiện tại.
+⚠️ **Bảng lớn.** Với `initial`, Debezium đọc cả bảng trước. Mất vài giờ thì Postgres phải giữ log của vài giờ. Với outbox thì không cần dòng cũ. Dùng `snapshot.mode=no_data` (tên cũ: `schema_only`), nó sẽ bắt đầu từ bây giờ.
 
 **Nên học tiếp.**
 
-- WAL và LSN: con trỏ byte trong log, vì sao replica và Debezium cùng dựa vào nó.
-- Logical và physical replication: page và dòng khác nhau thế nào, `wal_level` đổi cái gì.
-- Kafka Connect: source connector, converter, SMT, ba topic nội bộ offsets / configs / status. Debezium không chạy một mình ngoài Connect.
-- `REPLICA IDENTITY`: nội dung `before` phụ thuộc cấu hình này.
-- Heartbeat và giám sát `pg_replication_slots` (độ trễ LSN, dung lượng WAL bị giữ).
+- WAL và LSN: cuốn log và vị trí trong log. Replica và Debezium đều dùng.
+- Replication logic và vật lý, và `wal_level` thay đổi điều gì.
+- Kafka Connect: source connector, converter, SMT (sửa nhỏ trên từng message), và ba topic riêng của nó.
+- `REPLICA IDENTITY`: quyết định bạn thấy gì trong `before`.
+- Theo dõi `pg_replication_slots`: slot đang chậm bao xa, và bao nhiêu log đang bị giữ?
 
-🎤 **Hỏi: Debezium khác job quét `updated_at`?** Job quét thấy trạng thái lúc nó chạy, mất các update trung gian và mất delete cứng. Debezium phát từng commit đã có trong WAL và đánh dấu tiếp tục bằng LSN. Đổi lại phải trông slot, nếu không đĩa primary đầy.
+🎤 **Hỏi: Sao dùng Debezium mà không dùng job quét `updated_at`?** "Job chỉ thấy tình trạng lúc nó chạy. Nó sót thay đổi ở giữa, và không bao giờ thấy lệnh xoá thật. Debezium đọc mọi thay đổi từ log của database, và nhớ mình đọc tới đâu. Nhưng tôi phải theo dõi slot, không thì đầy đĩa."
 
-### 15.22 Outbox đi sâu
+### 15.22 Outbox chi tiết
 
-**Vấn đề.** Một transaction của Postgres không bao gồm Kafka. Hai cách viết thẳng đều hỏng:
+**Vấn đề.** Transaction của Postgres không gộp được Kafka. Nên cả hai cách đơn giản đều hỏng:
 
 ```
  A. COMMIT ghế xong mới kafka.send     → chết giữa hai bước: ghế đã giữ, Payment không bao giờ biết
  B. kafka.send xong mới COMMIT          → send xong rồi rollback ghế: Payment trừ tiền một ghế không tồn tại
 ```
 
-2PC (XA) cho DB và Kafka cùng commit được, nhưng giữ khóa qua hai hệ thống, coordinator chết thì heuristic, và vận hành nặng. Saga cần một sự kiện chắc chắn sau khi ghế đã commit, không cần hai resource lock cùng lúc. Sơ đồ ngắn ở **15.12**.
+2PC (XA) có thể commit cả hai cùng lúc. Nhưng nó giữ khoá ở cả hai hệ thống, khó vận hành, và khi người điều phối chết thì không ai biết đâu là đúng. Saga không cần tới mức đó. Nó chỉ cần **một sự kiện chắc chắn sẽ tới** sau khi ghế được lưu. Hình ngắn: **15.12**.
 
-**Vì sao thêm một bảng outbox.** Dòng outbox và dòng ghế commit trong **một** transaction local. Sự kiện trở thành dữ liệu. Một relay đọc bảng đó và publish. Relay chỉ cần at-least-once: gửi lại thì consumer inbox bỏ qua. Không còn cửa sổ "commit rồi mất event", cũng không còn event ma cho transaction đã rollback.
+**Ý tưởng: ghi sự kiện vào một cái bảng.** Dòng trong `outbox` và dòng của ghế được lưu trong **một** transaction. Cả hai cùng có, hoặc không có gì. Rồi một trợ lý (**relay**) đọc bảng và gửi sự kiện lên Kafka. Nó có thể gửi trùng. Không sao, vì inbox của consumer sẽ bỏ qua. Không sự kiện nào bị mất, và không có sự kiện cho việc đã bị rollback.
 
-**Sau khi áp dụng được gì.**
+**Bạn được gì.**
 
-- Ghế và ý định "báo cho Payment" cùng sống hoặc cùng mất.
-- Relay chết thì dòng vẫn nằm trong bảng (polling) hoặc vẫn nằm sau LSN (Debezium). Chạy lại là phát tiếp, không cần khách bấm lại.
-- `SELECT` bảng outbox ra các event chưa đi, dùng để cảnh báo saga kẹt.
+- Ghế và lời nhắn "báo cho Payment" được lưu cùng nhau, hoặc không có gì cả.
+- Relay chết thì sự kiện vẫn còn đó. Chạy lại là nó làm tiếp.
+- `SELECT` trên outbox cho thấy sự kiện nào còn chờ. Tốt để đặt cảnh báo.
 
-Cái không nhận được: khách chưa được xác nhận đồng bộ là Payment đã trừ tiền. Đó vẫn là eventual consistency. Event vẫn có thể tới hai lần. Đúng một lần ở nghiệp vụ là inbox (**13.23**), không phải outbox. Race hai người mua một ghế cũng không được outbox giải quyết (**15.4c**).
+Bạn không có: khách không biết ngay thanh toán có được không. Sự kiện vẫn có thể tới hai lần, việc đó do **inbox** lo (**13.23**). Còn hai người cùng muốn một ghế là chuyện khác (**15.4c**).
 
 **Cách hoạt động.**
 
@@ -951,11 +951,11 @@ VALUES (
 COMMIT;
 ```
 
-`UPDATE` ra 0 dòng thì ứng dụng rollback. Outbox không có dòng. Payment không thấy ghế mà thực ra không giữ được.
+Câu `UPDATE` đổi 0 dòng? Rollback. Outbox vẫn trống, và Payment không bao giờ nghe về cái ghế không ai lấy được.
 
-Relay có hai kiểu. Con trỏ của chúng khác nhau.
+Có hai kiểu relay. Chúng nhớ chỗ đang làm theo cách khác nhau.
 
-**Polling.** Con trỏ là cột `published` do chính service cập nhật.
+**Polling:** một job cứ nhìn vào bảng liên tục. Nó đánh dấu từng dòng bằng `published`.
 
 ```sql
 SELECT id, aggregatetype, aggregateid, type, payload
@@ -966,7 +966,7 @@ FOR UPDATE SKIP LOCKED
 LIMIT 100;
 ```
 
-`SKIP LOCKED` để hai instance không lấy cùng một dòng. Gửi Kafka thành công rồi mới `published = true`.
+`SKIP LOCKED`: hai instance không bao giờ lấy cùng một dòng. Chỉ đặt `published = true` sau khi Kafka đã báo "OK".
 
 ```
  T1  đọc dòng, gửi Kafka, broker đã ghi
@@ -974,16 +974,16 @@ LIMIT 100;
  T3  process mới đọc lại dòng, gửi lần hai
 ```
 
-Consumer phải có inbox. Nhiều worker `SKIP LOCKED` còn có thể gửi ghế A1 và ghế B2 xong trước một event A1 cũ hơn nếu chúng không chung worker. Muốn thứ tự theo ghế thì một luồng cho mỗi aggregate, hoặc bỏ polling.
+Consumer cần inbox. Và cẩn thận khi có nhiều worker: sự kiện mới của ghế A1 có thể vượt lên trước sự kiện cũ. Muốn giữ thứ tự cho từng ghế, dùng một thread cho mỗi aggregate, hoặc đừng dùng polling.
 
-**Debezium Outbox Event Router.** Con trỏ là LSN của slot, không phải cột `published`. Vì vậy **không update** dòng outbox sau khi gửi. Update vừa thừa vừa thành một event CDC nữa. Connector chỉ xem bảng `outbox`. SMT `io.debezium.transforms.outbox.EventRouter` bỏ envelope `before/after/op`, phát event nghiệp vụ.
+**Debezium Outbox Event Router:** nó đọc log, nên không cần cột `published`. **Đừng bao giờ sửa dòng trong outbox.** Sửa chỉ tạo thêm một sự kiện thừa. Debezium chỉ theo dõi bảng `outbox`. Một plug-in nhỏ (`io.debezium.transforms.outbox.EventRouter`) bỏ phần kỹ thuật (`before/after/op`) và chỉ gửi sự kiện của bạn.
 
 | Cột | Trên Kafka |
 | --- | --- |
-| `aggregatetype` | Topic. Mặc định là `outbox.event.seat`; cấu hình bên dưới đổi thành `seat` |
-| `aggregateid` | Key. Mọi event của ghế A1 vào một partition |
+| `aggregatetype` | Topic. Bình thường là `outbox.event.seat`. Cấu hình bên dưới đổi thành `seat` |
+| `aggregateid` | Key. Mọi sự kiện của ghế A1 vào một partition |
 | `payload` | Value |
-| `type` | Header `eventType=SeatReserved` (phải khai báo ở `additional.placement`) để chọn handler trước khi parse body |
+| `type` | Một header, `eventType=SeatReserved`. Nhờ vậy consumer biết đó là gì trước khi đọc nội dung. (Phải khai báo trong `additional.placement`) |
 
 ```
 plugin.name=pgoutput
@@ -1001,7 +1001,7 @@ transforms.outbox.table.field.event.key=aggregateid
 transforms.outbox.table.field.event.payload=payload
 ```
 
-`no_data` để lần bật connector không phát lại mọi dòng đang nằm trong bảng. Dòng đó là việc đã phát hoặc là việc của relay cũ, không phải snapshot trạng thái ghế. Xóa dòng cho bảng khỏi phình: `tombstones.on.delete=false`, vì xóa là dọn nhà, không phải "ghế đã mất". Router bỏ qua delete. Người ghi chỉ được insert. Update trên outbox là bug.
+Dùng `no_data`, không thì lúc bật lên Debezium gửi lại hết dòng cũ. Xoá dòng cũ để bảng không phình, và đặt `tombstones.on.delete=false`: lệnh xoá này chỉ là dọn dẹp. Router bỏ qua lệnh xoá. Nên app chỉ **insert** vào outbox. Có update ở đó là bug.
 
 ```
  Một transaction: seat + outbox
@@ -1016,29 +1016,29 @@ transforms.outbox.table.field.event.payload=payload
  Payment: INSERT inbox(saga-An:SeatReserved) + trừ tiền, cùng một transaction
 ```
 
-🧪 **Vì sao key là `A1`, không phải UUID của dòng outbox.** `SeatReserved` rồi `SeatReleased` của cùng ghế phải tới đúng thứ tự. UUID từng dòng hash ra hai partition, `Released` có thể tới trước. `aggregateid=A1` giữ chúng một partition. Trong một transaction DB, Debezium giữ thứ tự các dòng outbox của transaction đó trên cùng partition.
+🧪 **Vì sao key là `A1`, không phải id của dòng outbox?** `SeatReserved` phải tới trước `SeatReleased`. Lấy id ngẫu nhiên làm key thì chúng vào hai partition khác nhau, và `Released` có thể tới trước. Với `aggregateid=A1`, cả hai ở một partition, đúng thứ tự.
 
 | Relay | Chọn khi | Trả giá |
 | --- | --- | --- |
-| Polling | Chưa có Connect, vài chục event/giây, một service | Tự viết retry, dễ đảo thứ tự, cửa sổ gửi-rồi-chưa-đánh-dấu |
-| Debezium router | Đã chạy Connect, nhiều loại event, cần thứ tự theo aggregate | Slot, WAL, heartbeat khi bảng outbox im (**15.21**) |
+| Polling | Chưa có Kafka Connect, chỉ vài chục sự kiện mỗi giây, một service | Tự viết retry. Dễ sai thứ tự. Có lúc đã gửi mà chưa kịp đánh dấu |
+| Debezium router | Đã chạy Connect, có nhiều loại sự kiện, cần đúng thứ tự | Phải trông slot, WAL và heartbeat (**15.21**) |
 
 **Nên học tiếp.**
 
-- Transactional outbox (Chris Richardson, microservices.io): bài gốc của pattern, gồm vì sao không dùng 2PC cho từng event.
-- Inbox và khóa unique: cặp bắt buộc của at-least-once. **13.23**.
-- `FOR UPDATE SKIP LOCKED`: khóa hàng mà không chờ hàng người khác đang khóa. Cũng gặp ở bài lấy việc trong queue SQL.
-- Partition key theo aggregate: nối với quy tắc thứ tự của Kafka ở **13.1**.
-- Dọn bảng outbox: xóa dòng đã phát, nếu không bảng tăng mãi và snapshot lỡ tay sẽ phát lại cả lịch sử.
-- Saga choreography (**15.10**): không có outbox thì choreography mất event giữa chừng và không có transaction bù để chạy.
+- "Transactional outbox" của Chris Richardson (microservices.io): bài viết gốc về pattern này.
+- Inbox với unique key. Outbox luôn cần nó: **13.23**.
+- `FOR UPDATE SKIP LOCKED`: lấy dòng chưa ai khoá, và không chờ các dòng khác. Cũng hợp với bảng chứa việc cần làm.
+- Partition key cho từng aggregate. Xem quy tắc về thứ tự ở **13.1**.
+- Dọn bảng outbox. Không dọn thì bảng lớn mãi, và một lần snapshot nhầm là gửi lại tất cả.
+- Choreography (**15.10**). Không có outbox, mất một sự kiện là cả Saga dừng, và không ai chạy bước hoàn tác.
 
-🎤 **Hỏi: Outbox commit cùng DB rồi còn mất event không?** Không mất ở cửa sổ giữa DB và Kafka: dòng đã nằm trong bảng hoặc đã nằm trong WAL. Mất nếu không ai chạy relay, hoặc slot bị xóa. Tới consumer hai lần vẫn xảy ra. Một lần ở nghiệp vụ là việc của inbox.
+🎤 **Hỏi: Có outbox rồi, sự kiện còn mất được không?** "Không mất giữa database và Kafka: sự kiện đã nằm trong bảng. Nó chỉ mất khi không ai chạy relay, hoặc có người xoá slot. Nhưng nó có thể tới hai lần. Việc đó do inbox lo."
 
 Nguồn cho 13.20–13.24 và 15.21–15.22: [Kafka design](https://kafka.apache.org/38/design/design/) (page cache, `sendfile`, idempotent producer), [KIP-98](https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging), [Avro specification, Schema Resolution](https://avro.apache.org/docs/1.12.0/specification/), [Confluent Avro serializer](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/serdes-avro.html) (magic byte + schema id), [Debezium PostgreSQL](https://debezium.io/documentation/reference/stable/connectors/postgresql.html), [Debezium Outbox Event Router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html).
 
 ### 15.23 Cập nhật và mở rộng
 
-**OpenTelemetry là chuẩn chung** cho traces, metrics và logs. App phát dữ liệu qua giao thức OTLP, còn nơi lưu (Jaeger, Tempo, Prometheus, Datadog…) thay được mà không sửa code. `traceparent` là header chuẩn W3C để nối trace qua các service.
+**OpenTelemetry giờ là ngôn ngữ chung** cho traces, metrics và logs. App gửi theo một định dạng (OTLP). Bạn đổi công cụ phía sau (Jaeger, Tempo, Prometheus, Datadog…) mà không phải sửa code. Header `traceparent` (W3C) nối các service lại.
 
 **Retry có sẵn trong Spring Framework 7** (Spring Boot 4):
 
@@ -1048,6 +1048,6 @@ Nguồn cho 13.20–13.24 và 15.21–15.22: [Kafka design](https://kafka.apache
 public Seat reserve(long seatId) { … }      // tối đa 4 lần gọi: 1 lần đầu + 3 lần thử lại
 ```
 
-Cần bật bằng `@EnableResilientMethods`. Lưu ý `maxRetries` đếm số lần **thử lại**, khác `maxAttempts` của Spring Retry đếm **tổng** số lần gọi.
+Bật bằng `@EnableResilientMethods`. Cẩn thận con số: `maxRetries` chỉ đếm **lần thử thêm**. Còn `maxAttempts` cũ của Spring Retry đếm **mọi lần gọi**, kể cả lần đầu.
 
-**`Idempotency-Key` vẫn là bản nháp của IETF**, chưa phải RFC. Bản nháp khuyên: thiếu key trả `400`, trùng key nhưng khác nội dung trả `422`, request đầu còn đang chạy trả `409`.
+**`Idempotency-Key` vẫn chỉ là bản nháp** của IETF, chưa phải RFC chính thức. Bản nháp nói: thiếu key thì trả `400`. Cùng key mà khác nội dung: `422`. Request đầu còn đang chạy: `409`.

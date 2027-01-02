@@ -1,21 +1,21 @@
 ---
 number: 8
 title: IoC, DI, Bean, Scope, Lifecycle
-core: Spring tạo và nối các object hộ bạn. Hiểu được vòng đời bean và proxy thì giải thích được gần hết "phép màu" của Spring.
+core: "Spring tạo object và nối chúng lại cho bạn. Hiểu bean sinh ra thế nào và proxy làm gì, thì phần lớn \"phép thuật\" của Spring không còn là phép thuật."
 ideas:
-- '**IoC** là nguyên lý, **DI** là cách làm, **bean** là object do container quản lý.'
-- '**Constructor injection** là mặc định nên dùng: field `final`, dễ test, lộ sớm vòng phụ thuộc.'
-- Bean mặc định là **singleton** dùng chung cho mọi request, nên **không được giữ state** của request.
-- '`@Transactional`, `@Async`, `@Cacheable` chạy nhờ **proxy**, gắn vào ở cuối quá trình tạo bean.'
+- "**IoC** là ý tưởng: framework nắm quyền điều khiển. **DI** là cách làm. **Bean** là object được Spring trông coi."
+- "Hãy dùng **constructor injection**. Field đặt `final` được, test dễ, và phụ thuộc vòng lộ ra ngay lúc khởi động."
+- "Bean mặc định là **singleton**: một object cho mọi request. Vì vậy **đừng bao giờ giữ dữ liệu của một request trong đó**."
+- "`@Transactional`, `@Async` và `@Cacheable` chạy nhờ **proxy**: một lớp vỏ Spring bọc quanh bean ở bước cuối."
 quiz:
 - q: App Spring Boot 3 có vòng A ↔ B bằng field injection thì sao?
-  a: Không start được. Từ Boot 2.6, circular reference bị cấm mặc định. Nên tách logic chung ra bean thứ ba thay vì bật lại cờ cho phép.
+  a: "App không khởi động. Từ Boot 2.6, phụ thuộc vòng bị cấm. Hãy chuyển phần code chung sang bean thứ ba. Đừng chỉ bật lại cách cũ."
 - q: Tiêm prototype bean vào singleton thì có được instance mới mỗi lần gọi không?
-  a: Không. Tiêm chỉ diễn ra một lần. Dùng ObjectProvider.getObject() hoặc @Lookup.
+  a: "Không. Spring chỉ inject một lần. Dùng ObjectProvider.getObject() hoặc @Lookup."
 - q: '@Component và @Bean khác nhau thế nào?'
-  a: '@Component đặt lên class của bạn để Spring tự quét. @Bean đặt lên method trong @Configuration, hợp với class của thư viện hoặc cần logic khởi tạo.'
+  a: "@Component đặt trên class của bạn, Spring tự tìm ra. @Bean đặt trên một hàm trong class @Configuration. Dùng @Bean cho class của thư viện, hoặc khi cần viết code để dựng."
 - q: Filter và Interceptor khác nhau ở đâu?
-  a: Filter thuộc Servlet, chạy trước DispatcherServlet và thấy mọi request. Interceptor thuộc Spring MVC, chạy quanh controller và biết handler nào được gọi.
+  a: "Filter chạy trước, trước cả Spring MVC, và thấy mọi request. Interceptor chạy bên trong Spring MVC, quanh controller, và biết hàm nào sắp được gọi."
 sources:
 - title: 'Spring Framework: Bean lifecycle'
   url: https://docs.spring.io/spring-framework/reference/core/beans/factory-nature.html
@@ -29,10 +29,10 @@ sources:
 
 ### 8.1 IoC & DI
 
-**IoC (Inversion of Control – Đảo ngược quyền điều khiển):** thay vì code của bạn tự `new` và quản lý object, bạn **giao quyền đó cho container** (Spring).
-**DI (Dependency Injection – Tiêm phụ thuộc):** là **kỹ thuật** để IoC hiện thực: container **tiêm** các dependency vào object (qua constructor / field / setter).
+**IoC (Inversion of Control):** bình thường code của bạn tự gọi `new` và quản lý object. Với IoC, bạn **giao việc đó cho container** (Spring).
+**DI (Dependency Injection):** **cách làm** việc đó. Spring đưa cho object của bạn những thứ nó cần, qua constructor, setter hoặc field.
 
-💡 **Ví von:** thay vì tự đi chợ, nấu cơm (tự `new`), bạn đặt cơm hộp — nhà hàng (container) giao tận nơi (tiêm).
+💡 **Hãy nghĩ tới bữa tối.** Bạn có thể tự đi chợ và nấu (gọi `new`). Hoặc bạn đặt món, và nhà hàng (container) giao tận cửa (injection).
 
 🧪 **Không dùng DI vs dùng DI:**
 
@@ -58,47 +58,47 @@ class OrderService {
 
 ✅ **Vì sao constructor injection tốt nhất:**
 
-- Field có thể **`final`** → bất biến, object luôn **hoàn chỉnh** sau khi tạo.
-- **Dễ mock khi test**: `new OrderService(mockRepo)`, không cần Spring.
-- **Phát hiện circular dependency ngay lúc start** (xem 8.2).
+- Field đặt được **`final`**. Chúng không bao giờ đổi, và object **đầy đủ** ngay từ đầu.
+- **Dễ test:** `new OrderService(mockRepo)`. Không cần Spring.
+- **Phụ thuộc vòng lộ ra ngay khi app khởi động** (xem 8.2).
 
-❌ **Field injection:** không `final`; có khoảnh khắc dependency là `null`; khó test (phải dùng reflection / Spring để set).
+❌ **Field injection:** field không đặt `final` được. Có một lúc nó là `null`. Và khi test bạn phải dùng reflection hoặc Spring để gán.
 
 ### 8.2 Circular dependency (A → B → C → A)
 
-**Là gì:** A cần B, B cần C, C lại cần A → vòng tròn, không ai tạo được trước.
+**Là gì:** A cần B, B cần C, C lại cần A. Thành một vòng tròn, nên không ai được tạo trước.
 
-**Sự thật cần nhớ:** mặc định mọi **singleton** được khởi tạo **eager lúc startup** (cả constructor lẫn field injection) — **không phải** "tới khi dùng mới tạo".
+**Nhớ:** mặc định Spring tạo mọi **singleton lúc app khởi động**, **không phải** lúc dùng lần đầu. Đúng với cả constructor lẫn field injection.
 
-**Hành vi theo cách tiêm:**
+**Chuyện gì xảy ra tuỳ vào cách inject:**
 
-- **Constructor injection:** không có điểm bắt đầu hợp lệ (muốn tạo A phải có B có sẵn…) → `BeanCurrentlyInCreationException` **ngay lúc start**. → Lỗi lộ sớm, rõ ràng. ✅
-- **Field/setter injection:** Spring Framework có **three-level cache (early reference)**: tạo object trống trước, lưu "tham chiếu sớm" rồi mới tiêm field sau → về kỹ thuật vòng lặp **gỡ được**, nhưng **che giấu thiết kế xấu**. ❌
-- ⚠️ **Spring Boot 2.6+ cấm mặc định:** dù dùng field injection, app vẫn **không start được** khi có vòng. Chỉ chạy lại nếu cố ý bật `spring.main.allow-circular-references=true`.
+- **Constructor:** muốn tạo A phải có B hoàn chỉnh, rồi cứ thế. Không ai bắt đầu được. Bạn gặp `BeanCurrentlyInCreationException` **ngay lúc khởi động**. Sớm và rõ ràng. ✅
+- **Field hoặc setter:** Spring tạo object rỗng trước, cho người khác thấy sớm (**early reference**, cất trong **cache ba tầng**), rồi điền sau. Nên vòng tròn **vẫn chạy được**, nhưng nó **che đi một thiết kế dở**. ❌
+- ⚠️ **Từ Spring Boot 2.6, chuyện này bị cấm:** có vòng tròn là app **không khởi động**, kể cả với field injection. Chỉ chạy khi bạn đặt `spring.main.allow-circular-references=true`.
 
-⚠️ **Bug khi "né" bằng field injection:**
+⚠️ **Giấu vòng tròn bằng field injection thì gặp các bug này:**
 
-1. **NPE ẩn trong `@PostConstruct`:** lúc đó dependency kia có thể chưa được tiêm xong.
-2. **Prototype bean thì không cứu được:** early reference chỉ có cho singleton, vòng giữa các prototype luôn ném `BeanCurrentlyInCreationException`.
-3. **Khó unit test:** phải mock cả chuỗi.
-4. **Khó maintain**, dễ thành vòng gọi vô hạn thật (A gọi B gọi C gọi A…).
+1. **NullPointerException trong `@PostConstruct`:** bean kia có thể chưa được điền xong.
+2. **Với bean prototype thì không bao giờ chạy.** Early reference chỉ có cho singleton, nên luôn gặp `BeanCurrentlyInCreationException`.
+3. **Khó test:** phải mock cả chuỗi.
+4. **Khó bảo trì:** một ngày nào đó A gọi B, B gọi C, C gọi A, và không bao giờ dừng.
 
-**Fix bằng `@Lazy`:**
+**Cách chữa nhanh, `@Lazy`:**
 
 ```java
 public ServiceC(@Lazy ServiceA a) { this.a = a; }
 ```
 
-Cơ chế: Spring tạo một **proxy rỗng** của A (CGLIB, hoặc JDK proxy nếu kiểu tiêm là interface) và tiêm vào C. C được tạo xong với proxy → **vòng lặp bị phá**. Khi method được gọi **lần đầu**, proxy mới đi lấy bean A **thật** (lúc này đã hoàn chỉnh) rồi forward.
-Chuỗi gọi: **C → proxy A → A thật**.
+Cách chạy: Spring đưa cho C một **người đóng thế** của A, là proxy rỗng (tạo bằng CGLIB, hoặc JDK proxy nếu là interface). Nhờ vậy C hoàn thành được, và **vòng tròn bị phá**. Lần **đầu** bạn gọi hàm, proxy lấy A **thật**, lúc này đã xong, rồi chuyển lời gọi tới đó.
+Đường đi của lời gọi: **C → proxy của A → A thật**.
 
-⚠️ Đây chỉ là **chữa cháy**. **Giải pháp đúng là refactor:**
+⚠️ Đây chỉ là **sơ cứu**. **Chữa tận gốc là đổi thiết kế:**
 
-- gộp lại nếu 2 bean thực chất là 1 trách nhiệm;
-- tách **service chung thứ 4** chứa phần cả hai cùng cần;
-- dùng **event-driven** (A phát event, B lắng nghe) để bỏ phụ thuộc trực tiếp.
+- gộp 2 bean lại, nếu thật ra chúng làm một việc;
+- chuyển phần dùng chung sang **service thứ tư**;
+- dùng **sự kiện**: A phát sự kiện, B lắng nghe. Vậy là hai bên không cần nhau nữa.
 
-🎤 **Câu trả lời mẫu:** "Constructor injection phát hiện circular dependency ngay lúc start. Em dùng @Lazy để tạm xử lý nhưng ưu tiên refactor: tách service chung hoặc dùng event để loại bỏ vòng phụ thuộc."
+🎤 **Trả lời mẫu:** "Với constructor injection, tôi thấy phụ thuộc vòng ngay lúc app khởi động. @Lazy giúp được tạm thời. Nhưng tôi muốn sửa thiết kế hơn: tách phần chung ra service riêng, hoặc dùng sự kiện."
 
 ### 8.3 Bean Lifecycle
 
@@ -115,8 +115,8 @@ Chuỗi gọi: **C → proxy A → A thật**.
 
 **Điểm cần nhớ:**
 
-- Ở **bước 1 (constructor)**, dependency kiểu field **chưa** được tiêm → đừng dùng chúng trong constructor; hãy dùng `@PostConstruct` (bước 5) nếu cần khởi tạo dựa trên dependency.
-- Bước 6 là lý do proxy (`@Transactional`, `@Async`…) được tạo **sau** khi bean hoàn chỉnh — bean bạn nhận được từ container thường là **proxy**, không phải object gốc.
+- Ở **bước 1 (constructor)**, các field vẫn còn **trống**. Đừng dùng chúng ở đó. Đưa phần code ấy vào `@PostConstruct` (bước 5).
+- Bước 6 cho thấy proxy (`@Transactional`, `@Async`…) được tạo **sau khi** bean đã xong. Vì vậy bean bạn nhận được thường là **proxy**, không phải object gốc.
 
 🧪 **Ví dụ:**
 
@@ -134,13 +134,13 @@ class CacheWarmer {
 
 | Scope | Ý nghĩa | Ghi chú |
 | --- | --- | --- |
-| **singleton** (mặc định) | 1 instance cho toàn container | Nên **stateless/immutable**; có mutable state → **race condition** |
-| **prototype** | Mỗi lần yêu cầu tạo 1 instance **mới** | Spring **không** gọi `@PreDestroy` |
+| **singleton** (mặc định) | 1 object cho cả app | **Đừng giữ dữ liệu thay đổi** trong đó, không thì các thread làm lẫn lộn (**race condition**) |
+| **prototype** | Mỗi lần xin là một object **mới** | Spring **không** gọi `@PreDestroy` |
 | **request** (web) | 1 instance mỗi HTTP request | |
 | **session** (web) | 1 instance mỗi HTTP session | |
-| **application** | Gần như singleton nhưng gắn với `ServletContext` | Hiếm dùng (chỉ khi nhiều ApplicationContext trong 1 ServletContext) |
+| **application** | Gần như singleton, nhưng mỗi `ServletContext` một cái | Hiếm khi cần (chỉ khi có nhiều ApplicationContext trong 1 ServletContext) |
 
-🧪 **Singleton có state → bug:**
+🧪 **Singleton mà ghi nhớ dữ liệu là bug:**
 
 ```java
 @Service class ReportService {
@@ -149,30 +149,30 @@ class CacheWarmer {
 }
 ```
 
-**Inject request/session scope vào singleton** phải dùng `proxyMode = TARGET_CLASS`:
+**Muốn đưa bean request hoặc session vào singleton**, cần `proxyMode = TARGET_CLASS`:
 
 ```java
 @Component @Scope(value="request", proxyMode = ScopedProxyMode.TARGET_CLASS)
 class RequestContext {...}
 ```
 
-Lý do: singleton chỉ được tạo 1 lần nhưng request-scope thì mỗi request 1 cái. **Proxy** được tiêm vào singleton và mỗi lần gọi sẽ **tự resolve đúng instance** của request hiện tại thông qua `RequestContextHolder` (dựa trên ThreadLocal).
+Vì sao? Singleton chỉ tạo một lần, còn mỗi request lại có một bean mới. Vì vậy Spring đặt **proxy** vào singleton. Mỗi lần gọi, proxy **tìm đúng bean của request hiện tại** (qua `RequestContextHolder`, dùng ThreadLocal).
 
-⚠️ **Nhầm lẫn khi phỏng vấn:** `@ApplicationScoped` là của **CDI/Quarkus** (≈ singleton của Spring). CDI còn có `@RequestScoped`, `@SessionScoped`, `@Dependent` (≈ prototype nhưng gắn vòng đời với bean cha).
-🎤 Khi phỏng vấn Spring, phải nói rõ tương đương `@Scope("singleton")`.
+⚠️ **Đừng nhầm khi phỏng vấn:** `@ApplicationScoped` là của **CDI/Quarkus**, tương đương singleton của Spring. CDI còn có `@RequestScoped`, `@SessionScoped` và `@Dependent` (giống prototype, nhưng sống theo bean cha).
+🎤 Phỏng vấn về Spring thì nói đúng tên của Spring: `@Scope("singleton")`.
 
 ### 8.5 Auto-configuration
 
-**Cơ chế:** `@SpringBootApplication` gồm `@EnableAutoConfiguration`. Spring đọc file `META-INF/spring/...AutoConfiguration.imports` (bản cũ: `spring.factories`) liệt kê các class cấu hình sẵn; mỗi class có các điều kiện `@Conditional*`:
+**Cách chạy:** `@SpringBootApplication` đã gồm `@EnableAutoConfiguration`. Spring đọc danh sách class cấu hình có sẵn trong `META-INF/spring/...AutoConfiguration.imports` (bản cũ: `spring.factories`). Mỗi class có điều kiện (`@Conditional*`) nói khi nào thì dùng:
 
 | Annotation | Bật khi |
 | --- | --- |
-| `@ConditionalOnClass` | Có thư viện trong classpath |
-| `@ConditionalOnMissingBean` | **Bạn chưa tự định nghĩa** bean đó → đây là **cơ chế để bạn override** |
+| `@ConditionalOnClass` | Thư viện có trong project |
+| `@ConditionalOnMissingBean` | **Bạn chưa tự viết** bean đó. Nên muốn thay thì **chỉ cần tự viết** |
 | `@ConditionalOnProperty` | Property cấu hình có giá trị yêu cầu |
-| `@ConditionalOnBean` | (ngược lại) chỉ tạo nếu **đã có** bean khác |
+| `@ConditionalOnBean` | Một bean khác **đã có sẵn** |
 
-🧪 **Ví dụ `DataSourceAutoConfiguration`:** thấy `HikariCP` trong classpath → dùng Hikari; không có thì thử Tomcat pool → rồi DBCP2 → rồi Oracle UCP (**fallback chain**). Nếu **bạn tự khai báo `@Bean DataSource`** thì nhờ `@ConditionalOnMissingBean`, Spring Boot **tự lùi** và dùng của bạn.
+🧪 **Ví dụ, `DataSourceAutoConfiguration`:** có `HikariCP` không? Có thì dùng Hikari. Không thì thử Tomcat pool, rồi DBCP2, rồi Oracle UCP. Còn nếu **bạn tự viết `@Bean DataSource`**, Spring Boot **lùi lại** và dùng cái của bạn (`@ConditionalOnMissingBean`).
 
 **Tự viết auto-config (cho thư viện dùng chung của team):**
 
@@ -181,15 +181,15 @@ Lý do: singleton chỉ được tạo 1 lần nhưng request-scope thì mỗi r
 
 ### 8.6 Nhiều implementation của 1 interface
 
-Nếu có 2 bean cùng implement `PaymentGateway` mà bạn chỉ inject `PaymentGateway` → `NoUniqueBeanDefinitionException`.
+Hai bean cùng implement `PaymentGateway`, và bạn xin một `PaymentGateway`. Spring không biết bạn muốn cái nào: `NoUniqueBeanDefinitionException`.
 
 **5 cách chọn:**
 
-1. **`@Primary`** trên 1 implementation → ưu tiên mặc định (chỉ 1 cái được đánh dấu).
-2. **`@Qualifier("tên")`** tại điểm inject → **ghi đè** `@Primary`.
-3. Đặt **tên biến trùng tên bean** (dễ vỡ khi refactor đổi tên; cần compile với cờ `-parameters`, plugin của Spring Boot đã bật sẵn).
-4. Inject **`List<I>` / `Map<String,I>`** để chọn động theo runtime.
-5. Dùng cách 4 để làm **Strategy pattern** (đúng tinh thần Open/Closed): tạo một interface chung, Spring tiêm mọi implementation vào `Map`, code **của bạn** chọn implementation theo giá trị trong request. Thêm loại mới chỉ cần thêm class, không phải sửa `if-else`/`switch`.
+1. **`@Primary`** trên một cái: "mặc định dùng cái này". Chỉ một cái được gắn.
+2. **`@Qualifier("name")`** tại chỗ inject. Nó **mạnh hơn** `@Primary`.
+3. **Đặt tên biến trùng tên bean.** Ai đó đổi tên là hỏng. (Còn cần tuỳ chọn biên dịch `-parameters`, Spring Boot đã bật sẵn.)
+4. Xin **tất cả**: `List<I>` hoặc `Map<String,I>`. Rồi chọn lúc app đang chạy.
+5. Dùng cách 4 để làm **Strategy pattern**. Spring bỏ mọi class vào một `Map`, và code **của bạn** chọn một cái theo giá trị trong request. Thêm loại mới chỉ cần viết class mới. Không phải sửa `if-else` hay `switch`.
 
 🧪 **Ví dụ chọn động (strategy):**
 
@@ -206,10 +206,10 @@ Nếu có 2 bean cùng implement `PaymentGateway` mà bạn chỉ inject `Paymen
 
 ### 8.7 `@Component` / `@Service` / `@Repository`
 
-Cả 3 đều là `@Component` (meta-annotation). Khác biệt:
+Cả 3 đều là `@Component`. Khác nhau ở chỗ:
 
-- **`@Repository`:** có **exception translation** — đổi `SQLException` / exception riêng của Hibernate thành `DataAccessException` **thống nhất**, để tầng trên không phụ thuộc công nghệ DB.
-- **`@Service`:** chỉ mang ý nghĩa **semantic** (gợi ý "đây là tầng nghiệp vụ"), hiện chưa có hành vi riêng.
+- **`@Repository`** còn **dịch lỗi**. Mỗi công nghệ database có lỗi riêng (`SQLException`, lỗi của Hibernate). Spring đổi tất cả về **một** họ, `DataAccessException`. Nhờ vậy service không cần biết bạn dùng database nào.
+- **`@Service`** chỉ **nói cho người đọc** biết "đây là nghiệp vụ". Hiện nó không làm gì thêm.
 - (`@Controller` / `@RestController` cũng là `@Component` với vai trò web.)
 
 ### 8.8 📊 Sơ đồ Spring IoC Container
@@ -218,15 +218,15 @@ Cả 3 đều là `@Component` (meta-annotation). Khác biệt:
 
 | Khái niệm | Là gì | Vai trò |
 | --- | --- | --- |
-| **IoC** (Inversion of Control) | Một nguyên lý thiết kế | Đảo ngược quyền kiểm soát: framework tạo và quản lý object thay cho bạn |
-| **DI** (Dependency Injection) | Một kỹ thuật để hiện thực IoC | Framework "tiêm" (inject) dependency vào object cần nó |
-| **Bean** | Một object do Spring container quản lý | Đối tượng cụ thể được IoC/DI tạo, lưu giữ và cấp phát |
+| **IoC** (Inversion of Control) | Ý tưởng | Framework tạo và quản lý object, không phải bạn |
+| **DI** (Dependency Injection) | Cách thực hiện ý tưởng | Framework đưa cho mỗi object thứ nó cần |
+| **Bean** | Object do Spring quản lý | Thứ có thật được tạo ra, giữ lại và phát đi |
 
-Gói gọn: IoC là ý tưởng, DI là cách làm, Bean là thứ được quản lý. Nơi chứa và quản lý các bean gọi là IoC Container (ApplicationContext).
+Ngắn gọn: IoC là ý tưởng, DI là cách làm, bean là món đồ. Tất cả nằm trong IoC Container (ApplicationContext).
 
-**Khi ứng dụng khởi động:** Spring quét các bean được khai báo → đăng ký một `BeanDefinition` cho mỗi bean → tạo bean trong container → tiêm (DI) chúng vào những class cần dùng. Các class nhờ vậy không phụ thuộc vào cách tạo ra nhau.
+**Khi app khởi động:** Spring đi tìm các bean và ghi lại thông tin từng cái (`BeanDefinition`). Rồi nó tạo ra chúng, và đặt mỗi cái vào nơi cần. Nhờ vậy một class không cần biết class khác được tạo thế nào.
 
-**Vì sao mặc định là singleton?** Phần lớn bean (service, repository, controller, config) chỉ giữ **dependency**, không giữ dữ liệu riêng của từng request, nên một instance dùng chung cho mọi thread là an toàn và đủ. Tạo mới cho mỗi request chỉ sinh ra nhiều bản giống hệt nhau, tốn CPU, bộ nhớ và GC mà không được lợi gì.
+**Vì sao mọi người dùng chung một object (singleton)?** Đa số bean chỉ giữ **các bean khác**, không giữ dữ liệu của một request. Nên mọi thread dùng chung một object là an toàn. Tạo object mới cho mỗi request chỉ ra những bản y hệt nhau, tốn CPU, bộ nhớ và GC mà không được gì.
 
 ```
                    ┌──────────────── ApplicationContext (container) ────────────────┐
@@ -285,9 +285,9 @@ Client ─▶ [Servlet Filter chain (Security, CORS, logging)]
 Lỗi ném ra ở Controller/Service ─▶ @ControllerAdvice + @ExceptionHandler ─▶ response lỗi chuẩn hoá
 ```
 
-- **Filter** (tầng Servlet, chạy trước DispatcherServlet, thấy mọi request) vs **Interceptor** (tầng Spring MVC, biết Controller nào sắp chạy).
+- **Filter** chạy trước DispatcherServlet và thấy mọi request. **Interceptor** chạy trong Spring MVC và biết Controller nào sắp chạy.
 
-🧪 **Xử lý lỗi tập trung:**
+🧪 **Xử lý mọi lỗi ở một chỗ:**
 
 ```java
 @RestControllerAdvice
@@ -303,11 +303,11 @@ class GlobalHandler {
 
 | Công cụ | Dùng để |
 | --- | --- |
-| `@Configuration` + `@Bean` | Khai báo bean thủ công (thư viện bên thứ 3) |
-| `@ConfigurationProperties(prefix="app")` | Gom property thành object có kiểu, validate được |
-| `@Profile("prod")` / `application-prod.yml` | Cấu hình theo môi trường |
+| `@Configuration` + `@Bean` | Tự tạo bean (class của thư viện) |
+| `@ConfigurationProperties(prefix="app")` | Gom cấu hình vào một object có kiểu, kiểm tra được |
+| `@Profile("prod")` / `application-prod.yml` | Cấu hình riêng cho từng môi trường |
 | `@Value("${x}")` | Lấy 1 giá trị đơn lẻ |
-| `@Valid` + `@NotNull`/`@Size`… | Validate request body |
+| `@Valid` + `@NotNull`/`@Size`… | Kiểm tra request body |
 | Actuator (`/actuator/health`) | Health check, metrics |
 
 ### 8.13 📊 Thứ tự ưu tiên khi chọn bean (khi có nhiều implementation)
@@ -322,14 +322,14 @@ inject PaymentGateway ?
 
 ### 8.14 Cập nhật và mở rộng
 
-**Spring Boot 4 và Spring Framework 7 (11/2025)**, những điểm hay được hỏi khi nâng cấp:
+**Spring Boot 4 và Spring Framework 7 (tháng 11/2025).** Những thay đổi hay được hỏi:
 
-- **Jackson 3** là mặc định: package đổi từ `com.fasterxml.jackson` sang `tools.jackson` (riêng annotation giữ chỗ cũ).
-- Có sẵn `@Retryable` và `@ConcurrencyLimit` trong lõi Spring, không bắt buộc thêm Spring Retry. Phải bật bằng `@EnableResilientMethods` trên class `@Configuration`, quên là annotation không có tác dụng.
+- **Jackson 3** là mặc định. Tên package đổi từ `com.fasterxml.jackson` sang `tools.jackson`. Annotation vẫn ở chỗ cũ.
+- `@Retryable` và `@ConcurrencyLimit` giờ có sẵn trong Spring. Không cần thêm Spring Retry nữa. Bật bằng `@EnableResilientMethods` trên class `@Configuration`. Không có nó thì hai annotation này không làm gì cả.
 - Hỗ trợ **API versioning** qua `spring.mvc.apiversion.*` (MVC) hoặc `spring.webflux.apiversion.*` (WebFlux).
-- **HTTP Service Clients**: khai báo interface, Spring tự tạo client.
-- `RestTemplate` bị đánh dấu **deprecated** từ Spring Framework **7.1** và dự kiến gỡ ở 8.0; code mới dùng `RestClient`.
+- **HTTP Service Clients:** bạn chỉ viết interface, Spring viết client giúp.
+- `RestTemplate` bị đánh dấu **deprecated** từ Spring Framework **7.1** và dự kiến bỏ ở 8.0. Code mới dùng `RestClient`.
 
 **Thứ tự callback khi khởi tạo:** `@PostConstruct` → `afterPropertiesSet()` → `initMethod`.
 
-**`@Fallback` (Spring 6.2)** ngược với `@Primary`: bean chỉ được chọn khi không còn ứng viên nào khác.
+**`@Fallback` (Spring 6.2)** ngược với `@Primary`: chỉ dùng bean này khi không còn bean nào khác.

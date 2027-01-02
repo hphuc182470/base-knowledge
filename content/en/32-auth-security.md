@@ -1,21 +1,21 @@
 ---
 number: 32
 title: "Modern authentication, authorisation & application security"
-core: "OAuth2 grants access; OIDC says who the user is. Most real vulnerabilities come from forgetting to check permissions on each object."
+core: "OAuth2 says what an app may do. OIDC says who the user is. And the most common hole: nobody checks whose data it is."
 ideas:
-- "Apps with users: **Authorization Code + PKCE**. Between services: **Client Credentials**."
-- "The **access token** is for calling APIs, the **ID token** tells the client who the user is. Do not send ID tokens to APIs."
-- "Passwords: **Argon2id** or bcrypt. Secrets: a dedicated store, never in code."
-- "**Broken Access Control** has topped the OWASP Top 10 since 2021 and still does in the 2025 edition."
+- "With a user: **Authorization Code + PKCE**. Between two services: **Client Credentials**."
+- "The **access token** is for the API. The **ID token** tells your app who the user is. Never send the ID token to an API."
+- "Passwords: **Argon2id** or bcrypt. Keys and secrets: in a safe store, never in the code."
+- "**Broken Access Control** is number one in the OWASP Top 10, since 2021 and also in the 2025 list. It means: somebody can do what they should not."
 quiz:
 - q: "How do an access token and an ID token differ?"
-  a: "An access token is for the API and says what you may do. An ID token is for the client and says who the user is."
+  a: "The access token is for the API: what may you do? The ID token is for your app: who is the user?"
 - q: "What does PKCE protect against?"
-  a: "Someone who steals the authorization code cannot exchange it for a token, because they lack the code_verifier that only the original client has."
+  a: "Somebody steals the code. But without the code_verifier, which only the real app has, they cannot get a token for it."
 - q: "GET /orders/123 already checks that the user is logged in. What is missing?"
-  a: "Checking that order 123 belongs to this person. Missing that step is an IDOR, in category A01."
+  a: "Does order 123 belong to this user? If you do not check this, anybody can read all orders. That is called an IDOR (category A01)."
 - q: "Is a K8s Secret secure?"
-  a: "By default it is only base64, not encrypted in etcd. Turn on encryption at rest and restrict RBAC."
+  a: "Not by default. It is only written in base64, and everybody can read that. Turn on encryption at rest, and let only a few people read it (RBAC)."
 sources:
 - title: OWASP Top 10:2025
   url: https://top10.owasp.org/2025/
@@ -46,9 +46,9 @@ sources:
       │                          │◀───────────────────── 200 / 401 / 403 ────────────────────────────│
 ```
 
-- **OAuth2** = *delegation* (letting an app access resources on the user's behalf). **OIDC** = an **authentication** layer on top of OAuth2 (adds an `id_token` saying who the user is).
-- **PKCE** protects against a stolen `code`: required for SPAs/mobile, recommended for web apps with a backend too (RFC 9700, the OAuth 2.0 security best practice since January 2025).
-- **`state`** protects the login flow against CSRF.
+- **OAuth2**: you allow an app to do something **for you**. **OIDC** stands on top of it and adds the **login**: the `id_token` says who you are.
+- **PKCE** makes a stolen `code` worthless. You must use it in a browser app or a phone app, and you should use it everywhere (RFC 9700, January 2025).
+- **`state`** protects the login against CSRF.
 
 | Flow | Use it for |
 | --- | --- |
@@ -67,11 +67,11 @@ sources:
  The Resource Server verifies with the PUBLIC KEY (from the JWKS), with no call back to the token server.
 ```
 
-- ⚠️ **The usual JWT (JWS) is only SIGNED, not ENCRYPTED** (anyone can read the payload) → **put no sensitive data** in claims.
-- Always check: **the signature, `exp`, `iss`, `aud`**. Access tokens are **short-lived** (5–15 minutes); refresh tokens live longer and can be revoked.
-- **HS256** (a symmetric key, both sides keep the secret) vs **RS256** (asymmetric: sign with the private key, verify with the public key → suits microservices).
+- ⚠️ **A normal JWT (JWS) is SIGNED, not SECRET.** Everybody can read what is inside. So **never put private data in it**.
+- Always check four things: **the signature, `exp`, `iss`, `aud`**. An access token lives **5–15 minutes**. A refresh token lives longer, and you can cancel it.
+- **HS256**: both sides know the same secret. **RS256**: one side signs with a private key, and everybody can check with the public key. With many services, take RS256.
 
-### 32.3 📊 mTLS (two-way authentication between services)
+### 32.3 📊 mTLS: both services show their papers
 
 ```
  Ordinary TLS:  Client checks the Server's certificate    (only the client verifies)
@@ -83,13 +83,13 @@ sources:
 
 | Attack | How it works | Defence |
 | --- | --- | --- |
-| **SQL Injection** | SQL inserted through input: `' OR '1'='1` | **PreparedStatement / parameters**, never concatenate SQL |
-| **XSS** | A script inserted into a page → runs in the victim's browser | Escape output, CSP, `HttpOnly` cookies |
-| **CSRF** | Tricks the victim's browser into sending a request with its cookies | CSRF token, `SameSite` cookies; APIs with Bearer tokens are less exposed |
-| **SSRF** | Tricks the server into calling internal URLs (e.g. cloud metadata) | Allowlist URLs/hosts, block internal IP ranges |
-| **Broken access control / IDOR** | Changing `/orders/5` → `/orders/6` shows someone else's order | **Always check ownership** (user_id matches the JWT) |
-| **Brute force** | Trying many passwords | Rate limits, temporary lockout, MFA |
-| **Mass assignment** | The client sends an extra field (`isAdmin:true`) that is bound to the entity | Use separate DTOs, allowlist fields |
+| **SQL Injection** | The attacker types SQL into a form: `' OR '1'='1` | **PreparedStatement with parameters**. Never build SQL from text |
+| **XSS** | The attacker puts a script into your page, and it runs in other people's browsers | Escape the output, CSP, `HttpOnly` cookies |
+| **CSRF** | Another page makes your browser send a request, with your cookies | CSRF token, `SameSite` cookies. With a Bearer token there is less danger |
+| **SSRF** | The attacker makes **your server** open an address inside your network (for example the cloud metadata) | Allow only known addresses, block internal IPs |
+| **Broken access control / IDOR** | Change `/orders/5` to `/orders/6`, and see the order of somebody else | **Always ask: is it yours?** (the user_id in the JWT) |
+| **Brute force** | Try very many passwords | Rate limit, block for a while, a second factor (MFA) |
+| **Mass assignment** | The client sends one more field (`isAdmin:true`), and your code saves it | Use a separate DTO with only the allowed fields |
 
 🧪 **SQL injection, wrong and right:**
 
@@ -102,10 +102,10 @@ PreparedStatement ps = c.prepareStatement("SELECT * FROM users WHERE name=?"); p
 
 ### 32.5 Managing secrets
 
-- ❌ No passwords/API keys in code or Git. ✅ Use **AWS Secrets Manager / Vault**, loaded through a mounted file (better than environment variables, which leak easily through logs and crash dumps).
-- ⚠️ **A K8s Secret is only base64 and is stored UNENCRYPTED in etcd by default.** Turn on encryption at rest + restrict RBAC.
-- **Rotate keys** regularly; **least privilege** for every credential; **never log** sensitive data (tokens, card numbers, passwords).
-- User passwords: store a **salted hash** from a dedicated slow algorithm. OWASP recommends **Argon2id** first, then scrypt; **bcrypt** for legacy systems (cost ≥ 10, only the first **72 bytes** count); PBKDF2 when FIPS compliance is needed. Never plain MD5/SHA-1/SHA-256.
+- ❌ No passwords or API keys in the code or in Git. ✅ Keep them in **AWS Secrets Manager or Vault**, and read them from a file. (That is better than environment variables, which often end up in logs.)
+- ⚠️ **A Kubernetes Secret is only base64, and it is stored WITHOUT encryption in etcd by default.** Turn on encryption at rest, and limit who can read it (RBAC).
+- **Change the keys** from time to time. Give each password **only the rights it needs**. **Never write** tokens, card numbers or passwords into a log.
+- Passwords of users: store only a **salted hash**, made with a slow algorithm. OWASP says: **Argon2id** first, then scrypt. **bcrypt** is fine for older systems (cost ≥ 10, it uses only the first **72 bytes**). PBKDF2 if you need FIPS. Never plain MD5, SHA-1 or SHA-256.
 
 ### 32.6 Updates and further notes
 
@@ -113,15 +113,15 @@ PreparedStatement ps = c.prepareStatement("SELECT * FROM users WHERE name=?"); p
 
 | Code | Risk category | What the backend must do |
 | --- | --- | --- |
-| A01 | Broken Access Control (includes SSRF) | Check the owner of each object, deny by default |
-| A02 | Security Misconfiguration | Lock down actuator, turn off detailed error pages |
-| A03 | **Software Supply Chain Failures** (new, broadened) | Scan dependencies, pin versions, SBOM |
+| A01 | Broken Access Control (includes SSRF) | Ask whose object it is. Say no by default |
+| A02 | Security Misconfiguration | Close the actuator, show no detailed errors |
+| A03 | **Software Supply Chain Failures** (new, bigger) | Check your libraries, fix their versions, keep a list (SBOM) |
 | A04 | Cryptographic Failures | TLS everywhere, hash passwords properly |
 | A05 | Injection | Parameterised statements |
-| A06 | Insecure Design | Think about abuse while designing |
+| A06 | Insecure Design | While you design, ask: how could somebody misuse this? |
 | A07 | Authentication Failures | MFA, limit attempts |
-| A08 | Software or Data Integrity Failures | Sign artifacts, never deserialize untrusted data |
+| A08 | Software or Data Integrity Failures | Sign what you build. Never deserialize data you do not trust |
 | A09 | Security Logging and Alerting Failures | Log security events and alert on them |
-| A10 | **Mishandling of Exceptional Conditions** (new) | On an error, deny; do not let it through |
+| A10 | **Mishandling of Exceptional Conditions** (new) | If something goes wrong, say no. Do not let it through |
 
-**RFC 9700 (January 2025)** gathers the OAuth 2.0 security recommendations: PKCE is required for public clients and recommended for all, `redirect_uri` must match exactly character by character, no Password grant, and public clients' refresh tokens must rotate or be sender-constrained.
+**RFC 9700 (January 2025)** collects the safety rules for OAuth 2.0. Browser and phone apps must use PKCE, and everybody should. The `redirect_uri` must be exactly the same, letter by letter. No Password grant any more. And refresh tokens in such apps must change at every use, or work only for this one client.

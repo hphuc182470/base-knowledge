@@ -1,7 +1,7 @@
 ---
 number: 46
 title: "Chat and notification system"
-core: "The hard part of chat is not sending. It is order, duplicates, and people who are offline."
+core: "Sending a message is easy. The hard parts: the right order, no doubles, and people who are offline."
 ideas:
 - "Save the message **first**, then deliver it. Delivery can be repeated; a lost message cannot."
 - "The server gives each conversation its own increasing number (`seq`). Order and catching up both use it."
@@ -37,7 +37,7 @@ storage       2 billion × 200 bytes     ≈ 400 GB/day, before copies
 connections   10M online at once, 100,000 per server → about 100 gateway servers
 ```
 
-What it tells you: many writes, always read by conversation and time, and millions of open connections. That leads to a store partitioned by conversation (41.4) and a separate layer for connections.
+What this tells you: very many writes, always read by conversation and time, and millions of open connections. So store the messages by conversation (41.4), and let a separate part look after the connections.
 
 ### 46.2 Architecture
 

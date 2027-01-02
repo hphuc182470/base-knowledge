@@ -1,19 +1,19 @@
 ---
 number: 22
 title: Rate Limiter
-core: Rate limiter bảo vệ hệ thống khỏi quá tải và lạm dụng; cái khó là đếm đúng khi có nhiều server cùng đếm.
+core: "Rate limiter chặn khi có quá nhiều request. Phần khó: nhiều server phải đếm chung."
 ideas:
-- '**Token bucket** cho phép bùng nổ ngắn và là lựa chọn mặc định; **sliding window counter** gần đúng và rẻ.'
-- '**Fixed window** đơn giản nhưng lọt gấp đôi ở ranh giới hai cửa sổ.'
-- Đếm trong Redis bằng **một script Lua** để đọc và ghi không bị chen ngang.
-- Trả **429** kèm `Retry-After` để client biết lúc nào thử lại.
+- "**Token bucket** cho phép dồn một lúc ngắn, và là lựa chọn thông thường. **Sliding window counter** thì rẻ và gần đúng."
+- "**Fixed window** đơn giản, nhưng ở chỗ giáp hai cửa sổ nó cho lọt gấp đôi."
+- "Đếm trong Redis bằng **một Lua script**, để không ai chen vào giữa lúc đọc và lúc ghi."
+- "Trả **429** kèm `Retry-After`, để client biết khi nào quay lại."
 quiz:
 - q: Vì sao fixed window lọt gấp đôi?
-  a: 'Gửi 100 request ở giây cuối của cửa sổ này và 100 ở giây đầu của cửa sổ sau: 200 request trong 2 giây dù giới hạn là 100/phút.'
+  a: "Giới hạn 100 mỗi phút. Gửi 100 cái ở giây cuối của phút này, và 100 cái ở giây đầu của phút sau. Vậy là 200 cái trong 2 giây."
 - q: Token bucket khác leaky bucket thế nào?
-  a: Token bucket cho dồn token nên chịu được bùng nổ. Leaky bucket xả đều với tốc độ cố định.
+  a: "Token bucket cho bạn để dành token rồi gửi nhiều request một lúc. Leaky bucket luôn chạy một tốc độ."
 - q: Giới hạn theo IP có vấn đề gì?
-  a: Nhiều người dùng chung một IP (NAT, công ty) bị chặn oan, còn kẻ tấn công thì đổi IP. Ưu tiên theo user hoặc API key, IP chỉ cho endpoint chưa đăng nhập.
+  a: "Cả một công ty có thể chung một IP, thế là tất cả bị chặn. Còn kẻ tấn công thì chỉ việc đổi IP. Tốt hơn là đếm theo user hoặc API key. Chỉ dùng IP ở chỗ chưa đăng nhập."
 sources:
 - title: 'RFC 6585: 429 Too Many Requests'
   url: https://www.rfc-editor.org/rfc/rfc6585
@@ -24,40 +24,40 @@ sources:
 ### 22.1 Clarify
 
 - Limit theo **user / IP / API key**?
-- **Cứng** hay cho phép **burst** (đột biến ngắn)?
+- Giới hạn **chặt**, hay cho phép **dồn một lúc**?
 - Đặt ở **API Gateway**.
-- Bản thân limiter phải **cực nhanh** (nằm trên đường đi của mọi request).
+- Nó phải **cực nhanh**, vì request nào cũng đi qua.
 
 ### 22.2 Bốn thuật toán
 
 **1) Fixed Window Counter**
 
 - `INCR count:{user}:{minute}` + `EXPIRE`.
-- ✅ Đơn giản. ❌ **Boundary problem:** 100 request ở cuối phút + 100 ở đầu phút kế = **200 trong 2 giây** mà vẫn "hợp lệ".
+- ✅ Đơn giản. ❌ **Vấn đề ở chỗ giáp ranh:** 100 cái cuối phút này và 100 cái đầu phút sau là **200 cái trong 2 giây**, mà cả hai phút đều báo "ổn".
 
 **2) Sliding Window Log**
 
-- Lưu timestamp từng request trong **Sorted Set**: `ZADD ts`, `ZREMRANGEBYSCORE` (xoá cũ), `ZCARD` (đếm).
-- ✅ **Chính xác tuyệt đối.** ❌ **Tốn RAM** (lưu từng request).
+- Ghi lại thời điểm của từng request trong **Sorted Set** (`ZADD ts`). Bỏ cái cũ (`ZREMRANGEBYSCORE`) rồi đếm phần còn lại (`ZCARD`).
+- ✅ **Chính xác.** ❌ **Tốn nhiều RAM**, vì lưu từng request.
 
 **3) Sliding Window Counter**
 
 - Công thức: `prev × (1 − tỷ_lệ_đã_trôi) + cur`.
-- 🧪 Limit 100/phút. Phút trước 80 request, phút này 30 request, đã trôi 25% phút → `80 × 0.75 + 30 = 90` → còn 10.
-- ✅ **Cân bằng**, thực tế hay dùng.
+- 🧪 Giới hạn 100 mỗi phút. Phút trước 80 request, phút này 30, và đã trôi qua 25% của phút này: `80 × 0.75 + 30 = 90`. Vậy còn 10.
+- ✅ **Cách trung dung tốt.** Nhiều hệ thống dùng nó.
 
 **4) Token Bucket**
 
-- Bucket chứa tối đa N token, **refill cố định** (VD 10 token/giây), **mỗi request tốn 1 token**; hết token thì từ chối. **Cho phép burst** (bucket đầy thì dùng dồn được).
-- Implement bằng **Lua** — vì *đọc token → refill theo thời gian → trừ → ghi* **phải atomic**.
+- Một cái xô chứa tối đa N token. Token mới **rơi vào với tốc độ cố định** (ví dụ 10 cái mỗi giây). **Mỗi request lấy 1 token.** Hết token thì không được vào. Xô đầy thì dùng hết **một lần** cũng được.
+- Viết bằng **Lua**: *đọc token, thêm token mới, lấy một cái, lưu lại* **phải là một bước**.
 
-### 22.3 Triển khai phân tán
+### 22.3 Khi có nhiều server
 
-- Đặt ở **API Gateway**; nhiều Gateway instance → **bắt buộc Redis tập trung** (nếu counter **local** thì user rải request qua nhiều instance sẽ vượt limit).
-- **Redis chậm/down** → quyết định:
-  - **Fail-open:** cho qua hết (ưu tiên **availability**).
-  - **Fail-closed:** chặn hết (ưu tiên **safety**).
-  - Đây là **quyết định kiến trúc** cần trao đổi với interviewer.
+- Nhiều gateway **phải đếm chung trong một Redis**. Cái nào cũng tự đếm thì người dùng rải request ra các gateway và vượt giới hạn.
+- **Redis chậm hoặc sập thì sao?** Bạn phải quyết định:
+  - **Fail-open:** cho mọi người vào. Dịch vụ **vẫn chạy**.
+  - **Fail-closed:** không cho ai vào. Cách này **an toàn hơn**.
+  - Hãy bàn điều này với người phỏng vấn.
 
 ### 22.4 📊 Sơ đồ 4 thuật toán (cùng giới hạn 5 request/phút)
 
@@ -100,17 +100,17 @@ end
 return 0        -- từ chối (HTTP 429)
 ```
 
-- ⚠️ `now_ms` do từng Gateway gửi lên nên lệch đồng hồ sẽ làm refill sai. An toàn hơn là lấy giờ của Redis ngay trong script: `redis.call('TIME')`.
-- Khi từ chối nên trả **HTTP 429 Too Many Requests** kèm header `Retry-After` (và `X-RateLimit-Remaining`) để client biết khi nào thử lại.
+- ⚠️ `now_ms` do các gateway gửi, mà đồng hồ của chúng không bao giờ giống hệt nhau. Tốt hơn là lấy giờ của Redis ngay trong script: `redis.call('TIME')`.
+- Khi từ chối, trả **HTTP 429 Too Many Requests** kèm `Retry-After` (và `X-RateLimit-Remaining`).
 
 ### 22.7 Cập nhật và mở rộng
 
 **API và ước lượng (phần bản gốc còn thiếu)**
 
-- **Giao diện:** `allow(key, rule) → {allowed, remaining, retry_after}`. `key` là user ID, API key hoặc IP; `rule` gồm dung lượng và tốc độ nạp, lưu trong cấu hình để đổi không cần deploy.
-- **Ước lượng:** 10 triệu user hoạt động × khoảng 100 byte mỗi bucket ≈ **1 GB** Redis. Đặt TTL để bucket lâu không dùng tự mất.
-- **Độ trễ:** thêm một lượt gọi Redis, thường dưới 1–2 ms trong cùng vùng.
+- **Hàm:** `allow(key, rule) → {allowed, remaining, retry_after}`. `key` là user, API key hoặc IP. `rule` nói xô to bao nhiêu và đầy nhanh thế nào. Để trong cấu hình, để đổi được mà không cần deploy.
+- **Tốn bao nhiêu RAM?** 10 triệu người dùng × khoảng 100 byte ≈ **1 GB**. Đặt TTL để xô không ai dùng tự biến mất.
+- **Chậm thêm bao nhiêu?** Thêm một lời gọi Redis, thường dưới 1–2 ms.
 
-**Redis chết thì sao?** Phải chọn trước: **fail-open** (cho qua, hợp với API thường) hay **fail-closed** (chặn, hợp với đăng nhập, gửi OTP). Có thể kèm giới hạn cục bộ trên từng server làm lớp dự phòng.
+**Quyết định trước khi Redis chết:** **fail-open** cho API thường, **fail-closed** cho đăng nhập và gửi OTP. Một giới hạn nhỏ trên từng server có thể đỡ tạm.
 
-**Header chuẩn.** `Retry-After` là chuẩn HTTP. Nhóm `RateLimit-*` vẫn là bản nháp IETF; `X-RateLimit-*` là quy ước riêng của từng hãng.
+**Header nào là chuẩn?** `Retry-After` là chuẩn HTTP. `RateLimit-*` vẫn là bản nháp (IETF). `X-RateLimit-*` thì mỗi hãng một kiểu.

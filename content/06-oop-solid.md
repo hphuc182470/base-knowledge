@@ -1,21 +1,21 @@
 ---
 number: 6
 title: OOP, SOLID, Exception, Generics, String
-core: 'OOP và SOLID nhắm tới một việc: thay đổi yêu cầu thì chỉ phải sửa ít chỗ và không làm hỏng chỗ khác.'
+core: "OOP và SOLID có chung một mục tiêu: khi cần thay đổi, bạn chỉ sửa ít chỗ và không làm hỏng chỗ khác."
 ideas:
-- '**Ưu tiên composition hơn inheritance**; kế thừa chỉ khi đúng quan hệ "là một".'
-- '**SOLID** không phải luật. Dùng khi code có lý do để thay đổi, đừng tạo interface cho thứ chỉ có một cách làm.'
-- '**Checked exception** cho lỗi người gọi xử lý được; **unchecked** cho lỗi lập trình và lỗi hạ tầng.'
-- 'Generics giúp bắt lỗi kiểu lúc compile; nhớ **PECS**: lấy ra dùng `extends`, đưa vào dùng `super`.'
+- "**Chọn composition trước inheritance.** Chỉ kế thừa khi thứ này thật sự **là** thứ kia (\"chó là động vật\")."
+- "**SOLID** không phải luật. Dùng nó khi code thật sự cần thay đổi. Đừng viết interface khi chỉ có một cách làm."
+- "**Checked exception**: người gọi xử lý được. **Unchecked**: bug trong code, hoặc hệ thống hỏng."
+- "Generics tìm ra lỗi kiểu ngay lúc biên dịch. Nhớ **PECS**: `extends` để lấy ra, `super` để bỏ vào."
 quiz:
 - q: Abstract class và interface chọn cái nào?
-  a: Interface cho một khả năng mà nhiều lớp không liên quan cùng có. Abstract class khi các lớp con cùng họ cần dùng chung state hoặc code.
+  a: "Dùng interface cho một khả năng mà nhiều class khác nhau có thể có. Dùng abstract class khi các class giống nhau cần chung field hoặc code."
 - q: PECS nghĩa là gì?
-  a: Producer Extends, Consumer Super. Danh sách để đọc ra T thì List<? extends T>; danh sách để ghi T vào thì List<? super T>.
+  a: "Producer Extends, Consumer Super. Lấy T ra khỏi list: List<? extends T>. Bỏ T vào list: List<? super T>."
 - q: Vì sao String bất biến?
-  a: Để dùng chung trong String Pool, cache được hashCode, an toàn giữa các thread, và giá trị đã kiểm tra không bị đổi sau lưng.
+  a: "Vì không ai sửa được nó, nhiều nơi dùng chung được (String Pool), hashCode lưu lại được, thread dùng an toàn, và giá trị đã kiểm tra rồi thì không thể bị đổi sau đó."
 - q: try-with-resources đóng tài nguyên theo thứ tự nào?
-  a: Ngược thứ tự khai báo. Lỗi lúc đóng được gắn vào lỗi chính dưới dạng suppressed exception.
+  a: "Mở sau thì đóng trước. Nếu lúc đóng cũng lỗi, lỗi đó được gắn vào lỗi chính dưới dạng suppressed exception."
 sources:
 - title: 'Spring Data: repository core concepts'
   url: https://docs.spring.io/spring-data/jpa/reference/repositories/core-concepts.html
@@ -29,7 +29,7 @@ sources:
 
 | | Abstract class | Interface |
 | --- | --- | --- |
-| Bản chất | Khung chung có một phần cài đặt | **Hợp đồng (contract)** |
+| Là gì | Class làm dở, class khác hoàn thiện nốt | **Hợp đồng**: làm được gì, không nói làm thế nào |
 | State (field) | **Có** | Không có instance state |
 | Constructor | Có | Không |
 | Quan hệ | **is-a** ("Dog is an Animal") | **can-do** ("Duck can Fly") |
@@ -39,10 +39,10 @@ sources:
 
 **Lợi ích thật của interface:**
 
-1. **Loose coupling** (lỏng lẻo): code phụ thuộc vào abstraction, không phụ thuộc cài đặt cụ thể.
-2. **Dễ test:** thay bằng **mock**.
-3. **Đa hình**.
-4. **Hoán đổi implementation** dễ dàng.
+1. **Ít phụ thuộc (loose coupling):** code của bạn chỉ biết hợp đồng, không biết class phía sau.
+2. **Dễ test:** trong test, bạn thay bằng đồ giả (**mock**).
+3. **Đa hình (polymorphism):** cùng một lời gọi, mỗi class làm theo cách riêng.
+4. **Dễ thay:** đổi class này bằng class khác.
 
 🧪 **Ví dụ — cổng thanh toán:**
 
@@ -58,23 +58,23 @@ class CheckoutService {
 // Test: new CheckoutService(mockGateway). Đổi từ Stripe sang Paypal: không sửa CheckoutService.
 ```
 
-🧪 **Ví dụ Open Banking:** nhiều ngân hàng cùng tuân theo **1 chuẩn CDR** → code client chỉ làm việc với 1 interface chung, mỗi ngân hàng là 1 implementation.
+🧪 **Ví dụ, Open Banking:** nhiều ngân hàng theo **một chuẩn chung (CDR)**. Code của bạn nói chuyện với một interface, mỗi ngân hàng là một class phía sau.
 
-💡 Ví von "menu nhà hàng" thực ra mô tả tầng **API/Controller** hơn là interface Java — đừng dùng ví dụ này khi trả lời về interface.
+💡 Nhiều người ví interface như thực đơn nhà hàng. Hình ảnh đó hợp với **API hay Controller** hơn, nên đừng dùng để giải thích interface trong Java.
 
-### 6.2 Composition vs Inheritance ("favor composition over inheritance")
+### 6.2 Composition vs Inheritance (ưu tiên composition)
 
 - **Inheritance** = **is-a** (kế thừa).
-- **Composition** = **has-a** (chứa object khác và **uỷ quyền** cho nó).
+- **Composition** = **has-a**: object của bạn giữ một object khác và **nhờ nó làm việc**.
 
 **Vấn đề của inheritance:**
 
-- **Fragile Base Class:** sửa lớp cha có thể làm vỡ các lớp con mà bạn không ngờ.
-- **Lộ implementation của cha:** như `Stack extends Vector` (xem 5.6).
-- Chỉ **đơn kế thừa**.
-- Coupling chặt **ngay lúc compile**.
+- **Class cha dễ vỡ (Fragile Base Class):** sửa class cha, và một class con bạn quên mất bị hỏng.
+- **Bạn thừa hưởng tất cả**, kể cả thứ không muốn. Xem `Stack extends Vector` (mục 5.6).
+- Chỉ được có **một class cha**.
+- Cha và con bị buộc vào nhau **từ lúc biên dịch**. Sau đó không đổi được.
 
-**Composition:** linh hoạt, **đổi được implementation lúc runtime**. Đây chính là nền tảng của **DI trong Spring**.
+**Composition** linh hoạt: bạn **đổi được object bên trong khi app đang chạy**. **DI trong Spring** dựa trên cách này.
 
 🧪 **Ví dụ:**
 
@@ -91,33 +91,33 @@ new Logger(new ConsoleWriter());  new Logger(new FileWriter("a.log"));
 
 #### S — Single Responsibility (Đơn trách nhiệm)
 
-Mỗi class chỉ có **1 lý do để thay đổi**.
-🧪 ❌ `UserService` vừa validate, vừa lưu DB, vừa gửi email, vừa xuất PDF → mỗi yêu cầu đổi đều sửa 1 class. ✅ Tách `UserValidator`, `UserRepository`, `EmailSender`.
+Một class chỉ nên có **1 lý do để thay đổi**.
+🧪 ❌ `UserService` vừa kiểm tra dữ liệu, vừa lưu DB, vừa gửi email, vừa xuất PDF. Yêu cầu nào cũng phải sửa class này. ✅ Tách ra: `UserValidator`, `UserRepository`, `EmailSender`.
 
 #### O — Open/Closed (Mở/Đóng)
 
-**Mở để mở rộng, đóng để sửa** — thêm tính năng bằng cách **thêm class mới**, không sửa code đã test.
-🧪 ❌ `if (type == "VISA") ... else if (type == "MOMO") ...` (mỗi cổng mới lại sửa). ✅ Interface `PaymentMethod`, thêm `ZaloPayMethod implements PaymentMethod`.
+**Mở để thêm, đóng để sửa.** Muốn có tính năng mới, **viết class mới**. Đừng đụng vào code đang chạy tốt.
+🧪 ❌ `if (type == "VISA") ... else if (type == "MOMO") ...`: thêm loại thanh toán nào cũng phải sửa lại chỗ này. ✅ Tạo interface `PaymentMethod`, rồi thêm `ZaloPayMethod implements PaymentMethod`.
 
 #### L — Liskov Substitution (Thay thế Liskov)
 
-**Subtype phải thay được supertype mà không phá hành vi.**
+**Chỗ nào cần class cha thì đưa class con vào cũng được, và không có gì bất ngờ xảy ra.**
 
-- Vi phạm kinh điển: `Square extends Rectangle` — `setWidth(5)` trên Square lại đổi luôn `height` → code dùng Rectangle bị bất ngờ.
-- Vi phạm trong thực tế: một implementation của `PaymentGateway` **ném exception** mà contract của interface **không công bố**.
+- Ví dụ sai kinh điển: `Square extends Rectangle`. Gọi `setWidth(5)` trên Square thì `height` cũng đổi theo. Code viết cho Rectangle không ngờ tới điều đó.
+- Ví dụ ngoài đời: một class `PaymentGateway` **ném ra exception** mà interface **chưa từng nhắc tới**.
 
 #### I — Interface Segregation (Tách nhỏ interface)
 
 **Nhiều interface nhỏ tốt hơn 1 interface to.**
 🧪 ❌ `interface Worker { work(); eat(); }` → `Robot implements Worker` bị ép cài `eat()`. ✅ Tách `Workable`, `Eatable`.
-🧪 Ví dụ trong Spring Data: `CrudRepository` (CRUD) và `PagingAndSortingRepository` (phân trang) là **hai interface tách rời**, cần cái nào kế thừa cái đó; `JpaRepository` gộp cả hai (qua bản `List…`) rồi thêm phần riêng của JPA.
+🧪 Trong Spring Data, `CrudRepository` (lưu, đọc, xoá) và `PagingAndSortingRepository` (phân trang) là **hai interface nhỏ**. Cần gì lấy nấy. `JpaRepository` có cả hai, cộng thêm vài hàm của JPA.
 
 #### D — Dependency Inversion (Đảo ngược phụ thuộc)
 
-**Module cấp cao và cấp thấp cùng phụ thuộc vào abstraction.**
+**Code quan trọng không được phụ thuộc vào chi tiết. Cả hai cùng phụ thuộc vào interface.**
 
-- 💡 **DIP là "lý do" (nguyên tắc), DI là "cách làm" (kỹ thuật tiêm).**
-- 🧪 `OrderService` (cấp cao) không `new MySqlOrderRepo()` trực tiếp, mà phụ thuộc interface `OrderRepository`; cài đặt cụ thể được tiêm vào.
+- 💡 **DIP là "vì sao" (ý tưởng). DI là "làm thế nào" (cách làm).**
+- 🧪 `OrderService` không tự viết `new MySqlOrderRepo()`. Nó chỉ xin một `OrderRepository`. Người khác sẽ đưa cho nó cái thật.
 
 ### 6.4 Exception
 
@@ -125,9 +125,9 @@ Mỗi class chỉ có **1 lý do để thay đổi**.
 | --- | --- | --- |
 | Kế thừa | `Exception` (không phải `RuntimeException`) | `RuntimeException` |
 | Trình biên dịch | **Bắt buộc** `try/catch` hoặc `throws` | Không bắt buộc |
-| Ý nghĩa | Lỗi **lường trước, có thể phục hồi** (`IOException`) | **Bug lập trình / lỗi logic** (`NPE`, `IllegalArgumentException`) |
+| Ý nghĩa | **Lường trước và cứu được** (`IOException`) | **Bug trong code** (`NPE`, `IllegalArgumentException`) |
 
-⚠️ **Spring `@Transactional` mặc định chỉ rollback với unchecked** (+ `Error`). Checked exception **không** rollback trừ khi khai báo:
+⚠️ **`@Transactional` của Spring chỉ rollback với unchecked exception** (và `Error`). Gặp checked exception nó **không** rollback, trừ khi bạn khai báo:
 
 ```java
 @Transactional(rollbackFor = Exception.class)
@@ -142,19 +142,19 @@ try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatemen
 }   // tự close() theo THỨ TỰ NGƯỢC: ps trước, c sau
 ```
 
-- Resource phải implement `AutoCloseable`.
-- Nếu **cả body và `close()` đều ném exception**, exception của `close()` bị **suppressed** (đính kèm vào exception chính; đọc bằng `e.getSuppressed()`), **không** ghi đè mất lỗi gốc.
+- Dùng được với mọi class implement `AutoCloseable`.
+- Nếu **cả phần thân lẫn `close()` đều lỗi** thì sao? Bạn nhận được lỗi đầu tiên. Lỗi của `close()` được gắn kèm vào đó (đọc bằng `e.getSuppressed()`). Nhờ vậy nguyên nhân thật **không** bị che mất.
 
 ### 6.5 Generics & Type Erasure
 
-- Generic **chỉ tồn tại lúc compile** để kiểm tra kiểu. Khi biên dịch, type param bị **xoá** (`List<String>` thành `List`) — để **tương thích với code có trước Java 5** (bản đầu tiên có generics). Gọi là **type erasure**. Khai báo generic trên class/field/method vẫn còn trong metadata nên reflection đọc được; thứ mất đi là kiểu của **từng object** lúc chạy.
+- Generics **chỉ tồn tại lúc biên dịch**. Trình biên dịch kiểm tra kiểu rồi **xoá đi**: `List<String>` thành `List`. Đó là **type erasure**. Java làm vậy để code có từ trước Java 5 vẫn chạy được. Reflection vẫn đọc được kiểu bạn viết trên class, field và hàm. Nhưng **bản thân object** thì không còn biết kiểu của mình nữa.
 
-**Hệ quả:**
+**Vì vậy bạn không làm được:**
 
-- ❌ `new T[10]` không được: array là **reified** (cần biết kiểu **lúc runtime**), mà `T` đã bị xoá.
-- ❌ `x instanceof T` không được: `T` không còn là kiểu cụ thể.
+- ❌ `new T[10]`. Mảng phải biết kiểu của mình **lúc app chạy**, mà `T` đã bị xoá rồi.
+- ❌ `x instanceof T`. Lúc app chạy, không ai còn biết `T` là gì.
 
-**Workaround:** truyền `Class<T>` (**type token**):
+**Cách đi vòng:** tự truyền class vào, dưới dạng `Class<T>` (**type token**):
 
 ```java
 static <T> T[] makeArray(Class<T> type, int n) {
@@ -163,7 +163,7 @@ static <T> T[] makeArray(Class<T> type, int n) {
 String[] arr = makeArray(String.class, 5);
 ```
 
-**Wildcard — PECS (Producer Extends, Consumer Super):**
+**Wildcard: PECS (Producer Extends, Consumer Super):**
 
 ```java
 void copy(List<? extends Number> src,    // src PRODUCES (ta chỉ đọc ra)  → extends
@@ -174,7 +174,7 @@ void copy(List<? extends Number> src,    // src PRODUCES (ta chỉ đọc ra)  �
 
 ### 6.6 String
 
-- **Immutable là thiết kế có trước; String Pool là hệ quả** tận dụng được nhờ đó. Lợi ích của immutable: **an toàn khi chia sẻ**, **thread-safe**, **bảo mật** (tên file/URL đã kiểm tra thì không bị đổi giữa chừng; riêng **mật khẩu** thì ngược lại, nên dùng `char[]` để xoá được khỏi RAM, vì String bất biến sẽ nằm trong heap tới khi GC dọn), **cache được `hashCode`** (hợp làm key của HashMap).
+- String **không bao giờ đổi**, và đó là chủ ý của người thiết kế. Nhờ vậy được bốn cái lợi. Nhiều nơi **dùng chung** một String (String Pool). Thread dùng **an toàn**. Tên file hay URL đã kiểm tra thì **không thể bị đổi** sau đó. Và `hashCode` **lưu lại được**, nên làm key của HashMap rất hợp. **Mật khẩu** là ngoại lệ: dùng `char[]`, vì bạn xoá được nó khỏi RAM. String thì nằm trên heap tới khi GC dọn.
 
 🧪 **String Pool:**
 
@@ -191,7 +191,7 @@ a = "changed";               // KHÔNG sửa vùng "abc", chỉ cho a trỏ sang
 | Thread-safe | ✅ (do immutable) | ❌ | ✅ (synchronized) |
 | Tốc độ nối chuỗi | chậm (mỗi lần tạo object mới) | **nhanh nhất** | chậm hơn StringBuilder |
 
-✅ **Mặc định dùng `StringBuilder` khi nối nhiều trong vòng lặp.** `StringBuffer` hiếm khi cần.
+✅ **Nối chuỗi nhiều lần trong vòng lặp? Dùng `StringBuilder`.** Gần như không bao giờ cần `StringBuffer`.
 
 ```java
 String s = ""; for (...) s += x;            // ❌ mỗi vòng tạo 1 String mới → O(n²)
@@ -263,7 +263,7 @@ STACK                          HEAP
 a.equals(c) → true (cùng nội dung),  a == c → false (khác object)
 ```
 
-- Luôn so sánh String bằng **`equals`**, không dùng `==`. `c.intern()` đưa về pool.
+- So sánh String bằng **`equals`**, đừng bao giờ dùng `==`. `c.intern()` trả về bản nằm trong pool.
 
 ### 6.11 📊 Type erasure: trước và sau khi compile
 
@@ -295,14 +295,14 @@ public final class Money {                         // 1. final class (không cho
 
 ### 6.13 Mở rộng: hợp đồng `equals` / `hashCode`
 
-- `equals` phải: **phản xạ** (`a.equals(a)`), **đối xứng**, **bắc cầu**, **nhất quán**, `a.equals(null)=false`.
-- Nếu `a.equals(b)` thì **`a.hashCode() == b.hashCode()`** (chiều ngược lại không bắt buộc).
-- Không dùng field **mutable** trong `hashCode` của object làm key HashMap (đổi field → hash đổi → không tìm lại được).
+- `equals` phải theo năm luật. Object bằng chính nó: `a.equals(a)` (**reflexive**). a bằng b thì b bằng a (**symmetric**). a bằng b, b bằng c thì a bằng c (**transitive**). Không có gì đổi thì câu trả lời không đổi (**consistent**). Và `a.equals(null)=false`.
+- Nếu `a.equals(b)` thì **`a.hashCode() == b.hashCode()`**. Chiều ngược lại không bắt buộc: hai object khác nhau có thể trùng hash.
+- Object dùng làm key của HashMap? Vậy đừng đưa field **có thể đổi** vào `hashCode`. Field đổi thì hash đổi, và bạn không tìm lại được object nữa.
 
 ### 6.14 Cập nhật và mở rộng
 
-**LSP kiểm tra bằng hành vi, không chỉ kiểu.** Lớp con không được đòi điều kiện đầu vào chặt hơn, không được trả kết quả yếu hơn lời hứa của lớp cha. Một lớp con ném `UnsupportedOperationException` ở method của cha là dấu hiệu vi phạm.
+**Liskov nói về cách class hành xử, không chỉ về kiểu.** Class con không được đòi nhiều hơn cha, và không được trả ít hơn điều cha đã hứa. Class con ném `UnsupportedOperationException` từ hàm của cha? Đó là dấu hiệu vi phạm.
 
-**Cộng chuỗi ngày nay.** Từ Java 9, `a + b + c` trong **một biểu thức** được biên dịch bằng `invokedynamic`, không cần thay bằng `StringBuilder`. `StringBuilder` chỉ cần khi cộng dồn **trong vòng lặp**.
+**Nối String ngày nay.** Từ Java 9, `a + b + c` trong **một biểu thức** đã nhanh sẵn (dùng `invokedynamic`). Không cần thay. Chỉ cần `StringBuilder` khi cộng dồn **trong vòng lặp**.
 
-**Spring và rollback.** Mặc định Spring chỉ rollback với unchecked exception. Từ Spring 6.2 có thể đổi cho toàn app bằng `@EnableTransactionManagement(rollbackOn = RollbackOn.ALL_EXCEPTIONS)`.
+**Spring và rollback.** Mặc định Spring chỉ rollback với unchecked exception. Từ Spring 6.2, một dòng là đổi được cho cả app: `@EnableTransactionManagement(rollbackOn = RollbackOn.ALL_EXCEPTIONS)`.

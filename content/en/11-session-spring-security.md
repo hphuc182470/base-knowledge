@@ -1,21 +1,21 @@
 ---
 number: 11
 title: Session & Spring Security
-core: "Authentication asks \"who are you\", authorization asks \"what may you do\"; Spring Security answers both with a chain of filters in front of the controller."
+core: "Spring Security asks two questions before your controller runs. Who are you? (authentication) And what may you do? (authorization)"
 ideas:
-- "A **session** keeps state on the server, so it can be revoked at once; a **JWT** carries its own information, so it scales easily but is hard to revoke."
-- "Session cookies need `HttpOnly`, `Secure` and `SameSite`, and the session ID must change after login."
-- "**CSRF** only matters when the browser **sends credentials by itself** (cookies). **CORS** does not protect the server."
-- "Check permissions on **both the URL and each object**: user A must not see user B's orders."
+- "With a **session**, the server remembers you, so it can log you out at once. A **JWT** carries the information itself. Any server can read it, but it is hard to cancel."
+- "A session cookie needs `HttpOnly`, `Secure` and `SameSite`. And after login, the session gets a new ID."
+- "**CSRF** is a danger only when the browser **sends the login by itself**, as it does with cookies. **CORS** does not protect your server."
+- "Check **the URL and also the object**. User A may open /orders, but not the order of user B."
 quiz:
 - q: "What is the difference between 401 and 403?"
-  a: "401: we do not know who you are. 403: we know who you are, but you are not allowed."
+  a: "401: we do not know who you are. 403: we know you, but you may not do this."
 - q: "A JWT has leaked. How do you revoke it?"
-  a: "Keep access tokens short-lived and revoke the refresh token; if it must take effect immediately, keep a denylist by jti or use opaque tokens."
+  a: "Let access tokens live only a few minutes, and cancel the refresh token. Must it stop right now? Then keep a list of blocked tokens (by jti), or use opaque tokens."
 - q: "When may you turn CSRF protection off?"
-  a: "When the API does not rely on cookies for authentication, for example when the token is in the Authorization header."
+  a: "When the login is not in a cookie. For example, the token is in the Authorization header."
 - q: "What is session fixation?"
-  a: "The attacker plants a session ID before the victim logs in. Prevent it by changing the ID at login; Spring Security does this for you."
+  a: "The attacker gives you a session ID that they know, and then you log in with it. So change the ID at login. Spring Security does this for you."
 sources:
 - title: 'Spring Security: Architecture'
   url: https://docs.spring.io/spring-security/reference/servlet/architecture.html
@@ -27,9 +27,9 @@ sources:
 
 ### 11.1 Session
 
-- **`JSESSIONID`** is created by the servlet container (Tomcat) and sent in a `Set-Cookie` header the **first time** the code calls `request.getSession()`. The browser sends it back on later requests, and the server looks up the `HttpSession` by that ID.
-- Where sessions are stored: server **memory**, or **Redis** with **Spring Session**. ⚠️ **Multiple instances need centralised sessions** (otherwise the next request may hit another instance that does not have the session).
-- ⚠️ **Having a session ≠ being logged in.** After authentication, the **login information must be saved** in the session. With the built-in form login, Spring Security saves the `SecurityContext` to the session for you. ⚠️ Since **Spring Security 6**, if you **write your own login endpoint** you must call `securityContextRepository.saveContext(...)` yourself; setting only `SecurityContextHolder` means the next request is no longer logged in. Read it with:
+- Tomcat creates **`JSESSIONID`** the **first time** your code calls `request.getSession()`, and sends it to the browser in a `Set-Cookie` header. The browser sends it back with every request. The server uses it to find your `HttpSession`.
+- Sessions are in the server's **memory**, or in **Redis** with **Spring Session**. ⚠️ **If you have several servers, they must share the sessions.** If not, your next request may reach a server that does not know you.
+- ⚠️ **A session does not mean you are logged in.** The login itself **must be saved** in the session. With the normal login form, Spring Security saves the `SecurityContext` for you. ⚠️ But since **Spring Security 6**, if you **write your own login endpoint**, you must call `securityContextRepository.saveContext(...)` yourself. If you only set `SecurityContextHolder`, the next request is not logged in any more. You read it like this:
 
 ```java
 Authentication auth = SecurityContextHolder.getContext().getAuthentication();   // based on ThreadLocal
@@ -37,7 +37,7 @@ Authentication auth = SecurityContextHolder.getContext().getAuthentication();   
 
 ### 11.2 Spring Security
 
-**The filter chain** (`FilterChainProxy`): every request passes through a chain of filters:
+**The filter chain** (`FilterChainProxy`): every request goes through a row of filters, one after the other:
 
 ```
 SecurityContextHolderFilter       (Spring Security 5: SecurityContextPersistenceFilter)
@@ -49,11 +49,11 @@ SecurityContextHolderFilter       (Spring Security 5: SecurityContextPersistence
 
 - **Authentication** = **who you are**. **Authorization** = **what you may do**.
 
-**Authorization annotations:**
+**Annotations that check permission:**
 
 - `@Secured("ROLE_X")`: older, roles only.
 - `@RolesAllowed("X")`: the JSR-250 standard.
-- `@PreAuthorize` / `@PostAuthorize`: use **SpEL** and are the most powerful; `@PostAuthorize` works on the **returned result**.
+- `@PreAuthorize` / `@PostAuthorize`: can do the most, because you write a condition (**SpEL**). `@PostAuthorize` looks at the **result** of the method.
 
 ```java
 @PreAuthorize("hasAuthority('ACCOUNT:VIEW')")
@@ -62,15 +62,15 @@ Account get(Long id);
 Account find(Long id);
 ```
 
-**The `ROLE_` prefix:** `hasRole('ADMIN')` ≡ `hasAuthority('ROLE_ADMIN')` (the prefix is added for you). `hasAuthority('X')` matches **exactly**.
-✅ Pick **one convention**: `hasAuthority` for fine-grained permissions (`ACCOUNT:VIEW`), `hasRole` for broad roles.
+**The `ROLE_` prefix:** `hasRole('ADMIN')` is the same as `hasAuthority('ROLE_ADMIN')`. Spring adds `ROLE_` for you. `hasAuthority('X')` looks for **exactly** X.
+✅ Choose **one way** and keep it. `hasAuthority` for small permissions (`ACCOUNT:VIEW`), `hasRole` for big roles.
 
-**Where authorities come from:** `UserDetailsService.loadUserByUsername()` returns `UserDetails` + `GrantedAuthority`.
+**Where do the permissions come from?** `UserDetailsService.loadUserByUsername()` returns a `UserDetails` with a list of `GrantedAuthority`.
 
-- With **Keycloak / an OAuth2 Resource Server:** the JWT is validated with the **JWKS** (a set of public keys); **`JwtAuthenticationConverter`** maps token claims → authorities (in place of `UserDetailsService`).
+- With **Keycloak (an OAuth2 Resource Server)**, Spring checks the JWT with the public keys of Keycloak (**JWKS**). Then **`JwtAuthenticationConverter`** turns the data in the token into permissions. You do not need `UserDetailsService`.
 
-**CSRF** protection guards against forged requests that **rely on cookies the browser sends automatically**. APIs using a **JWT in a header** usually **turn CSRF off**, because headers are not sent automatically the way cookies are. ⚠️ If the JWT is kept in a **cookie**, CSRF protection must stay on.
-**CORS** relaxes the same-origin policy: it says **which origins** may have browser JavaScript read the response. The **browser** enforces it, so it is not a security layer for the server (Postman/curl ignore it).
+**CSRF:** another website makes your browser send a request, and **the browser adds your cookie by itself**. If the **JWT is in a header**, the browser does not add it, so these APIs usually **turn CSRF protection off**. ⚠️ If the JWT is in a **cookie**, keep the protection on.
+**CORS** tells the browser **which websites** may read your answers with JavaScript. Only the **browser** obeys it. Postman and curl do not care, so it is no protection for your server.
 
 ### 11.3 📊 The Spring Security filter chain
 
@@ -121,7 +121,7 @@ Server looks up session ─▶ knows who you are      The API VERIFIES the JWT s
 
 ### 11.6 Updates and further notes
 
-**The standard configuration today** (Spring Security 6 and later):
+**How you configure it today** (Spring Security 6 and later):
 
 ```java
 @Configuration
@@ -143,4 +143,4 @@ class SecurityConfig {
 
 `WebSecurityConfigurerAdapter` was removed in Spring Security 6.
 
-**A JWT needs four checks:** the signature, `exp`, `iss` and `aud`. Spring checks `iss` by itself when `issuer-uri` is set; `aud` must be configured through `spring.security.oauth2.resourceserver.jwt.audiences`.
+**Check four things in a JWT:** the signature, the end time (`exp`), who made it (`iss`), and who it is for (`aud`). Spring checks `iss` when you set `issuer-uri`. For `aud` you must set `spring.security.oauth2.resourceserver.jwt.audiences`.

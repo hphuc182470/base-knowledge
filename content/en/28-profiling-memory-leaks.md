@@ -1,19 +1,19 @@
 ---
 number: 28
 title: 'Debug production: JFR & memory leak'
-core: "Collect evidence first, restart second. Heap dumps and JFR show who holds the memory and where the CPU goes."
+core: "First save the evidence, then restart. A heap dump shows who holds the memory. JFR shows where the CPU time goes."
 ideas:
-- "**JFR** runs in production at low cost, so it can stay on all the time."
-- "A **heap dump** pauses the app and contains real user data: take the pod out of traffic first, and store the file carefully."
-- "Compare **two** heap dumps taken some time apart, then follow the **dominator tree** to the GC Root."
-- "Leaks are usually unbounded caches, `ThreadLocal`s not cleaned up, or listeners never removed."
+- "**JFR** costs very little, so it can run in production all the time."
+- "A **heap dump** stops the app for a while, and it contains real user data. So first stop sending requests to this pod, and keep the file safe."
+- "Take **two** heap dumps with some time in between and compare them. What grew? Then follow the **dominator tree** to the GC Root."
+- "The usual causes: a cache without a limit, a `ThreadLocal` that nobody clears, a listener that nobody removes."
 quiz:
 - q: "RAM rises steadily after each Full GC. What does that mean?"
-  a: "The set of surviving objects keeps growing: a sign of a memory leak. Take two heap dumps and compare."
+  a: "More and more objects stay alive. That is a sign of a leak. Take two heap dumps and compare them."
 - q: "What is the difference between shallow size and retained size?"
-  a: "Shallow is the object itself. Retained is all the memory that would be freed if the object disappeared; that is the number to look at."
+  a: "Shallow size: only the object itself. Retained size: everything that would be free if this object were gone. Look at the second one."
 - q: "The container uses a distroless image with no jcmd. What do you do?"
-  a: "Use kubectl debug to attach an ephemeral container with a JDK to the same process namespace, running as the same UID."
+  a: "With kubectl debug you put a second container with a JDK next to it. It sees the same processes. Use the same user (UID)."
 sources:
 - title: jcmd
   url: https://docs.oracle.com/en/java/javase/25/docs/specs/man/jcmd.html
@@ -33,10 +33,10 @@ sources:
 java -XX:StartFlightRecording=filename=app.jfr,maxsize=250MB,maxage=1d,dumponexit=true -jar app.jar
 ```
 
-- Add `duration=60s` if you want it to stop by itself.
-- `maxsize`/`maxage` → a **circular buffer** running 24/7 (overwrites old data).
+- Add `duration=60s` if it should stop by itself.
+- With `maxsize`/`maxage` it can run day and night (24/7): new data **writes over the oldest**.
 
-**Attaching while the app runs (no restart):**
+**Start it while the app runs (no restart):**
 
 ```bash
 jcmd -l                                   # 1. get the PID
@@ -46,7 +46,7 @@ jcmd <PID> JFR.stop name=x                # stop
 jcmd <PID> JFR.dump filename=snap.jfr     # dump snapshot
 ```
 
-- `settings=default`: ~**1%** overhead, for continuous use. `settings=profile`: ~**2%**, more detail for investigations.
+- `settings=default`: costs ~**1%**, you can leave it on. `settings=profile`: ~**2%**, more details when you look for a problem.
 
 **In Kubernetes:**
 
@@ -56,13 +56,13 @@ jps -l && jcmd ...                        # run JFR as above
 kubectl cp <pod>:/tmp/x.jfr ./x.jfr       # copy the file to your machine
 ```
 
-- ⚠️ The image needs a **full JDK** (not distroless/JRE) to have `jcmd`. To avoid changing the image, use an ephemeral container: `kubectl debug -it <pod> --image=eclipse-temurin:25-jdk --target=<container>` (attaching requires the same UID as the app).
-- `kubectl cp` needs `tar` in the container.
-- With **distroless**: turn JFR on **at startup** and **mount a volume** to get the file.
+- ⚠️ You need `jcmd`, and only an image with the **full JDK** has it (not distroless, not JRE). You do not want to change the image? Put a helper container next to it: `kubectl debug -it <pod> --image=eclipse-temurin:25-jdk --target=<container>` (with the same UID as the app).
+- `kubectl cp` works only if `tar` is in the container.
+- **Distroless image?** Turn JFR on **when the app starts**, and write the file to a **volume**.
 
 **Analysis:** **JDK Mission Control (JMC)**; CLI: `jfr summary`, `jfr print --events jdk.GCHeapSummary`.
 
-### 28.2 Triggering through an API
+### 28.2 Start it from your app
 
 - **The `jdk.jfr` API (Java 9+, and 8u262+):**
 
@@ -71,11 +71,11 @@ Recording r = new Recording(Configuration.getConfiguration("profile"));
 r.start();  /* ...wait... */  r.stop();  r.dump(Path.of("/tmp/x.jfr"));
 ```
 
-Wrap it in REST: `/admin/jfr/start`, `/admin/jfr/stop/{id}`, `/admin/jfr/list`.
-⚠️ **It must be protected** (internal + admin role), because JFR may contain **sensitive data** and adds overhead.
+Make REST endpoints for it: `/admin/jfr/start`, `/admin/jfr/stop/{id}`, `/admin/jfr/list`.
+⚠️ **Only admins inside your network may use them.** A recording can contain **secret data**, and it costs some CPU.
 
 - **JMX:** `FlightRecorderMXBean` (`newRecording`, `startRecording`, `stopRecording`, `copyTo`); enable `-Dcom.sun.management.jmxremote.port=9010` (production needs **auth/SSL**). Or use the **jconsole/VisualVM** GUI.
-- **Automatic:** a `@Scheduled` check for heap **> 85%** that **starts a recording by itself**, to **catch the moment of the incident**.
+- **By itself:** a `@Scheduled` job looks at the heap. Is it **over 85%**? Then it starts a recording, and you **have the moment when it went wrong**.
 
 ### 28.3 📊 Handling a memory incident in production
 
@@ -106,7 +106,7 @@ Wrap it in REST: `/admin/jfr/start`, `/admin/jfr/stop/{id}`, `/admin/jfr/list`.
 
 ### 28.5 Updates and further notes
 
-**Turn these on before an incident happens**
+**Turn these on today, before something goes wrong**
 
 ```bash
 java -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps \
@@ -114,11 +114,11 @@ java -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps \
      -jar app.jar
 ```
 
-**Taking a dump while the app runs.** `jcmd` is the recommended tool; by default it takes only live objects (it runs a Full GC first).
+**A heap dump while the app runs.** Use `jcmd`. It runs a Full GC first and then takes only the living objects.
 
 ```bash
 jcmd <pid> GC.heap_dump /dumps/heap.hprof
 jcmd <pid> Thread.dump_to_file -format=json /dumps/threads.json   # Java 21+, includes virtual threads
 ```
 
-**Newer JFR.** Java 25 adds more accurate CPU-time profiling on Linux (JEP 509, experimental) and method timing without code changes (JEP 520). Java 27 automatically redacts sensitive data such as environment variables in recordings (JEP 536).
+**New in JFR.** Java 25 measures CPU time better on Linux (JEP 509, experimental), and can measure a method without code changes (JEP 520). Java 27 hides secret data such as environment variables in the recording (JEP 536).

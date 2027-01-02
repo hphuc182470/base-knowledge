@@ -1,19 +1,19 @@
 ---
 number: 20
 title: URL Shortener
-core: 'Rút gọn link là bài toán đọc nhiều: sinh mã ngắn không trùng, rồi chuyển hướng thật nhanh.'
+core: "Link ngắn tạo một lần và được bấm rất nhiều lần. Hãy tạo mã không bao giờ trùng, và chuyển người dùng đi thật nhanh."
 ideas:
-- 7 ký tự base62 cho khoảng **3,5 nghìn tỷ** mã.
-- '**Counter + base62** không bao giờ trùng nhưng đoán được; **ngẫu nhiên** khó đoán nhưng phải kiểm tra trùng.'
-- '**301** cho trình duyệt nhớ lâu, giảm tải nhưng mất thống kê; **302** giữ được thống kê.'
-- Đọc gần như chỉ chạm cache; ghi click đẩy qua hàng đợi, không chặn việc chuyển hướng.
+- "7 ký tự (a–z, A–Z, 0–9) cho khoảng **3,5 nghìn tỷ** mã."
+- "**Đếm lên rồi viết số theo base62**: mã không bao giờ trùng, nhưng đoán được mã kế tiếp. **Mã ngẫu nhiên**: khó đoán, nhưng phải kiểm tra đã dùng chưa."
+- "**301**: trình duyệt nhớ địa chỉ, nên bạn đỡ việc nhưng mất thống kê. **302**: lần bấm nào cũng tới bạn, nên đếm được."
+- "Gần như lượt đọc nào cũng lấy từ cache. Việc đếm lượt bấm đưa vào hàng đợi, không bao giờ bắt người dùng chờ."
 quiz:
 - q: Vì sao không hash MD5 rồi cắt 7 ký tự?
-  a: Cắt ngắn làm tăng xác suất trùng, vẫn phải kiểm tra DB. Nó cũng khiến cùng URL của hai người dùng chung một mã.
+  a: "Cắt ngắn thì hai link có thể trùng mã, nên đằng nào cũng phải kiểm tra DB. Và hai người dùng cùng một link sẽ chung một mã."
 - q: 301 hay 302 nếu cần đếm click?
-  a: 302, vì mỗi lần bấm đều quay lại server. Với 301, trình duyệt có thể nhớ và không gọi lại.
+  a: "302, vì lần bấm nào cũng quay về server. Với 301, trình duyệt nhớ luôn và có thể không hỏi lại nữa."
 - q: Làm sao để mã từ counter không đoán được?
-  a: Xáo trộn số trước khi đổi base62 bằng một hoán vị có khoá, hoặc dùng mã ngẫu nhiên.
+  a: "Xáo trộn con số bằng một khoá bí mật trước khi viết sang base62. Hoặc dùng mã ngẫu nhiên."
 sources:
 - title: 'RFC 9110: Redirection 3xx'
   url: https://www.rfc-editor.org/rfc/rfc9110#name-redirection-3xx
@@ -21,14 +21,14 @@ sources:
 
 ### 20.1 Khác Booking
 
-- **Không có tài nguyên hẹp bị tranh chấp** (ai cũng rút gọn URL thoải mái) → **không cần** Redis atomic lock, Lua, Optimistic/Pessimistic, Saga, CDC/ES. Idempotency chỉ nhẹ (chống double-submit).
-- **Trọng tâm:** tỷ lệ **đọc/ghi cực lệch**, **sinh ID**, **cache stampede**.
-- Cache ở đây **thuần tăng tốc đọc** (không liên quan đúng/sai); **eventual consistency** chấp nhận được.
+- **Ở đây không ai tranh giành gì.** Nên **không cần** khoá, Lua, Saga, hay CDC. Chỉ cần chống bấm đúp một chút.
+- **Ba việc quan trọng:** **đọc nhiều hơn ghi rất nhiều**, **tạo mã thế nào**, và **cache stampede**.
+- Cache chỉ giúp đọc **nhanh hơn**. Nó hơi cũ cũng không sao.
 
 ### 20.2 Estimate & API
 
-- 100M URL/tháng ≈ **40 ghi/s**; redirect gấp ~100 lần ≈ **4000 đọc/s** → **cache bắt buộc**.
-- 6 tỷ record × ~500B ≈ **3TB / 5 năm** → cân nhắc **sharding**.
+- 100 triệu link mỗi tháng ≈ **40 lần ghi mỗi giây**. Lượt bấm nhiều hơn ~100 lần: ≈ **4000 lần đọc mỗi giây**. Vậy **phải có cache**.
+- 6 tỷ link × ~500B ≈ **3TB trong 5 năm**. Hãy nghĩ tới **sharding**.
 
 🧪 **Phép tính:** 100M / (30 ngày × 86 400 s) ≈ 38.6 ≈ 40 ghi/s. 100M × 12 tháng × 5 năm = 6 tỷ. 6 tỷ × 500B = 3 TB.
 
@@ -42,14 +42,14 @@ urls(id, short_code, long_url, created_at, expires_at, user_id, click_count)
 
 | Cách | Ưu / nhược |
 | --- | --- |
-| **Hash + cắt N ký tự** | Dễ **collision** (trùng), cần retry/check |
-| **Auto-increment ID + Base62** | **Không bao giờ trùng**, không cần check. Nếu lo bị **đoán được thứ tự** → XOR/hoán vị bit trước khi encode |
+| **Hash rồi cắt còn N ký tự** | Hai link có thể **trùng mã**. Phải kiểm tra và thử lại |
+| **Đếm lên + base62** | **Không bao giờ trùng**, khỏi kiểm tra. Không muốn ai đoán mã kế tiếp thì xáo bit trước (XOR) |
 
 **Vì sao Base62 (a-z A-Z 0-9)?**
 
-- **An toàn trong URL** (Base64 có `+ / =` phải escape; biến thể URL-safe vẫn kém đơn giản).
-- **Ngắn hơn** Base10/Base16 (~5.95 bit/ký tự): 1 tỷ → ~**6 ký tự**.
-- **Tự cài** được bằng phép chia dư với 62.
+- **Ký tự nào cũng dùng được trong URL.** Base64 có `+ / =`, hay gây rắc rối ở đó.
+- **Ngắn:** 1 tỷ chỉ cần ~**6 ký tự** (Base10 và Base16 cần nhiều hơn).
+- **Dễ viết:** chia cho 62 liên tục, và lấy số dư.
 
 🧪 **Ví dụ Base62 (id = 125):**
 
@@ -60,12 +60,12 @@ for (long n = 125; n > 0; n /= 62) sb.append(ALPHABET.charAt((int)(n % 62)));
 // 125 % 62 = 1 → '1' ; 125/62 = 2 → 2 % 62 = 2 → '2' → đảo → "21"
 ```
 
-**Sharding & ID:**
+**Nhiều database (shard) và con số:**
 
-- Mỗi shard = **1 DB instance riêng** → auto-increment riêng sẽ **trùng giữa các shard**.
-- Giải pháp: **ID Generator + range-based allocation:** mỗi shard **xin trước một dải ID** (A: 1–1M, B: 1M+1–2M…), tự tăng trong dải, **hết dải mới xin thêm**. Shard nào sinh ID thì **lưu tại shard đó**.
-- ("**Đọc hay ghi ở shard nào**" là bài toán **routing** riêng: tra dải ID thuộc shard nào, dùng `id % số_shard`, hoặc **consistent hashing** nếu cần.)
-- **Sharding giống hash** ở chỗ tính toán xem ghi vào shard nào; **khác partition** ở chỗ nằm ở **nhiều server**.
+- Mỗi shard là **một database riêng**. Cái nào cũng tự đếm thì **hai shard ra cùng một số**.
+- Vì vậy mỗi shard **nhận một khối số** (A: 1–1M, B: 1M+1–2M…). Nó đếm trong khối của mình, và **dùng hết thì xin khối mới**.
+- (**Link này nằm ở shard nào?** Đó là câu hỏi khác. Xem số thuộc khối nào, dùng `id % number_of_shards`, hoặc **consistent hashing**.)
+- **Sharding** nghĩa là: dữ liệu nằm trên **nhiều server**. (Partitioning: nhiều bảng trên một server.)
 
 ### 20.4 Redirect & cache
 
@@ -74,8 +74,8 @@ GET /abc → Redis HIT → 302
          → MISS → DB → ghi Redis → 302
 ```
 
-- **Quy tắc 80/20:** ít URL hot chiếm phần lớn traffic. Redis: `volatile-lru`/`allkeys-lru` + TTL (theo `expires_at` hoặc cố định).
-- URL **viral = hot key** → dùng các kỹ thuật chống stampede (mục 14.5).
+- **80/20:** vài link nhận phần lớn lượt bấm. Trong Redis dùng `volatile-lru` hoặc `allkeys-lru`, kèm TTL (theo `expires_at`, hoặc cố định).
+- **Một link bỗng nổi tiếng?** Đó là một key cực đông người dùng. Bảo vệ như mục 14.5.
 
 **301 vs 302:**
 
@@ -86,9 +86,9 @@ GET /abc → Redis HIT → 302
 | Đổi đích sau này | ❌ Không được | ✅ Được |
 | Tải server | Thấp | Cao hơn |
 
-→ Cần analytics → **302 + cache tốt** (thêm `Cache-Control: no-store` để chắc chắn browser không giữ lại).
+→ Muốn đếm lượt bấm? **302 và cache tốt.** Thêm `Cache-Control: no-store` để trình duyệt không giữ lại.
 
-🎤 **Khi bị đổi đề giữa buổi:** *"Bài này khác Booking vì không có tranh chấp nên em không dùng Saga/atomic lock — trọng tâm là chịu tải đọc và sinh ID khi scale."*
+🎤 **Nếu họ đổi đề:** *"Bài này khác đặt vé, vì không ai tranh giành gì. Nên tôi không cần Saga hay khoá. Việc chính là lượng đọc lớn, và cách tạo mã."*
 
 ### 20.5 📊 Kiến trúc URL Shortener
 
@@ -132,14 +132,14 @@ GET /abc → Redis HIT → 302
 
 ### 20.9 Mở rộng: những chi tiết hay bị hỏi thêm
 
-- **Custom alias trùng:** `INSERT` với `UNIQUE(short_code)` → trùng thì báo lỗi 409.
-- **Hết hạn (`expires_at`):** kiểm tra lúc redirect (trả 410 Gone) + job dọn dẹp bất đồng bộ.
-- **Click analytics:** đẩy event "click" vào Kafka rồi xử lý bất đồng bộ — **không** ghi DB trong đường redirect (giữ redirect nhanh).
-- **Chặn truy vấn mã không tồn tại** (cache penetration): cache kết quả rỗng TTL ngắn hoặc **Bloom filter**.
-- **Chống lạm dụng:** rate limit theo IP/API key (mục 22).
+- **Người dùng muốn tự đặt mã, mà mã đã có:** `UNIQUE(short_code)` từ chối. Trả 409.
+- **Link có hạn dùng (`expires_at`):** kiểm tra mỗi lần bấm (trả 410 Gone). Một job xoá link cũ.
+- **Đếm lượt bấm:** gửi sự kiện lên Kafka rồi đếm sau. **Đừng** ghi DB trong lúc người dùng chờ.
+- **Có người hỏi mã không tồn tại** (cache penetration): nhớ "không có" trong thời gian ngắn, hoặc dùng **Bloom filter**.
+- **Có người tạo cả triệu link:** rate limit theo IP hoặc API key (mục 22).
 
 ### 20.10 Cập nhật và mở rộng
 
-**307 và 308** là bản chặt hơn của 302 và 301: trình duyệt phải **giữ nguyên method** (POST vẫn là POST). Với link rút gọn mở bằng GET thì không khác biệt.
+**307 và 308** giống 302 và 301, nhưng trình duyệt phải **giữ nguyên method**: POST vẫn là POST. Với lần bấm bình thường (GET) thì không khác gì.
 
-**An toàn thường bị quên.** Chỉ nhận `http`/`https`, kiểm tra URL độc hại, giới hạn tần suất tạo link, và không cho link trỏ về chính dịch vụ (vòng lặp chuyển hướng).
+**Đừng quên an toàn.** Chỉ nhận `http` và `https`. Kiểm tra link có nguy hiểm không. Giới hạn số link một người tạo được. Và đừng cho link trỏ về chính service của bạn, không thì chạy vòng tròn.

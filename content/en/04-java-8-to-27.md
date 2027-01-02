@@ -1,21 +1,21 @@
 ---
 number: 4
 title: "Java 8 → 27: features you need to know"
-core: "Java 8 brought functional style, 17 made data models compact, 21 changed how we write concurrent code with virtual threads, and 25 is the latest LTS."
+core: "Java 8 gave us streams and lambdas. Java 17 made data classes short. Java 21 changed concurrent code with virtual threads. Java 25 is the newest LTS."
 ideas:
-- "**Streams** are lazy: with no terminal operation, nothing runs. Use them to transform data, not to cause side effects."
-- "**CompletableFuture** chains asynchronous tasks. Always pass your own executor when there is I/O."
-- "**record + sealed + pattern matching** belong together: they describe data clearly and let the compiler catch missing branches."
-- "**Virtual threads** increase how many **I/O** tasks run at once; they do not make CPU code faster. Do not pool them; limit resources with a `Semaphore`."
+- "A **stream** is lazy: nothing runs until you call the last step (a terminal operation). Use streams to change data into other data, not to change things outside."
+- "**CompletableFuture** joins async tasks together. When a task waits for I/O, always give it your own executor."
+- "**record + sealed + pattern matching** work as a team. They describe your data clearly, and the compiler tells you when you forget a case."
+- "**Virtual threads** let more tasks **wait for I/O** at the same time. They do not make calculations faster. Do not pool them. To protect a small resource, use a `Semaphore`."
 quiz:
 - q: "Why shouldn't you pool virtual threads?"
-  a: "They are very cheap, and creating one per task is how they are meant to be used. Pools only help with expensive resources. To limit database connections, use a Semaphore."
+  a: "They are very cheap, so create one for each task. A pool only helps when a thing is expensive to create. To limit database connections, use a Semaphore."
 - q: "Does synchronized pin a virtual thread?"
-  a: "Yes on JDK 21–23. Not since JDK 24 (JEP 491). A native frame on the stack pins it in every version."
+  a: "On JDK 21–23, yes. Since JDK 24 (JEP 491), no. Native code on the stack pins the thread in every version."
 - q: "What is the difference between map and flatMap?"
-  a: "map turns each element into one element. flatMap turns each element into a stream and then flattens them into one."
+  a: "map turns one element into one element. flatMap turns one element into a whole stream, and then joins all the streams into one."
 - q: "How do orElse and orElseGet differ?"
-  a: "orElse always evaluates the default value, even when it is not needed. orElseGet calls its function only when the Optional is empty."
+  a: "orElse always works out the default value, even when nobody needs it. orElseGet does it only when the Optional is empty."
 - q: "Which are the latest LTS and the next LTS?"
   a: "Java 25 (September 2025). Oracle plans Java 29 (September 2027) as the next LTS."
 sources:
@@ -35,7 +35,7 @@ sources:
 
 ### 4.1 Java 8: Stream, Optional, Lambda, CompletableFuture
 
-#### Stream — transform / filter / aggregate
+#### Stream: change, filter, sum up
 
 🧪 **Example:** get the names of users over 18, sorted:
 
@@ -47,16 +47,16 @@ List<String> names = users.stream()
     .collect(Collectors.toList());
 ```
 
-**Trade-offs to know:**
+**What it costs you:**
 
 - Harder to debug than `for` (see 4.2).
-- Chains that are too long → hard to read.
-- For **small** collections, a Stream has overhead compared with `for`.
-- **`parallelStream()`** shares `ForkJoinPool.commonPool()` → use it only for **large data + CPU-bound** work. ❌ **Never** for I/O-bound work (API/DB calls): it clogs the commonPool shared by the whole JVM.
+- A very long chain is hard to read.
+- For a **small** list, a simple `for` is a bit faster.
+- **`parallelStream()`** uses `ForkJoinPool.commonPool()`, which the whole JVM shares. Use it only for **a lot of data and pure calculation**. ❌ **Never** use it for API or DB calls: waiting tasks block the pool for everybody.
 
 #### Optional
 
-✅ **Use it only as a method's return type**, to force callers to handle the "nothing there" case.
+✅ **Use it only as the return type of a method.** It reminds the caller that there may be nothing.
 
 ```java
 Optional<User> findById(Long id);                       // ✅ good
@@ -73,7 +73,7 @@ repo.findById(1L).get();                               // ❌ careless get() →
 
 #### Lambda
 
-**Benefits:** less boilerplate (replaces anonymous classes), **declarative** code, **behaviour passed as a parameter**, the foundation of Stream/CompletableFuture/Optional, and **method references** such as `User::getName`.
+**Why it is good:** less code (no more anonymous classes), you say **what** you want instead of how, and you can **pass an action as a parameter**. Stream, CompletableFuture and Optional all need it. There is also a short form, the **method reference**: `User::getName`.
 
 🧪 Before and after:
 
@@ -84,10 +84,10 @@ list.sort(new Comparator<User>() { public int compare(User a, User b){ return a.
 list.sort(Comparator.comparingInt(User::getAge));
 ```
 
-**Limitations:**
+**Limits:**
 
-- Long lambdas are hard to read and test → **extract them into a named method**.
-- Captured variables must be **effectively final** (never reassigned). Workaround when you need a counter: `AtomicInteger`.
+- A long lambda is hard to read and to test. **Move it into a method with a name.**
+- A lambda can use an outside variable only if that variable never changes (**effectively final**). Need a counter? Use `AtomicInteger`.
 
 ```java
 int count = 0;
@@ -96,16 +96,16 @@ AtomicInteger count = new AtomicInteger();
 list.forEach(x -> count.incrementAndGet());   // ✅
 ```
 
-- The **first** call has overhead because of `invokedynamic`.
+- The **first** call is a little slower, because of `invokedynamic`.
 
-#### CompletableFuture: combining asynchronous tasks
+#### CompletableFuture: join async tasks
 
 | Method | Meaning | Similar to |
 | --- | --- | --- |
-| `thenApply` | transforms the result | `map` |
-| `thenCompose` | chains another async task | `flatMap` |
-| `thenCombine` | merges the results of 2 independent tasks |  |
-| `allOf` / `anyOf` | waits for all / for the first one |  |
+| `thenApply` | changes the result | `map` |
+| `thenCompose` | starts another async task after this one | `flatMap` |
+| `thenCombine` | joins the results of 2 tasks that do not depend on each other |  |
+| `allOf` / `anyOf` | waits for all of them / for the first one |  |
 | `exceptionally` / `handle` | handles errors |  |
 
 🧪 **Example: call 2 APIs in parallel, then combine**
@@ -119,11 +119,11 @@ Profile profile = userF.thenCombine(ordersF, Profile::new)
                        .join();
 ```
 
-**Points to watch (production):**
+**Be careful in production:**
 
-- ✅ Use a **custom Executor** (like `ioExecutor` above) instead of the default `commonPool`.
-- ✅ **Handle exceptions in the right place** (if nobody calls `join()`/`get()` or attaches `exceptionally`/`whenComplete`, the error sits silently in the future and never reaches the log).
-- ✅ **Propagate the MDC / trace ID** across threads, because the MDC uses ThreadLocal and the log context is lost on another thread (see 15.6).
+- ✅ Give it **your own Executor** (like `ioExecutor` above). Do not use the default `commonPool`.
+- ✅ **Always handle the error.** If nobody calls `join()`/`get()` or adds `exceptionally`/`whenComplete`, the error stays hidden in the future. You will never see it in the log.
+- ✅ **Carry the trace ID to the new thread.** The log context (MDC) lives in a ThreadLocal, so another thread does not see it (see 15.6).
 
 ### 4.2 Why stack traces in Streams are hard to read
 
@@ -138,13 +138,13 @@ at java.base/java.util.stream.AbstractPipeline.copyInto(AbstractPipeline.java:50
 at com.x.OrderService.process(OrderService.java:40)
 ```
 
-**The reasons:**
+**Why it is hard:**
 
-1. **Internal iteration:** the JVM controls the loop → you lose the index / the element being processed.
-2. The stack is "polluted" by internal frames (`ReferencePipeline$3.accept`, `AbstractPipeline.copyInto`…).
-3. Lambdas compile to **synthetic methods** named `lambda$method$0,1,2` → hard to tell which is which.
-4. **Lazy evaluation:** the error shows up at the *terminal operation* (`collect`) although the cause is in the `map` above.
-5. **`parallelStream`:** the error happens on another thread → the MDC/ThreadLocal is lost.
+1. **The JVM runs the loop, not you.** So you do not know which element caused the error.
+2. The trace is full of Java's own lines (`ReferencePipeline$3.accept`, `AbstractPipeline.copyInto`…).
+3. Java gives each lambda a name like `lambda$method$0,1,2`. You cannot tell which one it is.
+4. **Streams are lazy:** the error appears at the last step (`collect`), but the cause is in the `map` above it.
+5. With **`parallelStream`**, the error happens on another thread, so the log context is lost too.
 
 ✅ **How to fix it:**
 
@@ -157,13 +157,13 @@ at com.x.OrderService.process(OrderService.java:40)
             catch (Exception e) { log.error("Failed for order {}", o.getId(), e); throw e; } })
 ```
 
-Or use `for` when easy debugging matters.
+Or use a normal `for` when easy debugging matters more.
 
 ### 4.3 ForkJoinPool compared with CompletableFuture
 
-**ForkJoinPool (Java 7)** is divide and conquer: `fork` (split the problem) → `join` (merge the results), using `RecursiveTask`.
+**ForkJoinPool (Java 7)** cuts one big problem into small ones. `fork` splits the problem, `join` puts the answers together. You write it as a `RecursiveTask`.
 
-🧪 **Example: summing an array by divide and conquer**
+🧪 **Example: add up a big array by cutting it into pieces**
 
 ```java
 class SumTask extends RecursiveTask<Long> {
@@ -178,48 +178,48 @@ class SumTask extends RecursiveTask<Long> {
 }
 ```
 
-**Work stealing:** each worker has **its own deque** (double-ended queue).
+**Work stealing:** each worker has **its own list of tasks** (a deque: you can take from both ends).
 
-- The **owner** takes tasks from the **head** of its deque (LIFO) → benefits from *cache locality* and suits divide-and-conquer recursion.
-- An **idle** thread "steals" from the **tail** of a busy thread's deque → it takes the **older/larger** task (more work, fewer steals needed).
-- 💡 **Example:** thread A forks task 3, then task 5 → A's deque is `[5,3]` (5 at the head). A does 5 itself; idle thread B takes **3** from the tail (not 5).
-- Tasks submitted from **outside** (`submit`) go to an **external queue**, roughly FIFO.
-- **There is no central "dispatcher":** each worker empties **its own deque**, then **scans the other queues** (other workers' deques and the external submission queues) for work, with no fixed priority between the two kinds. Being decentralised, it **scales well**.
+- The **owner** takes from the **head**: the newest task first (LIFO). Its data is probably still in the CPU cache, so this is fast.
+- A thread with **nothing to do** "steals" from the **tail** of a busy thread. It gets the **oldest and biggest** task, so it does not have to steal often.
+- 💡 **Example:** thread A forks task 3, then task 5. Its deque is now `[5,3]`, with 5 at the head. A does 5 itself. B has nothing to do and steals **3** from the tail.
+- Tasks from **outside** (`submit`) go into a separate queue, roughly first in, first out (FIFO).
+- **Nobody gives out the work.** Each worker finishes **its own deque**, then looks at the other queues. There is no fixed order between them. With no boss in the middle, it **stays fast with many threads**.
 
-**Limits of a plain ForkJoinPool:** it only suits **CPU-bound** work that can be split; the API is rigid; error handling is manual.
+**Its limits:** it is only good for **calculation** that can be cut into pieces. The API is hard to use, and you must handle errors yourself.
 
-**CompletableFuture** is a higher-level API running **on the same engine** (`commonPool` by default, or your own Executor), used to **combine many async I/O tasks**.
+**CompletableFuture** runs on **the same engine** (`commonPool`, or your own Executor), but it is easier to use. It is made for **joining many async I/O tasks**.
 
 | | ForkJoinPool | CompletableFuture |
 | --- | --- | --- |
-| Purpose | Split one large CPU problem into many small parts | Chain or run many async tasks concurrently |
+| What for | Cut one big calculation into many small ones | Run many async tasks, one after another or side by side |
 | Best for | CPU-bound | I/O-bound (API and DB calls) |
-| API | Low-level, rigid | High-level, flexible, with error handling |
+| API | Basic, hard to change | Easy to combine, with error handling |
 
 ### 4.4 Java 17 (LTS)
 
-- **Sealed classes:** restrict who may extend them (`sealed interface Shape permits Circle, Square`).
-- **Pattern matching for `instanceof`** (since 16): `if (o instanceof String s) { s.length(); }`, with no manual cast.
-- **Records** (since 16): compact immutable data classes: `record Point(int x, int y) {}`.
-- **Strong encapsulation** of JDK internals: no more free access to internal classes through reflection.
+- **Sealed classes:** you list who may extend the class (`sealed interface Shape permits Circle, Square`).
+- **Pattern matching for `instanceof`** (since 16): `if (o instanceof String s) { s.length(); }`. You do not cast by hand any more.
+- **Records** (since 16): a data class in one line that never changes: `record Point(int x, int y) {}`.
+- **The inside of the JDK is closed.** Reflection can no longer open Java's internal classes freely (strong encapsulation).
 
 ### 4.5 Java 21 (LTS)
 
-- **Virtual Threads** (JEP 444) — see 4.6.
+- **Virtual Threads** (JEP 444): see 4.6.
 - **Pattern matching for `switch`** and **record patterns**.
 - **Sequenced Collections:** add `getFirst()`, `getLast()`, `reversed()` to List/Deque/LinkedHashSet…
-- **Structured Concurrency** (preview): manages a group of tasks as one unit. As of Java 27 it is **still a preview** (the seventh), so do not use it in production yet.
+- **Structured Concurrency** (preview): treats a group of tasks as one task. In Java 27 it is **still a preview** (the seventh), so do not use it in production yet.
 
 ### 4.6 Virtual threads in detail
 
-**The old problem:** a platform thread has a ~1MB stack and only **a few thousand** can run → you were forced into a small pool (e.g. 200) + **reactive** code (WebFlux) to handle many requests → code that is hard to write and debug.
+**The old problem:** a platform thread needs a ~1MB stack, so you can have only **a few thousand**. To serve many requests you needed a small pool (for example 200) plus **reactive** code (WebFlux). That code is hard to write and hard to debug.
 
 **Virtual thread (Java 21):**
 
-- Very light: the stack lives on the heap and grows on demand (from a few hundred bytes), so you can create millions.
-- **Mounted** onto a **carrier thread** (a real platform thread; number of carriers ≈ number of cores).
-- On **blocking I/O** (waiting for the DB or HTTP) → it **unmounts** and gives the carrier to another virtual thread (the **continuation** mechanism, similar to Kotlin coroutines or goroutines).
-- → You write **ordinary blocking code, sequential and easy to read**, and still get enormous concurrency.
+- It is very light. Its stack lives on the heap and starts with a few hundred bytes. You can create millions.
+- To run, it **sits on** a real thread, called the **carrier thread**. There are about as many carriers as CPU cores.
+- When it has to **wait for I/O** (the DB, HTTP), it **gets off** the carrier, and another virtual thread takes the seat. (This is called a **continuation**. Kotlin coroutines and goroutines work in a similar way.)
+- So you write **normal code, line by line, easy to read**, and still serve a huge number of requests.
 
 🧪 **Usage:**
 
@@ -231,20 +231,20 @@ try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
 // Spring Boot 3.2+: spring.threads.virtual.enabled=true
 ```
 
-**Why do connection pools "blow up" when you first adopt virtual threads?**
+**Why does the connection pool "explode" when you start to use virtual threads?**
 
-- Before, Tomcat had ~**200 threads**: that number happened to act as a **hidden throttle (implicit backpressure)** in front of the DB pool (e.g. only **20 connections**), so at most 200 requests competed for 20 connections.
-- Virtual threads **remove the limit of 200** → tens of thousands of requests rush at the connection pool at once → queues, **timeouts, cascading failures**.
-- ⚠️ This is **not a bug** in virtual threads; the **bottleneck has moved to the layer below** (the DB pool).
+- Before, Tomcat had ~**200 threads**. This number was a **hidden limit**. At most 200 requests could fight for, say, **20 DB connections**.
+- Virtual threads **take the limit of 200 away**. Now tens of thousands of requests run to the pool at once. They queue, they **time out**, and the failure spreads to other parts.
+- ⚠️ This is **not a bug** in virtual threads. The **narrow point only moved down** to the DB pool.
 
-**Thread pinning: the answer depends on the JDK version:**
+**Pinning (a virtual thread gets stuck on its carrier) depends on the JDK version:**
 
-- **JDK 21–23:** a virtual thread that **blocks** inside a `synchronized` block is **pinned** to its carrier, which cannot run other threads → the benefit is lost. To avoid it, use `ReentrantLock` around blocking I/O and upgrade drivers/libraries to fixed versions.
-- **JDK 24 and later (including Java 25 LTS):** JEP 491 lets a virtual thread **release its carrier even inside `synchronized`**. Switching to `ReentrantLock` for this reason is no longer necessary.
-- Still pinned in every version: blocking with a **native frame** on the stack (native code calling back into Java, class loading, or running a static initializer). Merely **waiting for another thread** to initialise a class mostly no longer pins since JDK 26.
-- Detect it with the JFR event `jdk.VirtualThreadPinned`.
+- **JDK 21–23:** a virtual thread that **waits** inside `synchronized` is **stuck** on its carrier, and nobody else can use that carrier. To avoid this, use `ReentrantLock` around I/O, and update your drivers and libraries.
+- **JDK 24 and later (also Java 25 LTS):** with JEP 491 a virtual thread **leaves its carrier even inside `synchronized`**. You do not need `ReentrantLock` for this reason any more.
+- Every version still gets stuck when there is **native code** on the stack: native code that calls Java, class loading, or a static initializer. Since JDK 26, just **waiting for another thread** to initialise a class mostly does not pin any more.
+- JFR shows it to you: look for the event `jdk.VirtualThreadPinned`.
 
-✅ **The lesson:** add your own concurrency limit in front of the downstream:
+✅ **The lesson:** put your own limit in front of the slow thing:
 
 ```java
 Semaphore dbPermits = new Semaphore(20);   // at most 20 accessing the DB at once
@@ -252,7 +252,7 @@ dbPermits.acquire();
 try { repo.query(); } finally { dbPermits.release(); }
 ```
 
-🎤 **Sample answer:** "Virtual threads scale concurrency without going reactive, but they also remove the thread pool's hidden throttle. So I limit the downstream explicitly with a Semaphore or rate limiter, and on JDK 21–23 I watch for pinning with synchronized (gone since JDK 24)."
+🎤 **Sample answer:** "With virtual threads I can serve many requests and still write normal code. But they also remove the hidden limit that the thread pool gave us. So I limit the database calls myself, with a Semaphore or a rate limiter. On JDK 21–23 I also watch for pinning in synchronized. That is fixed since JDK 24."
 
 ### 4.7 📊 The Stream pipeline (lazy: nothing runs without a terminal operation)
 
@@ -265,8 +265,8 @@ try { repo.query(); } finally { dbPermits.release(); }
    Each element flows through the whole chain (except sorted, which must collect everything before sorting)
 ```
 
-- **Stateless** (`filter`, `map`): handles each element independently. **Stateful** (`sorted`, `distinct`): must hold data → uses memory and does not truly "stream".
-- **Short-circuiting** (`findFirst`, `limit`, `anyMatch`): stops early once it has enough.
+- **Stateless** steps (`filter`, `map`) look at one element at a time. **Stateful** steps (`sorted`, `distinct`) must keep many elements, so they need memory.
+- **Short-circuiting** steps (`findFirst`, `limit`, `anyMatch`) stop as soon as they have enough.
 
 🧪 **`groupingBy`** (seen often):
 
@@ -285,7 +285,7 @@ Map<String, Long> count = orders.stream().collect(Collectors.groupingBy(Order::g
  Time: max(getUser, getOrders)           instead of  getUser + getOrders
 ```
 
-- `thenApply` = transform (like `map`); `thenCompose` = chain another async task (like `flatMap`). Use `thenCompose` when the next step **returns a CompletableFuture**, to avoid a nested `CF<CF<T>>`.
+- `thenApply` changes the result (like `map`). `thenCompose` starts another async task (like `flatMap`). Use `thenCompose` when the next step **returns a CompletableFuture**. If not, you get one future inside another: `CF<CF<T>>`.
 
 ### 4.9 📊 Work stealing in ForkJoinPool
 
@@ -360,8 +360,8 @@ String json = """
 
 | Feature | Meaning |
 | --- | --- |
-| **Scoped Values** (JEP 506) | Share immutable data with the calls below you; replaces `ThreadLocal` when there are very many virtual threads |
-| **Flexible constructor bodies** (JEP 513) | You may validate arguments **before** `super(...)` |
+| **Scoped Values** (JEP 506) | Give data that never changes to all the methods you call. Better than `ThreadLocal` when you have very many virtual threads |
+| **Flexible constructor bodies** (JEP 513) | You may check the arguments **before** you call `super(...)` |
 | **Module import** (JEP 511) | `import module java.base;` |
 | **Compact source files** (JEP 512) | `void main() { IO.println("Hello"); }` is a valid program |
 
@@ -371,6 +371,6 @@ static final ScopedValue<String> USER = ScopedValue.newInstance();
 ScopedValue.where(USER, "an").run(() -> handle());   // inside handle(): USER.get() → "an"
 ```
 
-**`Stream.toList()`** (Java 16) is shorter than `collect(Collectors.toList())` but returns an **unmodifiable** list.
+**`Stream.toList()`** (Java 16) is shorter than `collect(Collectors.toList())`, but you **cannot change** the list it returns.
 
-**Do not compare by subtracting.** `(a, b) -> a.getAge() - b.getAge()` can overflow with large or negative values. Use `Comparator.comparingInt(User::getAge)`.
+**Do not compare with minus.** `(a, b) -> a.getAge() - b.getAge()` gives a wrong sign when the numbers are very big or negative (overflow). Use `Comparator.comparingInt(User::getAge)`.

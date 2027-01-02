@@ -1,27 +1,27 @@
 ---
 number: 25
 title: "Coding: Longest subarray with sum T"
-core: "The sum of a subarray is the difference of two prefix sums; remember the sums you have seen and each position needs only one lookup."
+core: "The sum of a part = the total up to its end − the total before its start. Remember the totals you have seen, and each step needs only one look."
 ideas:
 - "`sum(i..j) = prefix[j] − prefix[i−1]`, so look for `prefix[j] − T` in the map."
-- "Store only the **first occurrence** of each sum, because you want the longest subarray."
-- "Initialise `map(0 → -1)` so that subarrays starting at the beginning count."
-- "A **sliding window** is only correct when all numbers are positive (or non-negative)."
+- "Store only the **first place** of each total, because you want the longest part."
+- "Start with `map(0 → -1)`, so that a part from the very beginning counts too."
+- "A **sliding window** works only when there are no negative numbers."
 quiz:
 - q: "Why not overwrite when the sum is already in the map?"
-  a: "A smaller index gives a longer subarray. Overwriting loses the answer."
+  a: "An earlier start means a longer part. If you write over it, you lose the best answer."
 - q: "When does a sliding window fail?"
-  a: "With negative numbers. Widening the window no longer guarantees a larger sum, so you cannot tell when to shrink it."
+  a: "With negative numbers. A bigger window can then have a smaller sum, so you do not know when to make it smaller."
 sources:
 - title: 'LeetCode 560: Subarray Sum Equals K'
   url: https://leetcode.com/problems/subarray-sum-equals-k/
 ---
 
-**Problem:** `long[] A`, target `T`, **with negative numbers** → find the **longest contiguous subarray** whose sum = T.
+**The task:** you have `long[] A` and a target `T`, **also with negative numbers**. Find the **longest part (numbers next to each other)** with the sum T.
 
 ### The idea
 
-- ❌ **No sliding window** (only correct when elements are **non-negative**; with negatives, shrinking the window does not guarantee a smaller sum).
+- ❌ **No sliding window.** It works only **without negative numbers**. With them, a smaller window does not always have a smaller sum.
 - ✅ **Prefix sum + HashMap.**
 
 **Formula:**
@@ -31,9 +31,9 @@ sum(start..end) = prefix[end+1] − prefix[start] = T
 ⇒ prefix[start] = prefix[end+1] − T
 ```
 
-In other words: at the current position with running sum `cur`, check whether an **earlier** prefix = `cur − T` exists. If so, the stretch between the two points sums to T.
+In words: the total is now `cur`. Did I see the total `cur − T` **before**? Then the part in between has the sum T.
 
-**Map:** key = **prefix sum**, value = the **first index** where it appears (keeping the first index gives the **maximum** length). Initialise `map.put(0L, 0)` (the empty prefix; here index = number of elements taken, which is the same idea as `0 → -1` with element indexes).
+**The map:** total → **the first place** where you saw it. Start with `map.put(0L, 0)`: the total is 0 before the first number. (Here we count how many numbers were taken. With the index of the element it would be `0 → -1`. Same idea.)
 
 ```java
 int longest(long[] a, long T) {
@@ -57,9 +57,9 @@ Prefixes: 0,1,0,5,3,6. At i=3 (cur=3): look for `3−3=0` → the first index of
 **Notes:**
 
 - Use **`long`** (avoids overflow).
-- `containsKey` is **O(1)** (❌ not `containsValue`, which is O(N) → O(N²) overall).
-- **A Set is not enough**, because you need the **index** to compute the length (a Set only answers yes/no).
-- ⚠️ **Mistakes made before:** swapping key/value; `maxLength++` instead of computing the distance; `int` instead of `long`.
+- `containsKey` is **O(1)**. ❌ `containsValue` is O(N), and then everything is O(N²).
+- **A Set is not enough.** It says only yes or no, but you need the **place** to know the length.
+- ⚠️ **Easy mistakes:** mixing up key and value, `maxLength++` instead of the distance, `int` instead of `long`.
 
 ### 25.1 📊 A prefix-sum trace with `[1, -1, 5, -2, 3]`, T = 3
 
@@ -82,11 +82,11 @@ Prefixes: 0,1,0,5,3,6. At i=3 (cur=3): look for `3−3=0` → the first index of
 
 ### 25.2 Updates and further notes
 
-**Variants often asked next**
+**What they may ask next**
 
 | Question | Change |
 | --- | --- |
-| **Count** the subarrays with sum T | The map stores **how many times** each sum appeared, initialised with `0 → 1` |
+| **How many** parts have the sum T? | The map stores **how often** you saw each total. Start with `0 → 1` |
 | The **shortest** subarray with sum T | Store the **last** occurrence |
 | Sum divisible by K | Store `((prefix % K) + K) % K` |
 

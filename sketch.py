@@ -69,6 +69,17 @@ ICONS = {
 }
 
 
+# viền ô vẽ bằng bốn nét bút rời, hơi lệch và quá góc một chút như vẽ trên bảng; kéo giãn theo ô nhưng nét không dày lên
+EDGES = ["M-.6 3C30 0 68 5 100.5 2M99 -3C100 30 98.6 66 99.3 102.5M100.6 97C66 100 34 95 -.5 98M1 102.5C0 68 1.6 32 .6 -2.5",
+         "M-.5 2C36 5 64 -1 100.6 4M98.8 -2.5C99.8 36 99 70 100 103M100.4 98C70 95 28 100 -.6 96M.6 102C1.6 64 0 34 1.2 -3",
+         "M-.4 4C28 2 74 1 100.6 3M99.6 -3C98.6 34 100 62 99 102.5M100.5 96C62 98 38 99 -.6 97M1.2 103C.4 70 1 28 .3 -2.5"]
+DEFS = '<svg class="hid" aria-hidden="true"><defs>' + "".join(f'<path id="e{i}" d="{d}" vector-effect="non-scaling-stroke"/>' for i, d in enumerate(EDGES)) + "</defs></svg>"
+
+
+def edge(key):
+    return f'<svg class="ed" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><use href="#e{zlib.crc32(key.encode()) % 3}"/></svg>'
+
+
 def icon(name):
     return f'<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="{ICONS[name]}"/></svg>'
 
@@ -102,7 +113,7 @@ def big(text, pick, inline):
         if s.count(" ~ ") == 1 and " / " in vi:      # "Tên / ghi chú ~ Tên / ghi chú": chọn tiếng trước, tách sau
             s = pick(s)
         name, _, note = s.partition(" / ")
-        return f'<span class="bx{color}">{pic}<b>{t(name)}</b>{f"<small>{t(note)}</small>" if note else ""}</span>'
+        return f'<span class="bx{color}">{"" if color == " c-n" else edge(name)}{pic}<b>{t(name)}</b>{f"<small>{t(note)}</small>" if note else ""}</span>'
 
     def row(line):
         bits = LINK.split(line)
@@ -191,7 +202,7 @@ def big(text, pick, inline):
         elif key == "loop":
             out.append(f'<div class="loop"><span>{t(rest)}</span></div>')
         elif key == "note":
-            out.append(f'<p class="stick">{t(rest)}</p>')
+            out.append(f'<p class="stick"><mark>{t(rest)}</mark></p>')
         else:
             if opened and not opened[-1][2]:
                 opened[-1][1] += 1

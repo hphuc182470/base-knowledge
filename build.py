@@ -149,7 +149,7 @@ def sketch_html(ch):
         return ""
     title, rows = ch["study"]["sketch"]
     return (f'<figure class="sk" aria-labelledby="sk"><figcaption id="sk"><b>{T["sk"]}</b> {inline(pick(title))}</figcaption>'
-            + sketch.big("\n".join(rows), pick, inline) + "</figure>")
+            + sketch.DEFS + sketch.big("\n".join(rows), pick, inline) + "</figure>")
 
 
 def story_html(ch):
@@ -331,8 +331,8 @@ def home(chapters):
         items = [c for c in chapters if c["part"] == p]
         rows += f'<section class="part"><h2>{name}</h2><ul>' + "".join(
             f'<li><a href="{c["url"]}" data-ch="{c["number"]}"><b>{label(c)}</b><span>{inline(c["core"])}</span></a></li>' for c in items) + "</ul></section>"
-    main = f"""<section class="hero"><h1>{T["home_h1"]}</h1>
-<p class="lead">{T["home_lead"]}</p>
+    main = f"""<section class="hero"><div class="cover"><h1>{T["home_h1"]}</h1>
+<p class="lead">{T["home_lead"]}</p></div>
 <div class="path">{cols}</div>
 <div class="ground"><span>{T["ground1"]}</span>{node(33)}<span>{T["ground2"]}</span>{node(28)}</div></section>
 <section class="how"><h2>{T["how"]}</h2><ol>{"".join(f"<li>{x}</li>" for x in T["how_steps"])}</ol></section>

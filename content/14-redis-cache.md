@@ -1,21 +1,21 @@
 ---
 number: 14
 title: Redis & Cache
-core: Cache đổi tính tươi mới lấy tốc độ. Câu khó không phải "lưu thế nào" mà là "khi nào dữ liệu này sai và ai chịu hậu quả".
+core: "Cache thì nhanh, nhưng dữ liệu trong đó có thể đã cũ. Lưu vào thì dễ. Câu hỏi khó là: lúc nào nó sai, và ai chịu thiệt?"
 ideas:
-- '**Cache-aside** là mẫu mặc định: đọc cache, miss thì đọc DB rồi nạp lại; ghi DB rồi **xoá** cache.'
-- Luôn đặt **TTL** và cộng thêm phần ngẫu nhiên để key không hết hạn cùng lúc.
-- 'Ba tai nạn: **stampede** (key nóng hết hạn), **penetration** (hỏi key không tồn tại), **avalanche** (hàng loạt key hết hạn).'
-- Lệnh đơn của Redis là nguyên tử; nhiều bước thì dùng **Lua**.
+- "Hãy dùng **cache-aside**. Khi đọc: xem cache trước. Không có? Đọc DB rồi bỏ vào cache. Khi ghi: sửa DB, rồi **xoá** mục trong cache."
+- "Luôn đặt hạn dùng (**TTL**), cộng thêm chút ngẫu nhiên, để các key không cùng hết hạn một lúc."
+- "Ba tai nạn. **Stampede**: một key đông người dùng hết hạn. **Penetration**: người ta hỏi key không tồn tại. **Avalanche**: rất nhiều key hết hạn cùng lúc."
+- "Một lệnh Redis không thể bị chen ngang (atomic). Muốn gộp nhiều bước, dùng **Lua**."
 quiz:
 - q: Cập nhật dữ liệu thì nên xoá cache hay ghi đè cache?
-  a: Thường là xoá. Hai lần ghi đồng thời có thể ghi cache ngược thứ tự so với DB, còn xoá thì lần đọc sau tự nạp bản đúng.
+  a: "Thường là xoá. Hai lần ghi có thể tới cache theo thứ tự khác với DB, và thế là cache sai. Xoá đi thì người đọc sau sẽ nạp giá trị đúng."
 - q: Key nóng hết hạn, 10.000 request cùng dồn xuống DB. Chữa thế nào?
-  a: Cho một request nạp lại (khoá ngắn hoặc single-flight), các request khác chờ hoặc nhận bản cũ; hoặc làm mới sớm trước khi hết hạn.
+  a: "Chỉ để một request nạp lại (bằng khoá ngắn), còn lại chờ hoặc nhận bản cũ. Hoặc nạp lại sớm, trước khi hết hạn."
 - q: Vì sao nhả khoá Redis phải dùng Lua?
-  a: Phải so giá trị rồi mới xoá, hai bước đó cần nguyên tử. Nếu không có thể xoá nhầm khoá của người khác.
+  a: "Trước hết kiểm tra khoá có phải của mình, rồi mới xoá. Không ai được chen vào giữa, không thì bạn xoá nhầm khoá của người khác."
 - q: MULTI/EXEC có rollback không?
-  a: Không. Một lệnh lỗi lúc chạy thì các lệnh còn lại vẫn có hiệu lực.
+  a: "Không. Một lệnh lỗi thì các lệnh khác vẫn có tác dụng."
 sources:
 - title: 'Redis: Key eviction'
   url: https://redis.io/docs/latest/develop/reference/eviction/
@@ -27,51 +27,51 @@ sources:
   url: https://valkey.io/
 ---
 
-### 14.1 Redis hoạt động ra sao (behind the scenes)
+### 14.1 Bên trong Redis hoạt động thế nào
 
 **Vì sao Redis nhanh?**
 
-- **In-memory:** mỗi lệnh chỉ tốn micro-giây.
-- **Single-threaded event loop** để thực thi lệnh (Redis 6+ có thêm I/O thread cho phần đọc/ghi socket) → **không lock, không race giữa các lệnh**.
-- **I/O multiplexing** (epoll/kqueue): **1 thread theo dõi hàng nghìn socket**.
+- **Nó làm việc trong RAM.** Mỗi lệnh chỉ mất vài micro-giây.
+- **Một thread làm lần lượt từng lệnh.** Nên **không cần khoá**, và hai lệnh không bao giờ làm phiền nhau. (Từ Redis 6 có thêm thread phụ lo phần đọc ghi mạng.)
+- **I/O multiplexing** (epoll/kqueue): **1 thread trông hàng nghìn kết nối**, và chỉ làm ở chỗ có dữ liệu tới.
 
 **Cấu trúc dữ liệu nội bộ:**
 
 - **String** = **SDS** (Simple Dynamic String).
-- **Hash** dùng **listpack/ziplist** khi nhỏ (`hash-max-listpack-entries`) cho tiết kiệm RAM, rồi chuyển sang **hashtable** khi lớn.
+- **Hash** nhỏ là một danh sách gọn (**listpack**, tên cũ **ziplist**) để tiết kiệm RAM. Lớn lên (`hash-max-listpack-entries`) thì nó đổi thành **hashtable** thật.
 - **Sorted Set** = **Skip List + Hash Table**.
 
-**Persistence (lưu xuống đĩa):**
+**Persistence: Redis lưu xuống đĩa thế nào:**
 
 | | RDB | AOF |
 | --- | --- | --- |
-| Cách làm | **Snapshot** định kỳ | Ghi **từng lệnh ghi** |
-| Restore | **Nhanh** | Replay lại lệnh → file to, load **chậm** |
-| Mất dữ liệu | Mất data **giữa 2 snapshot** | Tuỳ `fsync`: `always` / `everysec` (mất ≤1s) / `no` |
+| Cách làm | Thỉnh thoảng **chụp ảnh** toàn bộ dữ liệu | Ghi lại **từng thay đổi** |
+| Khởi động lại | **Nhanh** | Phải chạy lại mọi lệnh, nên **chậm** |
+| Có thể mất gì | Mọi thứ từ **lần chụp cuối** | Tuỳ `fsync`: `always` / `everysec` (nhiều nhất khoảng 1s) / `no` |
 | Khác | | Có **AOF rewrite** để thu gọn file |
 
-✅ Dùng **cả hai** là khuyến nghị: restart ưu tiên AOF (ít mất data), RDB dùng để backup/di chuyển nhanh. (AOF **không** phải snapshot thường xuyên.)
+✅ Dùng **cả hai**. Khởi động lại thì Redis đọc AOF, vì nó đầy đủ hơn. File RDB thì hợp để backup. (AOF **không** phải là chụp ảnh dày hơn.)
 
-**Replication:** master–replica **async** (full sync bằng RDB + stream lệnh qua backlog) → **eventual consistency**. ⚠️ Master chết trước khi kịp replicate → **mất data** khi failover.
+**Bản sao (replication):** master gửi thay đổi cho replica **trễ một chút** (bất đồng bộ). Nên replica có thể chậm hơn. ⚠️ Master chết trước khi kịp gửi thì thay đổi đó **mất**.
 
-**Eviction (`maxmemory-policy`)** — khi đầy RAM:
+**Khi RAM đầy (`maxmemory-policy`)**, Redis bỏ bớt key. Bạn chọn bỏ key nào:
 
-- `noeviction` (**mặc định**): từ chối ghi mới.
-- `allkeys-lru`: đẩy key ít dùng gần đây nhất (trong mọi key).
-- `volatile-lru`: chỉ trong các key **có TTL**.
-- `allkeys-lfu` / `volatile-lfu`: đẩy key **ít được truy cập nhất** (từ 4.0), hợp khi có nhóm key luôn hot.
-- `volatile-ttl`: đẩy key sắp hết hạn trước.
-- `allkeys-random` / `volatile-random`.
-- `allkeys-lrm` / `volatile-lrm` (bản Redis mới): đẩy key **lâu không được sửa** nhất; đọc không tính.
-- LRU của Redis là **xấp xỉ** (lấy mẫu), không chính xác tuyệt đối. Cấu hình mức server: `maxmemory 2gb`.
+- `noeviction` (**mặc định**): không bỏ gì, và từ chối ghi mới.
+- `allkeys-lru`: key lâu không ai dùng nhất.
+- `volatile-lru`: như trên, nhưng chỉ xét key **có TTL**.
+- `allkeys-lfu` / `volatile-lfu`: key **ít được dùng nhất** (từ 4.0). Hợp khi có vài key lúc nào cũng đông người dùng.
+- `volatile-ttl`: key sắp hết hạn nhất.
+- `allkeys-random` / `volatile-random`: key bất kỳ.
+- `allkeys-lrm` / `volatile-lrm` (bản mới): key lâu không ai **sửa** nhất. Đọc thì không tính.
+- Redis không xét hết mọi key. Nó lấy vài key rồi chọn trong đó, nên LRU chỉ **gần đúng**. Đặt giới hạn bằng `maxmemory 2gb`.
 
 **TTL:** `SET k v EX 3600`, `EXPIRE k 60`, `TTL k`, `PERSIST k` (bỏ TTL).
 
-### 14.2 Atomic & race condition
+### 14.2 Lệnh atomic & race condition
 
-**Bài toán "2 người mua item cuối":** lệnh đơn của Redis là **atomic**.
+**"2 người mua món cuối cùng":** một lệnh Redis là **atomic**. Không ai chen vào giữa được.
 
-✅ **Cách đúng — `DECR` ("trừ trước, hỏi sau"):**
+✅ **Đúng: `DECR`. Trừ trước, rồi xem kết quả:**
 
 ```
 remaining = DECR stock
@@ -79,7 +79,7 @@ if remaining >= 0 → thành công
 if remaining <  0 → hết hàng → INCR stock (bù lại)   // vì DECR đã trừ xuống -1, phải đưa về 0
 ```
 
-❌ **Cách sai (TOCTOU):**
+❌ **Sai: xem trước, rồi mới ghi (TOCTOU):**
 
 ```
 v = GET stock          // cả 2 người cùng đọc: 1
@@ -88,48 +88,48 @@ if v > 0: SET stock v-1   // cả 2 cùng ghi 0 → bán 2 lần chỉ còn 1 h�
 
 **Công cụ khác:**
 
-- **`SET key v NX EX 30`:** **distributed lock** (atomic kèm TTL). ❌ Đừng dùng `SETNX` rồi `EXPIRE` riêng: chết giữa hai lệnh là khoá kẹt vĩnh viễn.
-- **Lua script** qua `EVAL`: script được **gửi từ app**, chạy **trong tiến trình Redis như 1 lệnh atomic**; dùng `EVALSHA` để khỏi gửi lại cả đoạn text.
-- Nhiều key phải atomic cùng lúc → **Lua** hoặc `MULTI/EXEC`. ⚠️ `MULTI/EXEC` **không rollback**: một lệnh lỗi lúc chạy thì các lệnh khác vẫn có hiệu lực.
+- **`SET key v NX EX 30`:** **khoá dùng chung cho nhiều server**, có hạn giờ. ❌ Đừng dùng `SETNX` rồi mới `EXPIRE`. App chết giữa hai lệnh là khoá kẹt mãi.
+- **Lua script** (`EVAL`): app gửi một chương trình nhỏ, Redis chạy nó **như 1 lệnh duy nhất**. Dùng `EVALSHA` để khỏi gửi lại cả đoạn text mỗi lần.
+- Nhiều key phải đổi cùng lúc? Dùng **Lua** hoặc `MULTI/EXEC`. ⚠️ `MULTI/EXEC` **không có rollback**: một lệnh lỗi thì các lệnh khác vẫn có tác dụng.
 
-**Unlock an toàn:** phải so `lockValue` (UUID) trước khi `DEL` (**bằng Lua** để atomic), để **không xoá nhầm lock của người khác** khi TTL của mình đã hết:
+**Trả khoá an toàn:** ghi id của bạn (UUID, tức `lockValue`) vào khoá. Trước khi `DEL`, kiểm tra id có còn là của bạn không (**bằng Lua**, trong một bước). Có thể bạn đã hết giờ, và khoá **giờ là của người khác**:
 
 ```lua
 if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end
 ```
 
-🧪 **Tình huống lỗi nếu không so value:** A lấy lock (TTL 30s) → xử lý quá 30s → lock tự hết hạn → B lấy lock → A xong, gọi `DEL` → **xoá nhầm lock của B**.
+🧪 **Nếu không kiểm tra:** A lấy khoá trong 30s. A làm chậm, quá giờ. Khoá hết hạn, và B lấy nó. Giờ A xong và gọi `DEL`. **A vừa xoá mất khoá của B.**
 
 ### 14.3 Hash
 
-`HSET user:1 name John age 30` — nhóm nhiều field vào **1 key**.
+`HSET user:1 name John age 30`: nhiều field nằm trong **1 key**.
 
-- **Lợi:** tiết kiệm RAM (listpack); `HGETALL`; cập nhật/xoá **riêng 1 field**; `HINCRBY` **atomic**.
-- **Hạn chế:** **TTL chỉ đặt được cho cả key** (Redis 7.4+ mới có `HEXPIRE` cho từng field); Hash **quá to** khiến `HGETALL` chặn Redis lâu.
-- 🧪 Dùng tốt cho **cache session**: `userId`, `roles`, `issuedAt`.
+- **Lợi:** tiết kiệm RAM. Đọc hết một lần (`HGETALL`), hoặc chỉ sửa **một field**. `HINCRBY` là **atomic**.
+- **Hạn chế:** **TTL tính cho cả key** (TTL cho từng field, `HEXPIRE`, cần Redis 7.4+). Và `HGETALL` trên một Hash **quá to** làm Redis đứng lại lâu.
+- 🧪 Hợp để lưu **session**: `userId`, `roles`, `issuedAt`.
 
-### 14.4 Cache strategy
+### 14.4 Các kiểu dùng cache
 
 | Mô hình | Cách hoạt động | Ghi chú |
 | --- | --- | --- |
-| **Cache-aside** (phổ biến) | Đọc: miss → DB → ghi cache. Ghi: **update DB rồi xoá cache** | ❌ Không update cache để tránh race |
-| **Write-through** | Ghi DB + cache đồng thời | Nhất quán, ghi chậm hơn |
-| **Write-behind** | Ghi cache trước, **flush DB bất đồng bộ** | Nhanh, rủi ro mất data → chỉ dùng cho **counter/analytics** |
-| **Read-through** | **Cache** tự load từ DB khi miss (vd `LoadingCache` của Caffeine). `@Cacheable` trông giống vậy, nhưng thật ra là cache-aside do Spring làm hộ | |
+| **Cache-aside** (phổ biến nhất) | Đọc: cache không có? Hỏi DB rồi bỏ vào cache. Ghi: **sửa DB, rồi xoá mục trong cache** | ❌ Đừng ghi giá trị mới vào cache: hai người ghi có thể lộn thứ tự |
+| **Write-through** | Ghi DB và cache cùng lúc | Dữ liệu luôn khớp, nhưng ghi chậm hơn |
+| **Write-behind** | Ghi vào cache, còn DB thì **ghi sau** | Nhanh, nhưng có thể mất dữ liệu. Chỉ dùng cho **bộ đếm, thống kê** |
+| **Read-through** | **Chính cache** tự nạp từ DB (ví dụ `LoadingCache` của Caffeine). `@Cacheable` trông giống vậy, nhưng thật ra là cache-aside do Spring làm giúp |  |
 
-🧪 **Vì sao "ghi → xoá cache" chứ không "update cache"?** Hai ghi đồng thời: T1 ghi DB=1, T2 ghi DB=2, nhưng T2 update cache trước rồi T1 mới update cache → cache=1 còn DB=2 (**lệch**). Xoá cache thì lần đọc sau sẽ nạp lại từ DB đúng.
+🧪 **Vì sao xoá, mà không ghi giá trị mới?** T1 ghi DB=1, rồi T2 ghi DB=2. Nhưng T2 tới cache trước, T1 tới sau. Giờ cache nói 1 còn DB nói 2. **Sai!** Nếu cả hai chỉ xoá, người đọc sau sẽ lấy đúng giá trị từ DB.
 
-**Memcached vs Redis:** Memcached chỉ key-value string, **không persistence**, multi-thread, **không replication/cluster sẵn**; Redis có **nhiều cấu trúc**, persistence, replication, cluster, pub/sub, Lua → phổ biến hơn.
+**Memcached hay Redis?** Memcached đơn giản: key và value dạng chuỗi, nhiều thread, **không lưu xuống đĩa**, **không có bản sao**. Redis có **nhiều kiểu dữ liệu**, lưu xuống đĩa, có replica, cluster, pub/sub và Lua. Vì vậy đa số chọn Redis.
 
-### 14.5 Cache Stampede (1 key hot / nhiều key hết hạn cùng lúc)
+### 14.5 Cache stampede (1 key đông người dùng, hoặc nhiều key, cùng hết hạn)
 
-**Là gì:** key hot **hết hạn** → cùng lúc **hàng nghìn request** cùng miss → **cùng đổ xuống DB** → DB quá tải.
+**Là gì:** một key đông người dùng **hết hạn**. Cùng lúc đó **hàng nghìn request** không thấy gì trong cache. **Tất cả chạy xuống DB**, và DB chịu không nổi.
 
-**4 kỹ thuật:**
+**4 cách chặn:**
 
-**1) TTL + Jitter** — cộng một lượng ngẫu nhiên nhỏ vào TTL (`3600 + rand(0..300)`). Chống **nhiều key khác nhau cùng hết hạn** do bị seed đồng loạt. ✅ Nên áp dụng **mặc định**.
+**1) TTL + jitter:** cộng một số ngẫu nhiên nhỏ vào TTL (`3600 + rand(0..300)`). Nhờ vậy **các key nạp cùng lúc không hết hạn cùng lúc**. ✅ **Luôn** làm điều này.
 
-**2) Distributed Lock** — key hot miss → chỉ **1 request** lấy lock đi query DB; request khác **chờ/retry**.
+**2) Khoá:** khi key hết hạn, chỉ **1 request** lấy được khoá và đi hỏi DB. Các request khác **chờ rồi thử lại**.
 
 ```java
 if (redis.setIfAbsent("lock:" + key, token, 10s)) {
@@ -139,15 +139,15 @@ if (redis.setIfAbsent("lock:" + key, token, 10s)) {
 } else { sleep(50ms); retry }
 ```
 
-**3) Logical Expiration / stale-while-revalidate** — **không đặt TTL thật**; lưu `logicalExpireTime` **trong value**. Hết hạn logic → **trả data cũ ngay** + **1 thread nền** refresh (lấy lock). **Không ai phải chờ**; đánh đổi: data hơi cũ.
+**3) Hết hạn kiểu logic (stale-while-revalidate):** key **không bao giờ hết hạn thật**. Bạn ghi hạn giờ **vào trong value** (`logicalExpireTime`). Quá hạn thì mọi người **vẫn nhận ngay giá trị cũ**, còn **1 thread chạy nền** đi nạp cái mới. **Không ai phải chờ.** Cái giá: dữ liệu hơi cũ.
 
-**4) Probabilistic early expiration (XFetch)** — refresh **sớm theo xác suất** tăng dần khi gần hết hạn (mỗi request tự quyết định có nên refresh sớm không).
+**4) Nạp lại sớm theo may rủi (XFetch):** gần hết hạn, mỗi request tung xúc xắc: "mình có nên nạp lại luôn không?" Càng sát giờ thì câu trả lời "có" càng dễ xảy ra. Nhờ vậy sẽ có người làm kịp.
 
 **Chọn nhanh:**
 
-- **Jitter luôn có.**
-- "Celebrity key" (1 key cực hot) → **Lock**.
-- Cần **zero-wait** → **Logical Expiration**.
+- **Jitter: lúc nào cũng có.**
+- Một key cực kỳ đông người dùng: **khoá**.
+- Không ai được phải chờ: **hết hạn kiểu logic**.
 
 ### 14.6 📊 Sơ đồ kiến trúc một Redis node
 
@@ -163,7 +163,7 @@ if (redis.setIfAbsent("lock:" + key, token, 10s)) {
                                 └─▶ AOF: log lệnh ghi
 ```
 
-⚠️ **Hệ quả:** một lệnh **chậm** (`KEYS *`, `HGETALL` trên hash khổng lồ, Lua dài) **chặn toàn bộ** mọi client khác. Dùng `SCAN` thay `KEYS`.
+⚠️ **Vì vậy cẩn thận:** một lệnh **chậm** làm **mọi người khác** phải dừng. Ví dụ: `KEYS *`, `HGETALL` trên hash khổng lồ, Lua script dài. Dùng `SCAN`, đừng dùng `KEYS`.
 
 ### 14.7 📊 Timeline RDB vs AOF
 
@@ -185,7 +185,7 @@ if (redis.setIfAbsent("lock:" + key, token, 10s)) {
  App ─▶ SELECT DB ─▶ SET key (kèm TTL) ─▶ trả về    lần đọc kế tiếp sẽ MISS và nạp lại dữ liệu đúng
 ```
 
-### 14.9 📊 Cache stampede, avalanche, penetration — phân biệt 3 bệnh
+### 14.9 📊 Stampede, avalanche, penetration: ba căn bệnh khác nhau
 
 ```
 STAMPEDE (1 key HOT hết hạn):          AVALANCHE (NHIỀU key hết hạn cùng lúc / Redis sập):
@@ -220,11 +220,11 @@ PENETRATION (hỏi key KHÔNG TỒN TẠI):
 | **String** | `SET/GET/INCR/DECR` | Cache, counter, lock |
 | **Hash** | `HSET/HGET/HINCRBY` | Object (user, session) |
 | **List** | `LPUSH/RPOP/BRPOP` | Queue đơn giản |
-| **Set** | `SADD/SISMEMBER/SREM` | Tập duy nhất, ghế đã giữ |
-| **Sorted Set** | `ZADD/ZRANGE/ZREMRANGEBYSCORE` | Bảng xếp hạng, sliding window rate limit |
-| **Bitmap / HyperLogLog** | `SETBIT`, `PFADD` | Điểm danh, đếm unique xấp xỉ |
-| **Stream** | `XADD/XREADGROUP` | Log sự kiện có consumer group |
-| **Pub/Sub** | `PUBLISH/SUBSCRIBE` | Thông báo tức thời (**không lưu lịch sử**) |
+| **Set** | `SADD/SISMEMBER/SREM` | Thứ không được trùng, ghế đã có người giữ |
+| **Sorted Set** | `ZADD/ZRANGE/ZREMRANGEBYSCORE` | Bảng xếp hạng, rate limit |
+| **Bitmap / HyperLogLog** | `SETBIT`, `PFADD` | Hôm nay ai có mặt, khoảng bao nhiêu khách khác nhau |
+| **Stream** | `XADD/XREADGROUP` | Log sự kiện, như một Kafka nhỏ |
+| **Pub/Sub** | `PUBLISH/SUBSCRIBE` | Báo tin ngay lúc này (**không giữ lại gì**) |
 
 ### 14.12 📊 Sơ đồ mở rộng: Sentinel và Cluster
 
@@ -241,8 +241,8 @@ SENTINEL (1 master, chịu lỗi tự động)           CLUSTER (shard dữ li�
 
 ### 14.13 Cập nhật và mở rộng
 
-**Xoá cache lúc nào cho đúng?** Sau khi **commit**. Xoá trong transaction thì request khác kịp đọc dữ liệu cũ từ DB và nạp lại cache. Ngay cả khi xoá sau commit vẫn còn một khe nhỏ: một request đọc DB trước lúc ghi rồi nạp cache sau lúc xoá. TTL ngắn là lưới an toàn; cần chặt hơn thì xoá theo CDC.
+**Xoá mục trong cache đúng lúc nào?** Sau khi **commit**. Xoá sớm hơn thì có người đọc giá trị cũ từ DB rồi bỏ lại vào cache. Ngay cả sau commit vẫn còn khe rất nhỏ: một người đọc chậm đã đọc giá trị cũ trước khi bạn ghi, rồi bỏ vào cache sau khi bạn xoá. TTL ngắn sẽ tự sửa chuyện đó. Cần chặt hơn? Xoá cache qua CDC.
 
-**Giấy phép và các nhánh.** Redis rời giấy phép BSD từ bản 7.4. Từ **Redis 8**, người dùng chọn một trong ba: RSALv2, SSPLv1 hoặc AGPLv3. **Valkey** là nhánh mã nguồn mở (BSD) do Linux Foundation quản lý, tách từ Redis 7.2. Với các lệnh cơ bản trong sổ tay này, hai bên dùng như nhau.
+**Giấy phép, và Valkey.** Redis rời giấy phép tự do BSD từ bản 7.4. Từ **Redis 8**, bạn chọn một trong RSALv2, SSPLv1 và AGPLv3. **Valkey** là bản sao tự do (BSD) tách ra từ Redis 7.2, do Linux Foundation quản lý. Các lệnh cơ bản trong sách này chạy như nhau ở cả hai.
 
 **Hash có TTL cho từng field.** Từ Redis 7.4 có `HEXPIRE`; trước đó TTL chỉ đặt được cho cả key.

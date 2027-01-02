@@ -1,7 +1,7 @@
 ---
 number: 50
 title: "AWS for backend developers"
-core: "You do not need 200 services. You need to know who may do what (IAM), what can reach what (VPC), and which managed service removes work."
+core: "You do not need all 200 services. Know three things: who may do what (IAM), what can reach what (VPC), and which service takes work away from you."
 ideas:
 - "Give applications a **role**, never a long-lived access key."
 - "Databases sit in **private** subnets. Only the load balancer is public."
@@ -11,7 +11,7 @@ quiz:
 - q: "How does an application on AWS get access to S3 without a password?"
   a: "It runs with an IAM role (EC2 instance profile, ECS task role, EKS Pod Identity or IRSA, Lambda execution role). The SDK receives temporary credentials and renews them by itself."
 - q: "Security group or network ACL?"
-  a: "A security group protects a resource and is stateful: answers to an allowed request are allowed. A network ACL protects a subnet and is stateless: you must allow both directions. Most of the time you use security groups."
+  a: "A security group protects one resource, such as a server or a database. If a request may come in, the answer may go out (stateful). A network ACL protects a whole subnet, and you must allow both directions (stateless). Most of the time you use security groups."
 - q: "What is the SQS visibility timeout?"
   a: "After a consumer receives a message, others do not see it for that time (30 seconds by default). If the consumer does not delete it in time, it appears again. Set it longer than the processing time and make the handler idempotent."
 - q: "When is Lambda a poor choice?"

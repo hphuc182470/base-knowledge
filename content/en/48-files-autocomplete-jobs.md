@@ -1,10 +1,10 @@
 ---
 number: 48
 title: "File storage, autocomplete, job scheduler"
-core: "Three short designs that appear often, and whose parts you will reuse in bigger ones."
+core: "Three short designs. People ask them often, and you will use their parts again in bigger ones."
 ideas:
 - "Files go **directly** from the client to object storage. Your API only gives permission and keeps the metadata."
-- "Autocomplete is a lookup: prepare the best suggestions for each prefix in advance."
+- "Autocomplete only looks something up. The best answers for every beginning are ready before you type."
 - "A job scheduler is a table, a lock with an expiry time, and workers that may die at any moment."
 - "A worker that lost its lock must not be able to finish the job: check a **fencing token** when writing."
 quiz:

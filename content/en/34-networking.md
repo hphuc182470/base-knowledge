@@ -1,21 +1,21 @@
 ---
 number: 34
 title: "Networking & protocols"
-core: "Every round trip on the network costs real time. Most protocol optimisation is about fewer round trips."
+core: "Every trip over the network takes time. Most tricks in this chapter do one thing: fewer trips."
 ideas:
-- "**TCP** is reliable and ordered; **UDP** is fast and promises nothing. HTTP/3 rebuilds reliability on top of UDP (QUIC)."
-- "**TLS 1.3** shakes hands in 1 RTT. Reusing connections (keep-alive, pools) is the cheapest optimisation."
-- "**HTTP/2** multiplexes requests over one connection; **HTTP/3** also removes head-of-line blocking at the TCP layer."
-- "**REST** for public APIs, **gRPC** between services, **GraphQL** when clients need to choose their own data."
+- "**TCP**: everything arrives, in the right order. **UDP**: fast, but no promises. HTTP/3 uses UDP and adds the promises again (QUIC)."
+- "**TLS 1.3** needs 1 trip (1 RTT) to make a secret line. The cheapest trick: keep the connection and use it again (keep-alive, pools)."
+- "**HTTP/2** sends many requests over one connection. **HTTP/3** also makes sure that one lost packet does not stop all of them."
+- "**REST** for the public, **gRPC** between your services, **GraphQL** when the client wants to choose its data."
 quiz:
 - q: "Why does TIME_WAIT exist?"
-  a: "So the final ACK can be sent again if lost, and so late packets from the old connection do not mix into a new one on the same port."
+  a: "The last \"OK\" can get lost, and then it must be sent again. And late packets of the old connection must not land in a new one."
 - q: "Does HTTP/2 still have head-of-line blocking?"
-  a: "Yes, at the TCP layer: lose one packet and every stream on that connection waits. HTTP/3 solves it with QUIC."
+  a: "Yes, in TCP: one packet is lost, and every request on this connection waits. HTTP/3 solves this with QUIC."
 - q: "SSE or WebSocket?"
-  a: "If only the server pushes, SSE: simple and reconnects by itself. For frequent two-way traffic, WebSocket."
+  a: "Only the server talks? SSE: it is simple and connects again by itself. Both sides talk a lot? WebSocket."
 - q: "How do 502, 503 and 504 differ?"
-  a: "502: the upstream gave an invalid response. 503: the service cannot serve right now. 504: waited too long for the upstream."
+  a: "502: the server behind gave a wrong answer. 503: I cannot work right now. 504: the server behind took too long."
 sources:
 - title: 'RFC 9110: HTTP Semantics'
   url: https://www.rfc-editor.org/rfc/rfc9110
@@ -63,8 +63,8 @@ sources:
 
 | | HTTP/1.1 | HTTP/2 | HTTP/3 |
 | --- | --- | --- | --- |
-| Transport | Text, 1 request/connection at a time | **Binary, multiplexing** many requests over 1 connection | Like HTTP/2 but over **QUIC (UDP)** |
-| Problem | Head-of-line blocking, many connections opened | HOL blocking at the TCP layer | Fixes TCP's HOL, connects faster (1 RTT including TLS, 0-RTT on reconnect) |
+| How it sends | Text, 1 request at a time on one connection | **Binary, many requests together** on 1 connection (multiplexing) | Like HTTP/2, but over **QUIC (UDP)** |
+| Weak point | One slow request stops the others, so browsers open many connections | One lost packet stops everything (TCP) | This is solved. And it connects faster: 1 RTT with TLS, 0-RTT the next time |
 | Headers | Sent repeatedly | Compressed (HPACK) | Compressed (QPACK) |
 
 ### 34.5 📊 REST vs gRPC vs GraphQL
@@ -84,7 +84,7 @@ sources:
 | Performance | Good | **Very good** | Depends on the query |
 | Contract | OpenAPI (optional) | **.proto (required, generates code)** | Schema |
 
-### 34.6 📊 Three ways to "push" real-time data to the client
+### 34.6 📊 The server wants to speak first: 3 ways
 
 ```
  Short/Long POLLING           SSE (Server-Sent Events)               WEBSOCKET
@@ -94,15 +94,15 @@ sources:
  are rare
 ```
 
-🧪 **Payment status in the Booking problem:** WebSocket/SSE announces `CONFIRMED`; if the connection drops, the FE **polls** `GET /bookings/{id}` as a backup.
+🧪 **In the booking problem:** the page hears `CONFIRMED` through WebSocket or SSE. If the connection is lost, it **asks again and again** with `GET /bookings/{id}`.
 
-### 34.7 HTTP status codes you will use
+### 34.7 HTTP status codes you need
 
 | Group | Codes | Meaning |
 | --- | --- | --- |
 | 2xx | 200 OK · 201 Created · 202 Accepted (received, processed later) · 204 No Content | Success |
 | 3xx | 301 permanent · 302 temporary · 304 Not Modified | Redirects/cache |
-| 4xx | 400 bad request · 401 not authenticated · 403 not allowed · 404 · 409 conflict · 410 Gone · 422 · **429 too many requests** | Client errors |
+| 4xx | 400 bad request · 401 who are you? · 403 you may not · 404 not found · 409 conflict · 410 gone for ever · 422 the content is wrong · **429 too many requests** | The client made a mistake |
 | 5xx | 500 · 502 Bad Gateway · 503 Service Unavailable · 504 Gateway Timeout | Server errors |
 
 ### 34.8 Updates and further notes
@@ -113,6 +113,6 @@ sources:
 HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_3).build();
 ```
 
-**TLS connections prepared for quantum computers.** Java 27 adds hybrid key exchange (X25519 combined with ML-KEM) for TLS 1.3 (JEP 527), against "harvest now, decrypt later".
+**Ready for quantum computers.** An attacker could save your data today and open it in many years with a quantum computer. Java 27 protects against that in TLS 1.3: it mixes a new key exchange (ML-KEM) with the old one (X25519) (JEP 527).
 
-**Status codes people mix up:** `201` when something was created, `202` when the work was only accepted, `204` when there is no content to return, `409` for a state conflict, `422` when the syntax is right but the content is invalid.
+**Codes people mix up:** `201`: something was created. `202`: I took the job, it is not done yet. `204`: done, nothing to show. `409`: it does not fit the current state. `422`: I can read it, but the content is wrong.

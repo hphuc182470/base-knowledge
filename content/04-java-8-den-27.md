@@ -1,21 +1,21 @@
 ---
 number: 4
 title: 'Java 8 → 27: tính năng cần biết'
-core: Java 8 đưa vào phong cách hàm, 17 làm gọn mô hình dữ liệu, 21 đổi cách viết code đồng thời bằng virtual thread, và 25 là LTS mới nhất.
+core: "Java 8 mang tới stream và lambda. Java 17 giúp class dữ liệu ngắn gọn. Java 21 đổi cách viết code chạy đồng thời bằng virtual thread. Java 25 là bản LTS mới nhất."
 ideas:
-- '**Stream** lười: không có terminal operation thì không có gì chạy. Dùng cho biến đổi dữ liệu, không dùng để gây side effect.'
-- '**CompletableFuture** nối các tác vụ bất đồng bộ. Luôn truyền executor riêng khi có I/O.'
-- '**record + sealed + pattern matching** đi cùng nhau: mô tả dữ liệu rõ ràng và để compiler bắt thiếu nhánh.'
-- '**Virtual thread** tăng số tác vụ **I/O** chạy cùng lúc, không làm code CPU nhanh hơn. Không pool chúng; giới hạn tài nguyên bằng `Semaphore`.'
+- "**Stream** rất lười: chưa gọi bước cuối (terminal operation) thì chưa có gì chạy. Dùng stream để biến dữ liệu này thành dữ liệu khác, đừng dùng để sửa thứ bên ngoài."
+- "**CompletableFuture** nối các việc bất đồng bộ lại với nhau. Khi có việc phải chờ I/O, luôn truyền executor của riêng bạn."
+- "**record + sealed + pattern matching** đi cùng một đội. Chúng mô tả dữ liệu rõ ràng, và trình biên dịch báo khi bạn quên một trường hợp."
+- "**Virtual thread** cho phép nhiều việc cùng **chờ I/O** hơn. Chúng không làm phép tính nhanh hơn. Đừng đưa chúng vào pool. Muốn bảo vệ tài nguyên ít ỏi, dùng `Semaphore`."
 quiz:
 - q: Vì sao không nên pool virtual thread?
-  a: Chúng rất rẻ, tạo mới cho từng tác vụ là đúng thiết kế. Pool chỉ có ích với tài nguyên đắt. Muốn giới hạn số kết nối tới DB thì dùng Semaphore.
+  a: "Chúng rất rẻ, nên mỗi việc cứ tạo một cái. Pool chỉ có ích khi thứ đó tốn kém để tạo. Muốn giới hạn kết nối database, dùng Semaphore."
 - q: synchronized có ghim virtual thread không?
-  a: Có ở JDK 21–23. Từ JDK 24 (JEP 491) thì không. Còn native frame trên stack thì bản nào cũng ghim.
+  a: "JDK 21–23 thì có. Từ JDK 24 (JEP 491) thì không. Còn nếu có code native trên stack thì bản nào cũng bị ghim."
 - q: map và flatMap khác nhau thế nào?
-  a: map biến mỗi phần tử thành một phần tử. flatMap biến mỗi phần tử thành một stream rồi gộp phẳng lại.
+  a: "map biến một phần tử thành một phần tử. flatMap biến một phần tử thành cả một stream, rồi nối mọi stream lại thành một."
 - q: orElse và orElseGet khác nhau ở đâu?
-  a: orElse luôn tính giá trị mặc định, kể cả khi không cần. orElseGet chỉ gọi hàm khi Optional rỗng.
+  a: "orElse luôn tính giá trị mặc định, kể cả khi không cần. orElseGet chỉ tính khi Optional rỗng."
 - q: LTS mới nhất và LTS kế tiếp là bản nào?
   a: Java 25 (9/2025). Oracle dự kiến LTS kế tiếp là Java 29 (9/2027).
 sources:
@@ -35,7 +35,7 @@ sources:
 
 ### 4.1 Java 8: Stream, Optional, Lambda, CompletableFuture
 
-#### Stream — transform / filter / aggregate
+#### Stream: biến đổi, lọc, tổng hợp
 
 🧪 **Ví dụ:** lấy tên các user trên 18 tuổi, sắp xếp:
 
@@ -47,16 +47,16 @@ List<String> names = users.stream()
     .collect(Collectors.toList());
 ```
 
-**Trade-off cần biết:**
+**Cái giá phải trả:**
 
 - Debug khó hơn `for` (xem 4.2).
-- Chain quá dài → khó đọc.
-- Với collection **nhỏ**, Stream có overhead so với `for`.
-- **`parallelStream()`** dùng chung `ForkJoinPool.commonPool()` → chỉ nên dùng khi **dữ liệu lớn + CPU-bound**. ❌ **Không** dùng cho I/O-bound (gọi API/DB) vì sẽ làm nghẽn commonPool dùng chung của toàn JVM.
+- Chuỗi quá dài thì khó đọc.
+- Với danh sách **nhỏ**, `for` đơn giản nhanh hơn một chút.
+- **`parallelStream()`** dùng `ForkJoinPool.commonPool()`, cái pool cả JVM dùng chung. Chỉ dùng khi **dữ liệu rất nhiều và chỉ tính toán**. ❌ **Không bao giờ** dùng để gọi API hay DB: việc đứng chờ sẽ làm tắc pool của mọi người.
 
 #### Optional
 
-✅ **Chỉ dùng làm kiểu trả về** của method để buộc người gọi xử lý trường hợp "không có".
+✅ **Chỉ dùng làm kiểu trả về của hàm.** Nó nhắc người gọi rằng có thể không có gì cả.
 
 ```java
 Optional<User> findById(Long id);                       // ✅ tốt
@@ -73,7 +73,7 @@ repo.findById(1L).get();                               // ❌ get() bừa → No
 
 #### Lambda
 
-**Lợi ích:** giảm boilerplate (thay anonymous class), code **declarative**, truyền **behavior như tham số**, là nền tảng cho Stream/CompletableFuture/Optional; có **method reference** `User::getName`.
+**Vì sao hay:** ít code hơn (khỏi viết anonymous class), bạn nói **muốn gì** thay vì làm thế nào, và có thể **truyền một hành động làm tham số**. Stream, CompletableFuture và Optional đều cần nó. Còn có cách viết ngắn hơn là **method reference**: `User::getName`.
 
 🧪 Trước và sau:
 
@@ -84,10 +84,10 @@ list.sort(new Comparator<User>() { public int compare(User a, User b){ return a.
 list.sort(Comparator.comparingInt(User::getAge));
 ```
 
-**Giới hạn:**
+**Hạn chế:**
 
-- Lambda dài thì khó đọc/khó test → **extract thành method có tên**.
-- Biến được capture phải **effectively final** (không được gán lại). Workaround khi cần đếm: `AtomicInteger`.
+- Lambda dài thì khó đọc và khó test. **Hãy tách ra thành một hàm có tên.**
+- Lambda chỉ dùng được biến bên ngoài khi biến đó không bao giờ đổi (**effectively final**). Cần bộ đếm? Dùng `AtomicInteger`.
 
 ```java
 int count = 0;
@@ -96,16 +96,16 @@ AtomicInteger count = new AtomicInteger();
 list.forEach(x -> count.incrementAndGet());   // ✅
 ```
 
-- Lần gọi **đầu tiên** có overhead do `invokedynamic`.
+- Lần gọi **đầu tiên** hơi chậm, vì `invokedynamic`.
 
-#### CompletableFuture — ghép các tác vụ bất đồng bộ
+#### CompletableFuture: nối các việc bất đồng bộ
 
 | Hàm | Ý nghĩa | Tương tự |
 | --- | --- | --- |
 | `thenApply` | biến đổi kết quả | `map` |
-| `thenCompose` | nối với 1 tác vụ async khác | `flatMap` |
-| `thenCombine` | gộp kết quả 2 tác vụ độc lập | |
-| `allOf` / `anyOf` | chờ tất cả / chờ cái đầu tiên | |
+| `thenCompose` | xong việc này thì chạy tiếp một việc bất đồng bộ khác | `flatMap` |
+| `thenCombine` | ghép kết quả của 2 việc không phụ thuộc nhau |  |
+| `allOf` / `anyOf` | chờ tất cả / chờ cái xong đầu tiên |  |
 | `exceptionally` / `handle` | xử lý lỗi | |
 
 🧪 **Ví dụ: gọi 2 API song song rồi gộp**
@@ -119,11 +119,11 @@ Profile profile = userF.thenCombine(ordersF, Profile::new)
                        .join();
 ```
 
-**Cần lưu ý (production):**
+**Trên production, nhớ:**
 
-- ✅ Dùng **custom Executor** (như `ioExecutor` ở trên) thay vì `commonPool` mặc định.
-- ✅ **Xử lý exception đúng chỗ** (nếu không ai gọi `join()`/`get()` hay gắn `exceptionally`/`whenComplete`, lỗi nằm im trong future và không hiện ra log).
-- ✅ **Propagate MDC / trace ID** qua các thread — vì MDC dùng ThreadLocal, sang thread khác là mất log context (xem 15.6).
+- ✅ Truyền **Executor của riêng bạn** (như `ioExecutor` ở trên). Đừng dùng `commonPool` mặc định.
+- ✅ **Luôn xử lý lỗi.** Nếu không ai gọi `join()`/`get()` hay gắn `exceptionally`/`whenComplete`, lỗi nằm im trong future. Bạn sẽ không bao giờ thấy nó trong log.
+- ✅ **Mang trace ID sang thread mới.** Ngữ cảnh log (MDC) nằm trong ThreadLocal, nên thread khác không thấy (xem 15.6).
 
 ### 4.2 Vì sao stack trace trong Stream khó đọc
 
@@ -138,13 +138,13 @@ at java.base/java.util.stream.AbstractPipeline.copyInto(AbstractPipeline.java:50
 at com.x.OrderService.process(OrderService.java:40)
 ```
 
-**Các lý do:**
+**Vì sao khó:**
 
-1. **Internal iteration:** JVM tự điều khiển vòng lặp → bạn mất biến index / phần tử đang xử lý.
-2. Stack bị "ô nhiễm" bởi frame nội bộ (`ReferencePipeline$3.accept`, `AbstractPipeline.copyInto`…).
-3. Lambda biên dịch thành **synthetic method** tên `lambda$method$0,1,2` → khó biết cái nào là cái nào.
-4. **Lazy evaluation:** lỗi hiện ở *terminal operation* (`collect`) dù nguyên nhân nằm ở `map` phía trên.
-5. **`parallelStream`:** lỗi xảy ra trên thread khác → mất MDC/ThreadLocal.
+1. **JVM chạy vòng lặp, không phải bạn.** Nên bạn không biết phần tử nào gây lỗi.
+2. Stack trace đầy những dòng nội bộ của Java (`ReferencePipeline$3.accept`, `AbstractPipeline.copyInto`…).
+3. Java đặt tên lambda kiểu `lambda$method$0,1,2`. Bạn không biết đó là cái nào.
+4. **Stream rất lười:** lỗi hiện ra ở bước cuối (`collect`), nhưng nguyên nhân nằm ở `map` phía trên.
+5. Với **`parallelStream`**, lỗi xảy ra ở thread khác, nên mất luôn ngữ cảnh log.
 
 ✅ **Cách khắc phục:**
 
@@ -157,13 +157,13 @@ at com.x.OrderService.process(OrderService.java:40)
             catch (Exception e) { log.error("Lỗi với order {}", o.getId(), e); throw e; } })
 ```
 
-Hoặc dùng `for` khi cần dễ debug.
+Hoặc dùng `for` bình thường khi cần dễ debug hơn.
 
 ### 4.3 ForkJoinPool & so sánh với CompletableFuture
 
-**ForkJoinPool (Java 7)** — chia để trị: `fork` (chia nhỏ bài toán) → `join` (gộp kết quả), dùng `RecursiveTask`.
+**ForkJoinPool (Java 7)** cắt một bài toán lớn thành nhiều bài nhỏ. `fork` để chia, `join` để gộp kết quả. Bạn viết nó dưới dạng `RecursiveTask`.
 
-🧪 **Ví dụ: tính tổng mảng bằng chia để trị**
+🧪 **Ví dụ: cộng một mảng lớn bằng cách cắt nhỏ ra**
 
 ```java
 class SumTask extends RecursiveTask<Long> {
@@ -178,48 +178,48 @@ class SumTask extends RecursiveTask<Long> {
 }
 ```
 
-**Cơ chế work-stealing:** mỗi worker có **deque riêng** (hàng đợi 2 đầu).
+**Work stealing:** mỗi worker có **danh sách việc riêng** (deque: lấy được ở cả hai đầu).
 
-- **Chủ sở hữu (owner)** lấy task từ **đầu** deque (kiểu LIFO) → tận dụng *cache locality*, hợp với đệ quy chia để trị.
-- Thread **rảnh** sẽ "ăn cắp" từ **đuôi** deque của thread đang bận → lấy task **cũ/lớn hơn** (nhiều việc hơn, ít phải đi ăn cắp lại).
-- 💡 **Ví dụ:** thread A fork task 3 rồi task 5 → deque của A là `[5,3]` (5 ở đầu). A tự làm 5; thread B rảnh sẽ lấy **3** từ đuôi (không phải 5).
-- Task nộp từ **bên ngoài** (`submit`) đi vào **external queue**, gần giống FIFO.
-- **Không có "dispatcher" trung tâm:** mỗi worker làm hết **deque riêng** rồi **quét các queue khác** (gồm deque của worker khác và các submission queue bên ngoài) để lấy việc, không có thứ tự ưu tiên cố định giữa hai loại. Phi tập trung nên **scale tốt**.
+- **Chủ** lấy từ **đầu**: việc mới nhất trước (LIFO). Dữ liệu của nó nhiều khả năng còn trong cache CPU, nên rất nhanh.
+- Thread **rảnh** "trộm" từ **đuôi** của thread bận. Nó lấy được việc **cũ nhất và lớn nhất**, nên không phải đi trộm nhiều lần.
+- 💡 **Ví dụ:** thread A fork việc 3, rồi việc 5. Deque của nó là `[5,3]`, với 5 ở đầu. A tự làm 5. B đang rảnh, trộm **3** từ đuôi.
+- Việc gửi từ **bên ngoài** (`submit`) vào một hàng đợi riêng, gần như vào trước ra trước (FIFO).
+- **Không có ai đứng ra chia việc.** Mỗi worker làm hết **deque của mình**, rồi ngó sang các hàng đợi khác. Không có thứ tự cố định giữa chúng. Không có "sếp" ở giữa nên **nhiều thread vẫn nhanh**.
 
-**Hạn chế của ForkJoinPool thuần:** chỉ hợp **CPU-bound** chia nhỏ được; API cứng; xử lý lỗi thủ công.
+**Hạn chế:** chỉ hợp với **việc tính toán** chia nhỏ được. API khó dùng, và bạn phải tự xử lý lỗi.
 
-**CompletableFuture** là lớp API cao hơn chạy **trên cùng engine** (mặc định `commonPool`, hoặc Executor tuỳ chọn), dùng để **ghép nhiều tác vụ async I/O**.
+**CompletableFuture** chạy trên **cùng động cơ đó** (`commonPool`, hoặc Executor của bạn), nhưng dễ dùng hơn. Nó sinh ra để **nối nhiều việc I/O bất đồng bộ**.
 
 | | ForkJoinPool | CompletableFuture |
 | --- | --- | --- |
-| Mục đích | Chia bài toán CPU lớn thành nhiều phần nhỏ | Ghép chuỗi/đồng thời nhiều tác vụ async |
+| Để làm gì | Cắt một phép tính lớn thành nhiều phép nhỏ | Chạy nhiều việc bất đồng bộ, nối tiếp hoặc song song |
 | Hợp với | CPU-bound | I/O-bound (gọi API, DB) |
-| API | Thấp, cứng | Cao, linh hoạt, có xử lý lỗi |
+| API | Thô sơ, ít linh hoạt | Dễ ghép, có sẵn xử lý lỗi |
 
 ### 4.4 Java 17 (LTS)
 
-- **Sealed classes:** giới hạn ai được kế thừa (`sealed interface Shape permits Circle, Square`).
-- **Pattern matching cho `instanceof`** (có từ 16): `if (o instanceof String s) { s.length(); }` — khỏi ép kiểu thủ công.
-- **Records** (có từ 16): class dữ liệu bất biến gọn: `record Point(int x, int y) {}`.
-- **Strong encapsulation** của JDK internals: không còn truy cập tuỳ tiện các class nội bộ bằng reflection.
+- **Sealed class:** bạn liệt kê ai được phép kế thừa (`sealed interface Shape permits Circle, Square`).
+- **Pattern matching cho `instanceof`** (từ 16): `if (o instanceof String s) { s.length(); }`. Không phải tự ép kiểu nữa.
+- **Record** (từ 16): class dữ liệu viết trong một dòng, không sửa được: `record Point(int x, int y) {}`.
+- **Phần ruột của JDK bị đóng lại.** Reflection không còn tự do mở class nội bộ của Java (strong encapsulation).
 
 ### 4.5 Java 21 (LTS)
 
-- **Virtual Threads** (JEP 444) — xem 4.6.
+- **Virtual Threads** (JEP 444): xem 4.6.
 - **Pattern matching cho `switch`** và **Record patterns**.
 - **Sequenced Collections:** thêm `getFirst()`, `getLast()`, `reversed()` cho List/Deque/LinkedHashSet…
-- **Structured Concurrency** (preview): quản lý nhóm tác vụ như một đơn vị. Tới Java 27 **vẫn là preview** (lần thứ bảy), chưa nên dùng ở production.
+- **Structured Concurrency** (preview): coi một nhóm việc như một việc. Ở Java 27 nó **vẫn là preview** (lần thứ bảy), nên chưa nên dùng trên production.
 
 ### 4.6 Virtual Thread chi tiết
 
-**Vấn đề cũ:** platform thread ~1MB stack, chỉ chạy được **vài nghìn** → buộc dùng pool nhỏ (VD 200) + **reactive** (WebFlux) để xử lý nhiều request → code khó viết, khó debug.
+**Vấn đề cũ:** platform thread cần stack ~1MB, nên chỉ có được **vài nghìn** cái. Muốn phục vụ nhiều request, bạn phải dùng pool nhỏ (ví dụ 200) cộng code **reactive** (WebFlux). Loại code này khó viết và khó debug.
 
 **Virtual thread (Java 21):**
 
-- Rất nhẹ: stack nằm trên heap và lớn dần theo nhu cầu (từ vài trăm byte), tạo hàng triệu cái được.
-- Được **mount** lên **carrier thread** (platform thread thật; số carrier ≈ số core).
-- Khi gặp **block I/O** (chờ DB, chờ HTTP) → **unmount**, nhường carrier cho virtual thread khác (cơ chế **continuation**, giống coroutine Kotlin/Go).
-- → Bạn viết code **blocking bình thường, tuần tự, dễ đọc** mà vẫn đạt concurrency khổng lồ.
+- Nó rất nhẹ. Stack của nó nằm trên heap, ban đầu chỉ vài trăm byte. Bạn tạo được hàng triệu cái.
+- Muốn chạy, nó **ngồi lên** một thread thật, gọi là **carrier thread**. Số carrier xấp xỉ số core CPU.
+- Khi phải **chờ I/O** (DB, HTTP), nó **rời** carrier, và virtual thread khác ngồi vào. (Cơ chế này gọi là **continuation**. Kotlin coroutine và goroutine cũng hoạt động tương tự.)
+- Nhờ vậy bạn viết **code bình thường, từng dòng, dễ đọc**, mà vẫn phục vụ được rất nhiều request.
 
 🧪 **Cách dùng:**
 
@@ -231,20 +231,20 @@ try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
 // Spring Boot 3.2+: spring.threads.virtual.enabled=true
 ```
 
-**Vì sao connection pool "nổ" khi mới dùng virtual thread?**
+**Vì sao connection pool "nổ" khi mới chuyển sang virtual thread?**
 
-- Trước đây, Tomcat có ~**200 thread**: con số này vô tình là **van điều tiết ngầm (backpressure ẩn)** đứng trước DB pool (VD chỉ **20 connection**) — tối đa 200 request cùng tranh 20 connection.
-- Virtual thread **bỏ giới hạn 200** → hàng chục nghìn request cùng lúc ùa tới connection pool → xếp hàng, **timeout, lỗi dây chuyền**.
-- ⚠️ Đây **không phải bug** của virtual thread, mà là **bottleneck dịch chuyển xuống tầng dưới** (DB pool).
+- Trước đây Tomcat có ~**200 thread**. Con số này là một **giới hạn ngầm**. Tối đa 200 request tranh nhau, ví dụ, **20 kết nối DB**.
+- Virtual thread **bỏ mất giới hạn 200** đó. Giờ hàng chục nghìn request cùng lao vào pool. Chúng xếp hàng, rồi **timeout**, và lỗi lan sang chỗ khác.
+- ⚠️ Đây **không phải bug** của virtual thread. **Chỗ hẹp chỉ chuyển xuống dưới**, tới DB pool.
 
-**Thread pinning — câu trả lời phụ thuộc phiên bản JDK:**
+**Bị ghim (pinning: virtual thread kẹt lại trên carrier) tuỳ vào phiên bản JDK:**
 
-- **JDK 21–23:** virtual thread đang trong khối `synchronized` mà bị **block** → bị **ghim** vào carrier, carrier không chạy được thread khác → mất lợi ích. Cách tránh: dùng `ReentrantLock` ở đoạn có block I/O, và nâng driver/thư viện lên bản đã sửa.
-- **JDK 24 trở lên (gồm Java 25 LTS):** JEP 491 cho phép virtual thread **nhả carrier ngay cả trong `synchronized`**. Không cần đổi sang `ReentrantLock` vì lý do này nữa.
-- Vẫn bị ghim ở mọi bản: block khi đang có **native frame** trên stack (native gọi ngược về Java, đang nạp class hoặc chạy static initializer). Riêng việc **chờ thread khác** khởi tạo class thì từ JDK 26 phần lớn không còn ghim.
-- Phát hiện bằng sự kiện JFR `jdk.VirtualThreadPinned`.
+- **JDK 21–23:** virtual thread **đứng chờ** trong `synchronized` thì **bị kẹt** trên carrier, và không ai khác dùng được carrier đó. Để tránh, dùng `ReentrantLock` quanh chỗ có I/O, và cập nhật driver, thư viện.
+- **JDK 24 trở đi (kể cả Java 25 LTS):** nhờ JEP 491, virtual thread **rời được carrier ngay cả trong `synchronized`**. Không cần đổi sang `ReentrantLock` vì lý do này nữa.
+- Bản nào cũng vẫn bị kẹt khi có **code native** trên stack: code native gọi ngược vào Java, nạp class, hoặc chạy static initializer. Từ JDK 26, chỉ **chờ thread khác** khởi tạo class thì hầu như không bị ghim nữa.
+- JFR chỉ ra cho bạn: tìm sự kiện `jdk.VirtualThreadPinned`.
 
-✅ **Bài học:** tự thêm giới hạn concurrency ở downstream:
+✅ **Bài học:** tự đặt giới hạn trước chỗ yếu phía sau:
 
 ```java
 Semaphore dbPermits = new Semaphore(20);   // tối đa 20 cùng truy cập DB
@@ -252,7 +252,7 @@ dbPermits.acquire();
 try { repo.query(); } finally { dbPermits.release(); }
 ```
 
-🎤 **Câu trả lời mẫu:** "Virtual thread giúp mở rộng concurrency mà không cần reactive, nhưng bỏ luôn van điều tiết ngầm của thread pool, nên em phải chủ động giới hạn ở downstream bằng Semaphore hoặc rate limiter, và nếu còn ở JDK 21–23 thì để ý pinning với synchronized (từ JDK 24 đã hết)."
+🎤 **Trả lời mẫu:** "Với virtual thread, tôi phục vụ được nhiều request mà vẫn viết code bình thường. Nhưng nó cũng bỏ mất giới hạn ngầm mà thread pool từng cho ta. Vì vậy tôi tự giới hạn lời gọi database bằng Semaphore hoặc rate limiter. Trên JDK 21–23 tôi còn để ý chuyện bị ghim trong synchronized. Từ JDK 24 thì đã hết."
 
 ### 4.7 📊 Sơ đồ Stream pipeline (lazy — chưa có terminal thì chưa chạy)
 
@@ -265,8 +265,8 @@ try { repo.query(); } finally { dbPermits.release(); }
    Từng phần tử đi qua cả chuỗi (trừ sorted phải gom hết rồi mới sort)
 ```
 
-- **Stateless** (`filter`, `map`): xử lý từng phần tử độc lập. **Stateful** (`sorted`, `distinct`): phải giữ dữ liệu → tốn bộ nhớ, không "stream" thật sự.
-- **Short-circuit** (`findFirst`, `limit`, `anyMatch`): dừng sớm khi đủ.
+- Bước **stateless** (`filter`, `map`) chỉ nhìn từng phần tử. Bước **stateful** (`sorted`, `distinct`) phải giữ nhiều phần tử, nên tốn bộ nhớ.
+- Bước **short-circuit** (`findFirst`, `limit`, `anyMatch`) dừng ngay khi đã đủ.
 
 🧪 **`groupingBy`** (hay gặp):
 
@@ -285,7 +285,7 @@ Map<String, Long> count = orders.stream().collect(Collectors.groupingBy(Order::g
  Thời gian: max(getUser, getOrders)  thay vì  getUser + getOrders
 ```
 
-- `thenApply` = biến đổi (như `map`); `thenCompose` = nối thêm một tác vụ async (như `flatMap`) — dùng `thenCompose` khi bước kế tiếp **trả về CompletableFuture** để tránh bị lồng `CF<CF<T>>`.
+- `thenApply` biến đổi kết quả (giống `map`). `thenCompose` chạy tiếp một việc bất đồng bộ (giống `flatMap`). Dùng `thenCompose` khi bước sau **trả về CompletableFuture**. Nếu không, bạn nhận future lồng trong future: `CF<CF<T>>`.
 
 ### 4.9 📊 Sơ đồ work-stealing của ForkJoinPool
 
@@ -360,8 +360,8 @@ String json = """
 
 | Tính năng | Ý nghĩa |
 | --- | --- |
-| **Scoped Values** (JEP 506) | Chia sẻ dữ liệu bất biến xuống các lời gọi bên trong, thay `ThreadLocal` khi có rất nhiều virtual thread |
-| **Flexible constructor bodies** (JEP 513) | Được kiểm tra tham số **trước** `super(...)` |
+| **Scoped Values** (JEP 506) | Đưa dữ liệu không đổi cho mọi hàm bạn gọi bên dưới. Tốt hơn `ThreadLocal` khi có rất nhiều virtual thread |
+| **Flexible constructor bodies** (JEP 513) | Được kiểm tra tham số **trước khi** gọi `super(...)` |
 | **Module import** (JEP 511) | `import module java.base;` |
 | **Compact source files** (JEP 512) | `void main() { IO.println("Xin chào"); }` là chương trình hợp lệ |
 
@@ -371,6 +371,6 @@ static final ScopedValue<String> USER = ScopedValue.newInstance();
 ScopedValue.where(USER, "an").run(() -> handle());   // trong handle(): USER.get() → "an"
 ```
 
-**`Stream.toList()`** (Java 16) ngắn hơn `collect(Collectors.toList())` nhưng trả về list **không sửa được**.
+**`Stream.toList()`** (Java 16) ngắn hơn `collect(Collectors.toList())`, nhưng danh sách trả về **không sửa được**.
 
-**Đừng so sánh bằng phép trừ.** `(a, b) -> a.getAge() - b.getAge()` có thể tràn số với giá trị lớn hoặc âm. Dùng `Comparator.comparingInt(User::getAge)`.
+**Đừng so sánh bằng phép trừ.** `(a, b) -> a.getAge() - b.getAge()` cho sai dấu khi số rất lớn hoặc âm (tràn số). Dùng `Comparator.comparingInt(User::getAge)`.

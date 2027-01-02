@@ -1,19 +1,19 @@
 ---
 number: 44
 title: "Coding patterns 1: arrays, strings, intervals"
-core: "Most array problems are one of six patterns. Recognise the pattern first, then the code is short."
+core: "Most array problems are one of six patterns. First see which pattern it is. Then the code is short."
 ideas:
 - "Sorted input suggests **binary search** or **two pointers**."
-- "\"Longest / shortest contiguous part\" suggests a **sliding window**, or prefix sums when there are negatives (25.1)."
+- "\"The longest or shortest part (numbers next to each other)\"? A **sliding window**. With negative numbers: prefix sums (25.1)."
 - "\"Top K\" suggests a **heap** of size K."
 - "The size of the input tells you which Big-O is fast enough."
 quiz:
 - q: "When does a sliding window work, and when do you need prefix sums?"
-  a: "A window works when making it longer only ever moves the condition in one direction, for example sums of positive numbers. With negative numbers that is no longer true, so use prefix sums and a `HashMap`."
+  a: "A window works when making it longer always pushes the sum the same way, for example with positive numbers. With negative numbers that is not true. Then use prefix sums and a `HashMap`."
 - q: "How do you find the first position with a value ≥ x in a sorted array?"
   a: "Binary search on the half-open range `[lo, hi)`: if `a[mid] < x` then `lo = mid + 1`, otherwise `hi = mid`. At the end `lo` is the answer, or `n` if there is none."
 - q: "Why does finding the top K use a min-heap, not a max-heap?"
-  a: "The min-heap keeps the best K seen so far with the weakest on top, so a better value replaces it in O(log K). Total O(n log K) with only K items in memory."
+  a: "The heap holds the best K so far, and the weakest of them is on top. A better value simply replaces it, in O(log K). Total: O(n log K), with only K items in memory."
 - q: "Why is `(lo + hi) / 2` a bug?"
   a: "`lo + hi` can overflow `int` for very large ranges. Use `lo + (hi - lo) / 2`."
 sources:
@@ -67,7 +67,7 @@ static int[] pairWithSum(int[] a, int target) {
 }
 ```
 
-**Why it is correct:** if the sum is too small, `a[l]` is too small even with the largest partner left, so we can drop it. O(n) time, O(1) memory. If the array is not sorted, use a `HashMap` in O(n), or sort first.
+**Why it is right:** the sum is too small? Then `a[l]` is too small even with the biggest number that is left, so we can forget it. O(n) time, O(1) memory. If the array is not sorted, use a `HashMap` in O(n), or sort first.
 
 ### 44.3 Sliding window
 

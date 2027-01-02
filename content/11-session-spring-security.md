@@ -1,21 +1,21 @@
 ---
 number: 11
 title: Session & Spring Security
-core: Authentication hỏi "bạn là ai", authorization hỏi "bạn được làm gì"; Spring Security trả lời cả hai bằng một chuỗi filter trước controller.
+core: "Spring Security hỏi hai câu trước khi controller chạy. Bạn là ai? (authentication) Và bạn được làm gì? (authorization)"
 ideas:
-- '**Session** giữ trạng thái ở server nên thu hồi được ngay; **JWT** tự chứa thông tin nên dễ scale nhưng khó thu hồi.'
-- Cookie phiên cần `HttpOnly`, `Secure`, `SameSite`, và đổi session ID sau khi đăng nhập.
-- '**CSRF** chỉ là vấn đề khi trình duyệt **tự gửi** thông tin xác thực (cookie). **CORS** không bảo vệ server.'
-- 'Kiểm tra quyền ở **cả URL lẫn từng object**: user A không được xem đơn của user B.'
+- "Với **session**, server nhớ bạn là ai, nên đuổi bạn ra được ngay. **JWT** tự mang thông tin theo. Server nào cũng đọc được, nhưng khó huỷ."
+- "Cookie session cần `HttpOnly`, `Secure` và `SameSite`. Và sau khi đăng nhập, session phải đổi ID mới."
+- "**CSRF** chỉ nguy hiểm khi trình duyệt **tự gửi thông tin đăng nhập**, như với cookie. **CORS** không bảo vệ server của bạn."
+- "Kiểm tra **cả URL lẫn từng đối tượng**. User A được mở /orders, nhưng không được xem đơn của user B."
 quiz:
 - q: 401 và 403 khác nhau thế nào?
-  a: 401 là chưa xác thực được bạn là ai. 403 là biết bạn là ai nhưng bạn không có quyền.
+  a: "401: không biết bạn là ai. 403: biết bạn rồi, nhưng bạn không được phép."
 - q: JWT bị lộ thì thu hồi thế nào?
-  a: Cho access token sống ngắn, thu hồi refresh token; cần ngay thì giữ danh sách chặn theo jti hoặc dùng opaque token.
+  a: "Cho access token sống vài phút thôi, và huỷ refresh token. Phải chặn ngay lập tức? Giữ một danh sách token bị chặn (theo jti), hoặc dùng opaque token."
 - q: Khi nào được tắt CSRF?
-  a: Khi API không dựa vào cookie để xác thực, ví dụ token nằm trong header Authorization.
+  a: "Khi thông tin đăng nhập không nằm trong cookie. Ví dụ token nằm trong header Authorization."
 - q: Session fixation là gì?
-  a: Kẻ tấn công gài sẵn session ID trước khi nạn nhân đăng nhập. Chống bằng cách đổi ID khi đăng nhập; Spring Security làm sẵn.
+  a: "Kẻ xấu đưa cho bạn một session ID mà hắn đã biết, rồi bạn đăng nhập bằng ID đó. Vì vậy phải đổi ID lúc đăng nhập. Spring Security tự làm việc này."
 sources:
 - title: 'Spring Security: Architecture'
   url: https://docs.spring.io/spring-security/reference/servlet/architecture.html
@@ -27,9 +27,9 @@ sources:
 
 ### 11.1 Session
 
-- **`JSESSIONID`** do servlet container (Tomcat) tự tạo, gửi qua header `Set-Cookie` khi code gọi `request.getSession()` **lần đầu**. Browser tự gửi lại ở các request sau; server tra `HttpSession` theo ID đó.
-- Nơi lưu session: **bộ nhớ** server, hoặc **Redis** nếu dùng **Spring Session**. ⚠️ **Nhiều instance cần session tập trung** (nếu không, request sau rơi vào instance khác sẽ không thấy session).
-- ⚠️ **Có session ≠ đã login.** Sau khi xác thực phải **lưu thông tin đăng nhập** vào session. Với form login có sẵn, Spring Security tự lưu `SecurityContext` vào session. ⚠️ Từ **Spring Security 6**, nếu bạn **tự viết endpoint login** thì phải tự gọi `securityContextRepository.saveContext(...)`; chỉ set `SecurityContextHolder` thì request sau sẽ mất đăng nhập. Đọc bằng:
+- Tomcat tạo **`JSESSIONID`** ở **lần đầu** code gọi `request.getSession()`, và gửi cho trình duyệt trong header `Set-Cookie`. Trình duyệt gửi lại nó trong mỗi request. Server dùng nó để tìm `HttpSession` của bạn.
+- Session nằm trong **bộ nhớ** của server, hoặc trong **Redis** với **Spring Session**. ⚠️ **Có nhiều server thì chúng phải dùng chung session.** Không thì request sau có thể tới một server không biết bạn.
+- ⚠️ **Có session chưa phải là đã đăng nhập.** Thông tin đăng nhập **phải được lưu** vào session. Với form đăng nhập có sẵn, Spring Security tự lưu `SecurityContext`. ⚠️ Nhưng từ **Spring Security 6**, nếu bạn **tự viết endpoint đăng nhập**, bạn phải tự gọi `securityContextRepository.saveContext(...)`. Chỉ đặt `SecurityContextHolder` thì request sau không còn đăng nhập nữa. Đọc ra như sau:
 
 ```java
 Authentication auth = SecurityContextHolder.getContext().getAuthentication();   // dựa trên ThreadLocal
@@ -37,7 +37,7 @@ Authentication auth = SecurityContextHolder.getContext().getAuthentication();   
 
 ### 11.2 Spring Security
 
-**Filter chain** (`FilterChainProxy`) — mỗi request đi qua chuỗi filter:
+**Chuỗi filter** (`FilterChainProxy`): request nào cũng đi qua một dãy filter, từng cái một:
 
 ```
 SecurityContextHolderFilter       (Spring Security 5: SecurityContextPersistenceFilter)
@@ -49,11 +49,11 @@ SecurityContextHolderFilter       (Spring Security 5: SecurityContextPersistence
 
 - **Authentication** = **bạn là ai** (xác thực). **Authorization** = **được làm gì** (phân quyền).
 
-**Các annotation phân quyền:**
+**Annotation kiểm tra quyền:**
 
 - `@Secured("ROLE_X")` — cũ, chỉ role.
 - `@RolesAllowed("X")` — chuẩn JSR-250.
-- `@PreAuthorize` / `@PostAuthorize` — dùng **SpEL**, mạnh nhất; `@PostAuthorize` dựa trên **kết quả trả về**.
+- `@PreAuthorize` / `@PostAuthorize`: làm được nhiều nhất, vì bạn viết được điều kiện (**SpEL**). `@PostAuthorize` nhìn vào **kết quả** của hàm.
 
 ```java
 @PreAuthorize("hasAuthority('ACCOUNT:VIEW')")
@@ -62,15 +62,15 @@ Account get(Long id);
 Account find(Long id);
 ```
 
-**Prefix `ROLE_`:** `hasRole('ADMIN')` ≡ `hasAuthority('ROLE_ADMIN')` (tự thêm prefix). `hasAuthority('X')` khớp **chính xác**.
-✅ Chọn **1 convention**: `hasAuthority` cho permission chi tiết (`ACCOUNT:VIEW`), `hasRole` cho vai trò chung.
+**Tiền tố `ROLE_`:** `hasRole('ADMIN')` giống hệt `hasAuthority('ROLE_ADMIN')`. Spring tự thêm `ROLE_`. Còn `hasAuthority('X')` thì tìm **đúng** chữ X.
+✅ Chọn **một cách** rồi giữ nguyên. `hasAuthority` cho quyền nhỏ (`ACCOUNT:VIEW`), `hasRole` cho vai trò lớn.
 
-**Nguồn authorities:** `UserDetailsService.loadUserByUsername()` trả `UserDetails` + `GrantedAuthority`.
+**Quyền lấy từ đâu?** `UserDetailsService.loadUserByUsername()` trả về `UserDetails` kèm danh sách `GrantedAuthority`.
 
-- Với **Keycloak / OAuth2 Resource Server:** validate JWT bằng **JWKS** (bộ khoá công khai); **`JwtAuthenticationConverter`** map claim trong token → authority (thay cho `UserDetailsService`).
+- Với **Keycloak (OAuth2 Resource Server)**, Spring kiểm tra JWT bằng public key của Keycloak (**JWKS**). Rồi **`JwtAuthenticationConverter`** đổi dữ liệu trong token thành quyền. Không cần `UserDetailsService`.
 
-**CSRF:** bảo vệ khỏi request giả mạo **dựa trên cookie tự động gửi** của browser. API dùng **JWT trong header** thường **tắt CSRF** vì header không tự gửi như cookie. ⚠️ Nếu cất JWT trong **cookie** thì vẫn phải bật CSRF.
-**CORS:** nới lỏng same-origin policy, cho biết **origin nào** được JavaScript trên browser đọc response. Do **browser** thực thi, nên không phải lớp bảo mật của server (Postman/curl bỏ qua nó).
+**CSRF:** một trang web khác khiến trình duyệt của bạn gửi request, và **trình duyệt tự đính kèm cookie**. Nếu **JWT nằm trong header**, trình duyệt không tự thêm, nên các API này thường **tắt CSRF**. ⚠️ Nếu JWT nằm trong **cookie**, phải giữ bảo vệ CSRF.
+**CORS** nói cho trình duyệt biết **trang web nào** được dùng JavaScript đọc câu trả lời của bạn. Chỉ **trình duyệt** mới tuân theo. Postman và curl không quan tâm, nên nó không bảo vệ server.
 
 ### 11.3 📊 Sơ đồ Spring Security filter chain
 
@@ -121,7 +121,7 @@ Server tra session ─▶ biết bạn là ai              API tự VERIFY chữ
 
 ### 11.6 Cập nhật và mở rộng
 
-**Cấu hình chuẩn hiện nay** (Spring Security 6 trở lên):
+**Cách cấu hình ngày nay** (Spring Security 6 trở đi):
 
 ```java
 @Configuration
@@ -143,4 +143,4 @@ class SecurityConfig {
 
 `WebSecurityConfigurerAdapter` đã bị gỡ từ Spring Security 6.
 
-**JWT phải kiểm tra đủ bốn thứ:** chữ ký, `exp`, `iss`, và `aud`. Spring tự kiểm tra `iss` khi đặt `issuer-uri`; `aud` phải tự cấu hình qua `spring.security.oauth2.resourceserver.jwt.audiences`.
+**Kiểm tra bốn thứ trong JWT:** chữ ký, hạn dùng (`exp`), ai phát hành (`iss`), và phát cho ai (`aud`). Spring tự kiểm tra `iss` khi có `issuer-uri`. Còn `aud` thì bạn phải đặt `spring.security.oauth2.resourceserver.jwt.audiences`.

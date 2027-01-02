@@ -1,7 +1,7 @@
 ---
 number: 39
 title: "Study plans: two weeks or six"
-core: "Two weeks is enough to review what you already know. Six weeks is enough to learn it."
+core: "Two weeks are enough if you know most of it already. If it is new for you, take six weeks."
 ideas: []
 quiz: []
 sources: []
@@ -17,7 +17,7 @@ sources: []
 | 7–8 | Kafka, Redis, Microservices/Saga/Resilience |
 | 9–11 | System design: the framework (16) → Flight (17) → two others; practise aloud with a 45-minute timer |
 | 12 | Coding: chapters 24–26, then the table in 44.8 |
-| 13 | Your eight stories (53.2), the ⚠️ traps, the flashcards you got wrong |
+| 13 | Your eight stories (53.2), all the ⚠️ places, the cards you got wrong |
 | 14 | A full mock interview, then rest |
 
 Do two coding problems every day, from the first day (45.9).
@@ -33,11 +33,11 @@ Do two coding problems every day, from the first day (45.9).
 | 5 | 16, 17, 21, 22, 30, 46 | Step 7 |
 | 6 | 28, 32–35, 49, 50, 53 | Step 8, and write the README |
 
-Coding follows the plan in 45.9. Chapters 18–20, 31, 36, 47, 48, 51 and 52 are for when you have time, or when the job description names them.
+For coding, follow the plan in 45.9. Read chapters 18–20, 31, 36, 47, 48, 51 and 52 when you have time, or when the job asks for them.
 
 ### 39.3 How to study so that it stays
 
-- Close the page and **explain it out loud** before you read the answer. Recognising is not knowing.
+- Close the page and **explain it aloud** before you look at the answer. "I have seen this" is not the same as "I know this".
 - Use the flashcards for 10 minutes a day. Ten short days are better than one long one.
 - For every ⚠️, ask: have I seen this in my own code?
 - If you have one day only: 7.1, 9.1, 9.13, 10.2, 10.3, 12.2, 13.6, 14.5, 15.4c, 16.2, 53.1.

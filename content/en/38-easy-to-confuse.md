@@ -1,20 +1,20 @@
 ---
 number: 38
 title: "Points that are easy to confuse"
-core: "Places where the original text was unclear or easy to misread."
+core: "Places in this book that are easy to misunderstand."
 ideas: []
 quiz: []
 sources: []
 ---
 
-The points that are **easy to misunderstand** are recorded here (rather than quietly picking one side and hiding the other):
+These points look as if they say two different things. Here is why both are right:
 
-1. **Optimistic or Pessimistic for Flight?**
-   - Section 10.3 suggests Flight → Optimistic (hundreds of seats per flight, rare conflicts); section 17.7 uses Optimistic **per specific seat**.
-   - Section 17.12 (multi-leg, counting stock by tier) chooses **Pessimistic**, because Optimistic would retry the whole transaction.
-   - → No contradiction, just a different **level of detail**: specific seats → Optimistic; multi-leg counters → Pessimistic/a conditional UPDATE. In an interview, **say which level you are at**.
-2. **The title of 15.4b** in the original ("Distributed lock & at the boundary") did not match its content (Orchestration vs Choreography) → renamed.
-3. **Section 22 (Rate Limiter)** had no API or estimates in the original → added at the end of section 22.
-4. **Sections 18 (Hotel) & 19 (Parking)** say "like Flight" in many places: read Flight (17) first.
-5. **Partition vs Sharding** appears in both 12.3 and 20.3 (the same idea); both are kept because the context differs.
-6. **How stable are KRaft / ZGC:** KRaft has been production-ready since Kafka 3.3 and is the **only** mode since 4.0; ZGC has been production-ready since Java 15, with only the generational version left since Java 24. In an interview, mention the version.
+1. **Flight: optimistic or pessimistic?**
+   - Section 10.3 says optimistic, because a flight has hundreds of seats and people rarely want the same one. Section 17.7 uses it **for each single seat**.
+   - Section 17.12 counts seats by class over several flights and says **pessimistic**, because optimistic would have to do everything again.
+   - → Both are right. One seat: optimistic. A counter over several flights: pessimistic, or an UPDATE with a condition. In the interview, **say which of the two you mean**.
+2. **Section 15.4b** had the wrong title in the first version ("Distributed lock & at the boundary"). It is about Orchestration and Choreography, so it has a new title.
+3. **Section 22 (Rate limiter)** had no API and no numbers in the first version. They are now at the end of section 22.
+4. **Hotel (18) and Parking (19)** often say "like Flight". So read Flight (17) first.
+5. **Partition and sharding** are in 12.3 and again in 20.3. It is the same idea in two different stories.
+6. **Always say the version.** KRaft is ready for production since Kafka 3.3 and is the **only** way since 4.0. ZGC is ready since Java 15, and since Java 24 only the generational one is left.

@@ -1,21 +1,21 @@
 ---
 number: 30
 title: "Foundations of distributed systems"
-core: "When the network breaks, a distributed system must choose between answering now and answering correctly. Every pattern here is a way of living with that choice."
+core: "When the network breaks, you must choose: answer now, or answer right. This whole chapter is about living with that choice."
 ideas:
-- "**CAP** only speaks about the moment the network breaks; **PACELC** adds that in normal times you still choose between latency and consistency."
-- "**Consensus** (Raft) needs a **majority**: 3 nodes survive losing 1, 5 nodes survive losing 2."
-- "**Consistent hashing** means that adding or removing a node only moves about `1/N` of the data."
-- "The clocks of different machines **do not agree**. Do not use system time to decide the order of events."
+- "**CAP** is only about the moment when the network is broken. **PACELC** adds: on a normal day you also choose, between fast and always right."
+- "In **Raft** the machines vote, and the **majority** decides. 3 nodes can lose 1. 5 nodes can lose 2."
+- "With **consistent hashing**, a new node moves only about `1/N` of the data."
+- "The clocks of two machines are **never the same**. Do not use the time to decide what happened first."
 quiz:
 - q: "A 5-node Raft cluster loses 2 nodes. Can it still write?"
-  a: "Yes. 3 out of 5 is a majority. Lose a third node and writes stop."
+  a: "Yes. 3 of 5 is still a majority. If one more dies, nobody can write."
 - q: "What does R + W > N mean?"
-  a: "The read set and the write set are sure to share at least one node, so a read reaches the latest write."
+  a: "The nodes you read from and the nodes you write to share at least one node. So a read always meets the newest write."
 - q: "What does PACELC add to CAP?"
-  a: "When there is no partition (Else), the system still has to choose between Latency and Consistency."
+  a: "Even when the network works (Else), you choose: Latency (fast) or Consistency (always right)."
 - q: "Does eventual consistency mean \"it may be wrong\"?"
-  a: "It means the replicas will agree once writes stop. Until they do, a reader may see an older version."
+  a: "It means: when nobody writes any more, all copies will soon be the same. Until then, you may read an older value."
 sources:
 - title: Raft
   url: https://raft.github.io/
@@ -25,7 +25,7 @@ sources:
   url: https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html
 ---
 
-### 30.1 Why are distributed systems hard?
+### 30.1 Why is it hard when there are many machines?
 
 ```
  One machine:  call a function ───────────────────────────▶ certain to get a result or an exception
@@ -33,10 +33,10 @@ sources:
                                                                ③ the server is slow (dead or slow? unknown)        ④ the machines' clocks disagree
 ```
 
-- **The 8 classic fallacies:** the network is reliable; latency = 0; bandwidth is infinite; the network is secure; topology never changes; there is only 1 admin; transport cost = 0; the network is homogeneous.
-- The design consequence: always have a **timeout** and **idempotent retries**, and accept **eventual consistency**.
+- **8 things people wrongly believe:** the network never fails. It needs no time. It can carry any amount. It is safe. It never changes. One person looks after it. Sending costs nothing. All parts are the same.
+- So always use a **timeout**, make it safe to **try again**, and accept that data is sometimes **a little late**.
 
-🧪 **The Two Generals problem:** sending orders over a channel that can lose messages → it is **impossible** to be 100% sure both received them. That is why we use **idempotency + ack + retry** rather than hoping for an absolute "exactly once".
+🧪 **Two generals:** two armies want to attack together. They send messengers, but a messenger can be caught. Can they ever be 100% sure that both know the time? **No.** The network is the same. So we do not hope for "exactly once". We **answer "got it", send again, and make it safe to do twice**.
 
 ### 30.2 📊 CAP theorem
 
@@ -54,22 +54,22 @@ sources:
                              AP  (network broken: still answers, data may be old)
 ```
 
-- When the **network breaks (P is unavoidable in practice)**, you **choose**: keep **C** (reject some requests → lose A) or keep **A** (return possibly old data → lose C).
-- **CP:** ZooKeeper, etcd, HBase, Kafka (refuses writes when `min.insync.replicas` is not met). **AP:** Cassandra, DynamoDB (by default), DNS.
-- **PACELC:** *if there is a Partition, choose A or C; **Else** (normal times) choose **Latency** or **Consistency***. In other words, even with a healthy network, stronger synchronisation → **slower**.
+- The network **will break one day (P)**. Then you **choose**. Keep **C** (always right): you must refuse some requests. Or keep **A** (always answer): the answer may be old.
+- **CP (right first):** ZooKeeper, etcd, HBase, Kafka (it refuses a write when `min.insync.replicas` is not reached). **AP (answer first):** Cassandra, DynamoDB (by default), DNS.
+- **PACELC:** *if there is a Partition, choose A or C. **Else**, choose **Latency** or **Consistency**.* In simple words: also on a good day, "always right" is **slower**.
 
-🧪 **Applied to Booking:** holding a seat needs **C** (never sell twice) → when Redis/the DB is uncertain, **reject or fall back slowly** rather than "let them book anyway". **Search**, by contrast, accepts **A** (ES a few seconds out of date is fine).
+🧪 **In the booking problem:** holding a seat needs **C**. When Redis or the DB is not sure, say **no**, or take the slow way. Never "just let them book". **Search** can take **A**: if it is a few seconds old, nobody is hurt.
 
-### 30.3 Consistency models
+### 30.3 How fresh is what I read?
 
 | Level | Meaning | Example |
 | --- | --- | --- |
-| **Strong / Linearizable** | Every read sees the latest write, as if there were 1 copy | Ledger, seat holds |
-| **Read-your-writes** | You always see what **you just wrote** | Reading from the Writer after writing |
-| **Monotonic reads** | Time never "goes backwards" (after v2 you never see v1 again) | Sticky sessions to 1 replica |
-| **Eventual** | It will become consistent, with no promised time | Search index, cache, replicas |
+| **Strong / Linearizable** | You always read the newest value, as if there were only 1 copy | Money, holding a seat |
+| **Read-your-writes** | You always see **your own** last change | After you write, read from the Writer |
+| **Monotonic reads** | You never go back in time (after v2 you do not see v1 again) | Always read from the same replica |
+| **Eventual** | Some time all copies are the same, but nobody promises when | Search, cache, replicas |
 
-### 30.4 📊 Consistent Hashing (splitting data with little reshuffling)
+### 30.4 📊 Consistent hashing: add a node and move only a little data
 
 ```
  Hash ring (0 .. 2^32−1, joined into a circle):
@@ -87,9 +87,9 @@ sources:
  Virtual nodes: each physical node appears at many points on the ring ⇒ the load is spread more evenly.
 ```
 
-**Used in:** Cassandra, DynamoDB, memcached clients, load balancers (hash by key), cache sharding.
+**Who uses it:** Cassandra, DynamoDB, memcached clients, load balancers, caches on several machines.
 
-### 30.5 📊 Raft (consensus): electing a Leader
+### 30.5 📊 Raft: how the machines choose a leader
 
 ```
  At first: everyone is a FOLLOWER, and each node has a random "election timer".
@@ -100,10 +100,10 @@ sources:
   Leader dies ────────▶ Followers receive no more heartbeats ─▶ time out ──────▶ elect again.
 ```
 
-- You need a **majority (quorum)**: 3 nodes survive losing 1; 5 nodes survive losing 2. That is why clusters usually have an **odd** number of nodes (3, 5).
-- **Used in:** etcd (K8s), KRaft (Kafka), Consul. Paxos is a harder-to-understand "relative".
+- You need a **majority (a quorum)**: 3 nodes can lose 1, and 5 nodes can lose 2. That is why people take an **odd** number (3, 5).
+- **Who uses it:** etcd (Kubernetes), KRaft (Kafka), Consul. Paxos does the same job but is harder to understand.
 
-### 30.6 📊 Generating distributed IDs: Snowflake
+### 30.6 📊 Ids from many machines: Snowflake
 
 ```
  64 bit:                   | 1 bit | 41 bit timestamp (ms) | 10 bit machine id | 12 bit sequence |
@@ -114,13 +114,13 @@ sources:
 
 | Way to create IDs | Pros | Cons |
 | --- | --- | --- |
-| DB auto-increment | Simple | Clashes across shards, reveals your growth rate |
-| **UUID v4** | No coordination | 128 bits, random ⇒ fragmented index, not sortable by time |
-| **UUID v7 / ULID** | Has a time part ⇒ sortable. UUID v7 is a standard (RFC 9562, 2024), and PostgreSQL 18 has `uuidv7()` built in | Reveals the creation time |
-| **Snowflake** | Increasing, self-generated, compact (64 bits) | Depends on the clock, needs machine ids assigned |
-| Range allocation | (see section 20.3) | Needs a service that hands out ranges |
+| The DB counts up | Simple | Two shards give the same number. Others can see how fast you grow |
+| **UUID v4** | Every machine can make one alone | 128 bits and random, so the index is a mess. You cannot sort by time |
+| **UUID v7 / ULID** | Starts with the time, so you can sort it. UUID v7 is a standard (RFC 9562, 2024), and PostgreSQL 18 has `uuidv7()` | Everybody can see when it was made |
+| **Snowflake** | Goes up, short (64 bits), every machine makes its own | Needs a good clock, and a number for each machine |
+| Blocks of numbers | (see section 20.3) | You need a service that hands out the blocks |
 
-### 30.7 📊 Bloom Filters (checking "maybe present / definitely absent")
+### 30.7 📊 Bloom filter: "surely not there" or "maybe there"
 
 ```
  A bit array (m bits, all 0 at first) + k hash functions
@@ -134,24 +134,24 @@ sources:
  contains("hello")→ h→(3,…): bit 3 = 0 ⇒ "DEFINITELY absent"          (never a false negative)
 ```
 
-- Very little RAM, very fast. **Cannot delete** (except in counting variants). Used to: stop **cache penetration** (ids that do not exist), check whether a URL has been crawled, check whether a username is taken.
+- Needs very little RAM and is very fast. You **cannot delete** from it (only from a counting version). Use it for: ids that do not exist (**cache penetration**), pages you have already visited, user names that are taken.
 
-### 30.8 Terms you will meet
+### 30.8 Words you will meet
 
 | Term | In short |
 | --- | --- |
-| **Quorum** | The majority of nodes that must agree (N/2 + 1) |
-| **Leader–Follower** | 1 node writes, the others copy |
-| **Gossip protocol** | Nodes "gossip" their state to a few random nodes → it spreads through the cluster (Cassandra) |
-| **Split-brain** | A network break leaves 2 groups each believing it is the Leader → corrupted data; a quorum prevents it |
-| **Heartbeat** | A regular "I am alive" signal |
-| **Idempotent** | Doing it many times = doing it once |
-| **Backpressure** | An overloaded receiver → tells the sender to slow down |
+| **Quorum** | So many nodes must say yes: the majority (N/2 + 1) |
+| **Leader–Follower** | 1 node writes, the others copy it |
+| **Gossip protocol** | Each node tells the news to a few others, and soon everybody knows it (Cassandra) |
+| **Split-brain** | The network breaks, and 2 groups both think "I am the leader". The data gets broken. A quorum stops this |
+| **Heartbeat** | "I am alive", sent again and again |
+| **Idempotent** | Do it once or ten times: the same result |
+| **Backpressure** | "Slow down, I have too much work" |
 
 ### 30.9 Updates and further notes
 
-**CA is not a real option.** The network can always break, so a distributed system only chooses CP or AP **while the network is broken**. A single-node database is not "CA"; it simply is not distributed.
+**You cannot choose "CA".** The network can always break. So you choose CP or AP **for the time when it is broken**. One single database is not "CA". It is just not distributed.
 
-**Odd numbers of nodes.** 4 nodes need a majority of 3 and still survive losing only 1, just like 3 nodes. The extra even node costs money without adding resilience.
+**Why an odd number?** 4 nodes need 3 votes, so they can lose only 1. That is the same as with 3 nodes. The fourth one costs money and helps nothing.
 
-**UUID v7 or v4 as a primary key?** v7 increases with time, so rows go to the end of the index with little fragmentation. v4 is random, so they scatter across the index. In exchange, v7 reveals its creation time, so do not use it as a secret code.
+**UUID v7 or v4 as a primary key?** v7 grows with the time, so new rows go to the end of the index. v4 is random, so they go everywhere, and that is slow. But v7 shows when it was made. Do not use it as a secret code.

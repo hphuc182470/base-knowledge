@@ -1,7 +1,7 @@
 @sketch Five question shapes cover most SQL interviews ~ Năm dạng câu hỏi phủ gần hết phỏng vấn SQL
 cols
 [ 1. Latest in each group ~ 1. Mới nhất mỗi nhóm {y}
-list:ROW_NUMBER() / PARTITION BY customer ~ ROW_NUMBER() / PARTITION BY khách
+ROW_NUMBER() / PARTITION BY customer ~ ROW_NUMBER() / PARTITION BY khách
 cells: An | 3 {g} | 2 | 1
 note keep number 1 ~ giữ số 1
 ]

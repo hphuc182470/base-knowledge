@@ -1,21 +1,21 @@
 ---
 number: 5
 title: Collections
-core: 'Chọn collection là chọn thao tác nào cần nhanh: truy cập theo vị trí, tìm theo key, giữ thứ tự, hay an toàn với nhiều thread.'
+core: "Muốn chọn collection, hãy hỏi: việc gì phải nhanh? Đọc theo vị trí, tìm theo key, giữ thứ tự, hay an toàn khi nhiều thread cùng dùng?"
 ideas:
-- '**HashMap** O(1) trung bình nhờ hash; bucket quá dài thì chuyển thành cây đỏ-đen để tệ nhất là O(log n).'
-- Key phải có `equals` và `hashCode` **nhất quán**, và không đổi giá trị sau khi đưa vào map.
-- '**ConcurrentHashMap** chỉ khoá đúng bucket đang ghi; đọc gần như không khoá. `get` rồi `put` rời nhau vẫn là race, dùng `merge`/`compute`.'
-- Mặc định hãy bắt đầu với `ArrayList`, `HashMap`, `ArrayDeque`; đổi khi có lý do đo được.
+- "**HashMap** tìm key trung bình O(1). Nếu quá nhiều key rơi vào một bucket, bucket đó biến thành cây đỏ đen, nên trường hợp xấu nhất là O(log n)."
+- "Key cần `equals` và `hashCode` **khớp nhau**. Đã bỏ key vào map thì đừng sửa nó nữa."
+- "**ConcurrentHashMap** chỉ khoá đúng bucket đang ghi. Đọc thì gần như không cần khoá. Nhưng `get` rồi `put` là hai bước, thread khác có thể chen vào giữa. Hãy dùng `merge`/`compute`."
+- "Cứ bắt đầu với `ArrayList`, `HashMap` và `ArrayDeque`. Chỉ đổi khi đã đo thấy vấn đề."
 quiz:
 - q: Sửa một field tham gia hashCode sau khi put vào HashMap thì sao?
-  a: Key nằm ở bucket cũ nhưng hash mới trỏ bucket khác, nên get trả null dù object vẫn trong map. Đó là một dạng leak.
+  a: "Key vẫn nằm ở bucket cũ, nhưng hash mới lại chỉ sang bucket khác. Nên get trả về null dù object vẫn còn trong map. Đây cũng là một kiểu leak."
 - q: HashMap chứa 1000 phần tử mà không resize thì khởi tạo thế nào?
-  a: HashMap.newHashMap(1000) từ Java 19, hoặc new HashMap<>(1334). Tham số constructor là capacity, không phải số phần tử.
+  a: "Dùng HashMap.newHashMap(1000) từ Java 19, hoặc new HashMap<>(1334). Con số trong constructor là số bucket, không phải số phần tử."
 - q: Vì sao ConcurrentHashMap không cho null?
-  a: 'get trả null sẽ mơ hồ: không có key, hay có key với giá trị null? Với nhiều thread, không thể gọi containsKey để kiểm tra lại một cách an toàn.'
+  a: "Nếu get trả về null, bạn không biết nghĩa là gì: không có key, hay có key mà value là null? Khi nhiều thread cùng chạy, hỏi thêm containsKey cũng vô ích, vì map có thể đổi ở giữa."
 - q: Khi nào dùng CopyOnWriteArrayList?
-  a: Đọc rất nhiều, ghi rất hiếm, như danh sách listener. Mỗi lần ghi copy cả mảng.
+  a: "Khi đọc rất nhiều mà ghi rất ít, ví dụ danh sách listener. Mỗi lần ghi là chép lại cả mảng."
 sources:
 - title: Javadoc HashMap
   url: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/HashMap.html
@@ -35,27 +35,27 @@ sources:
 
 **Các cài đặt thường gặp:**
 
-**ArrayList** — dựa trên **mảng**.
+**ArrayList** giữ phần tử trong một **mảng**.
 
-- `get(i)` **O(1)** (nhảy thẳng tới vị trí).
-- Insert/remove ở **giữa O(n)** vì phải **dời** các phần tử phía sau.
+- `get(i)` là **O(1)**: nhảy thẳng tới vị trí.
+- Thêm hoặc xoá ở **giữa là O(n)**, vì mọi phần tử phía sau phải **dời chỗ**.
 - Hợp khi **đọc nhiều**.
 
 **LinkedList** — **doubly-linked list** (mỗi node trỏ tới node trước và sau).
 
 - Insert/remove ở **đầu/cuối O(1)**.
-- Ở **giữa vẫn O(n)** vì phải **duyệt** từ đầu tới vị trí đó. `get(i)` cũng O(n).
-- Thực tế hiếm khi cần; **`ArrayDeque`** thường tốt hơn cho queue/stack nhờ *cache locality* (dữ liệu nằm liền nhau trong RAM).
+- Ở **giữa vẫn là O(n)**, vì bạn phải **đi bộ** tới đó trước. `get(i)` cũng là O(n).
+- Hiếm khi cần tới. Làm queue hay stack thì **`ArrayDeque`** thường nhanh hơn: dữ liệu nằm cạnh nhau trong RAM, CPU đọc rất nhanh (*cache locality*).
 
-**HashSet** — bên trong là một **`HashMap`**: key = phần tử, value = `PRESENT` (object giả dùng chung).
+**HashSet** bên trong là một **`HashMap`**. Phần tử của bạn là key. Value luôn là một object giả, `PRESENT`.
 
-- `add(x)` trả `true` nếu `map.put(x, PRESENT)` trả `null` (tức chưa có).
-- Trung bình O(1); worst case O(n); từ Java 8 là **O(log n)** nhờ treeify (xem 5.2).
+- `add(x)` trả về `true` khi `map.put(x, PRESENT)` trả về `null`. Nghĩa là trước đó chưa có.
+- Trung bình O(1). Xấu nhất từng là O(n), từ Java 8 là **O(log n)** vì bucket dài biến thành cây (xem 5.2).
 
-**LinkedHashSet:** giữ **thứ tự chèn** (tốn RAM hơn do thêm danh sách liên kết).
-**TreeSet:** **Red-Black Tree** (dựa trên `TreeMap`), tự **sort**, O(log n).
+**LinkedHashSet** nhớ **thứ tự bạn thêm vào**. Đổi lại tốn thêm chút RAM.
+**TreeSet** luôn **được sắp xếp**. Bên trong là **cây đỏ đen** (một `TreeMap`), nên mọi thao tác là O(log n).
 
-⚠️ `List.contains(x)` **luôn O(n)** (duyệt từng phần tử). Nếu cần check tồn tại thường xuyên → dùng **Set** (O(1)).
+⚠️ `List.contains(x)` **luôn là O(n)**: nó xem từng phần tử một. Nếu hay phải hỏi "có trong đó không?", hãy dùng **Set** (O(1)).
 
 🧪 **Ví dụ thực tế — permission:** user có 2 role đều cấp quyền `ACCOUNT:VIEW`.
 
@@ -74,26 +74,26 @@ Nếu dùng `List` thì `ACCOUNT:VIEW` bị lặp 2 lần và `contains` chậm.
 **Quy trình `put(key, value)` từng bước:**
 
 1. Lấy `hashCode()` của **key**.
-2. **Spread:** `h ^ (h >>> 16)` — trộn các bit **cao** xuống bit **thấp** (vì bước sau chỉ dùng các bit thấp; nếu không trộn thì nhiều key khác nhau dễ rơi vào cùng bucket).
-3. `index = hash & (capacity - 1)` — tương đương `hash % capacity` nhưng nhanh hơn. Điều này đúng vì **capacity luôn là lũy thừa của 2**.
+2. **Trộn bit:** `h ^ (h >>> 16)`. Bước sau chỉ nhìn các bit **thấp**, nên bước này trộn bit **cao** vào. Không trộn thì nhiều key khác nhau sẽ rơi vào cùng một bucket.
+3. **Chọn bucket:** `index = hash & (capacity - 1)`. Kết quả giống `hash % capacity` nhưng nhanh hơn. Làm được vậy vì **capacity luôn là luỹ thừa của 2**.
 4. Xem bucket tại `index`:
-   - **Rỗng** → ghi vào.
-   - **Đã có node** → so `hash`, rồi so `equals` của **KEY** (không phải value):
-     - Trùng key → **cập nhật value**.
-     - Khác key → **thêm vào cuối list** của bucket.
-5. Nếu bucket có **>8 node** và table **≥64** bucket → chuyển từ list sang **Red-Black Tree** (O(log n); chống tấn công *hash flooding* — kẻ xấu cố tình gửi nhiều key cùng hash).
-6. **Resize:** khi `size > capacity × loadFactor (0.75)` → capacity **×2** và **phân bổ lại mọi node** (O(n), tốn; hash đã lưu sẵn trong node nên không gọi lại `hashCode()`). Nếu biết trước số phần tử, dùng **`HashMap.newHashMap(n)`** (Java 19+). Đừng viết `new HashMap<>(n)`: tham số đó là **capacity**, không phải số phần tử, nên chứa đủ n phần tử vẫn bị resize.
+   - **Trống:** ghi vào đó.
+   - **Có node rồi:** so `hash`, rồi so `equals` trên **KEY** (không phải value):
+     - Trùng key: **thay value**.
+     - Khác key: **thêm node mới vào cuối** danh sách của bucket.
+5. **Một bucket quá đông:** khi bucket có **>8 node** và bảng có **≥64** bucket, danh sách biến thành **cây đỏ đen** (O(log n)). Cách này cũng chặn *hash flooding*: kẻ tấn công gửi thật nhiều key cùng hash để làm bạn chậm.
+6. **Resize:** khi `size > capacity × loadFactor (0.75)`, bảng **to gấp đôi** và **mọi node được xếp lại chỗ**. Việc này là O(n), nên chậm. (Hash đã lưu sẵn trong node, nên `hashCode()` không bị gọi lại.) Biết trước số phần tử? Dùng **`HashMap.newHashMap(n)`** (Java 19+). Đừng viết `new HashMap<>(n)`: ở đó n là số **bucket**, nên map vẫn phải nới ra.
 
-🧪 **Ví dụ số:** capacity=16, loadFactor=0.75 → resize khi vượt **12** phần tử → capacity lên 32.
-Muốn chứa 1000 phần tử không resize: `HashMap.newHashMap(1000)` (Java 19+), hoặc bản cũ hơn `new HashMap<>((int) Math.ceil(1000 / 0.75))` = `new HashMap<>(1334)` → JVM làm tròn lên lũy thừa 2 là **2048** bucket.
+🧪 **Thử với số:** capacity=16, loadFactor=0.75. Quá **12** phần tử thì map nới lên 32.
+Muốn chứa 1000 phần tử mà không phải nới: `HashMap.newHashMap(1000)` (Java 19+). Bản cũ hơn: `new HashMap<>((int) Math.ceil(1000 / 0.75))`, tức là `new HashMap<>(1334)`. Java làm tròn lên luỹ thừa của 2, nên được **2048** bucket.
 
 **Ghi nhớ:**
 
-- **Capacity ≠ size:** capacity = số bucket (mặc định 16); size = số cặp key-value đang có.
-- `loadFactor 0.75` là điểm cân bằng giữa **RAM** (đừng quá thưa) và **số lần collision** (đừng quá dày).
+- **Capacity không phải size.** Capacity là số bucket (mặc định 16). Size là số cặp key-value đã lưu.
+- `loadFactor 0.75` là mức thoả hiệp. Thấp hơn thì phí **RAM**. Cao hơn thì **nhiều key chen vào một bucket**.
 - Bucket là **singly** linked list (không phải doubly).
 
-⚠️ **Override `equals` mà không override `hashCode` → vi phạm contract:**
+⚠️ **Viết `equals` mà quên `hashCode` thì map hỏng:**
 
 ```java
 class Point { int x, y; /* equals so sánh x,y nhưng KHÔNG có hashCode */ }
@@ -102,29 +102,29 @@ s.add(new Point(1,2));
 s.contains(new Point(1,2));   // false! hashCode mặc định khác nhau → rơi vào bucket khác
 ```
 
-**Contract:** 2 object `equals` nhau thì **bắt buộc** `hashCode` bằng nhau.
+**Luật:** hai object `equals` nhau thì `hashCode` **bắt buộc** bằng nhau.
 
 ### 5.3 ConcurrentHashMap & so sánh với HashMap
 
-**Cách khoá qua các phiên bản:**
+**Nó khoá thế nào:**
 
-- **Java 7:** **segment locking** (chia map thành 16 segment, mỗi segment 1 lock).
-- **Java 8+:** bỏ segment, khoá ở mức **từng bucket**:
-  - **Bucket rỗng → dùng CAS** (compare-and-swap) để đặt node, **không lock**.
-    - 💡 **Vì sao cần CAS?** Giữa bước "kiểm tra bucket rỗng" và "ghi vào", thread khác có thể chen vào → **mất update**. Hiện tượng này gọi là **TOCTOU** (time-of-check to time-of-use). CAS gộp "kiểm tra + ghi" thành **1 lệnh CPU atomic** (`CMPXCHG`): chỉ ghi nếu giá trị vẫn như mong đợi; **thua thì retry**.
-  - **Bucket đã có node → `synchronized` trên node đầu** của bucket đó (các bucket khác vẫn chạy song song).
-  - **Resize:** cho phép **nhiều thread cùng chuyển bucket**.
+- **Java 7:** map chia thành 16 segment, mỗi segment 1 khoá (**segment locking**).
+- **Java 8+:** không còn segment. Nó khoá **từng bucket một**:
+  - **Bucket trống:** dùng **CAS** (compare-and-swap) để đặt node vào, **không cần khoá**.
+    - 💡 **Vì sao cần CAS?** Bạn kiểm tra "có trống không?" rồi mới ghi. Ở giữa hai bước, thread khác có thể ghi vào, và một trong hai lần ghi bị mất. Khe hở này gọi là **TOCTOU** (time-of-check to time-of-use). CAS gộp cả hai thành **1 lệnh CPU duy nhất** (`CMPXCHG`): chỉ ghi nếu giá trị vẫn đúng như bạn nghĩ. Không đúng thì **thử lại**.
+  - **Bucket đã có node:** dùng `synchronized` trên **node đầu tiên** của bucket đó. Các bucket khác vẫn rảnh.
+  - **Resize:** **nhiều thread có thể cùng giúp** chuyển bucket.
 
 | | HashMap | ConcurrentHashMap |
 | --- | --- | --- |
-| Thread-safe | **không** (Java 7 có thể infinite loop khi resize, mất dữ liệu) | có |
+| An toàn khi nhiều thread | **không** (Java 7 resize có thể lặp vô hạn hoặc mất dữ liệu) | có |
 | null key/value | 1 null key, nhiều null value | **cấm** |
-| Iterator | **fail-fast** (`ConcurrentModificationException`) | **weakly consistent**, không throw |
-| `size()` | chính xác | gần đúng (counter phân tán) |
+| Sửa trong lúc duyệt | **fail-fast** (ném `ConcurrentModificationException`) | không báo lỗi, nhưng có thể không thấy thay đổi (**weakly consistent**) |
+| `size()` | chính xác | gần đúng (nhiều bộ đếm nhỏ) |
 
-💡 **Vì sao cấm null?** Khi `map.get(k)` trả `null`, trong môi trường concurrent bạn **không thể phân biệt** "không có key" với "key có value là null" (vì giữa `containsKey` và `get` có thể bị đổi). Cấm null để mọi `null` đều có nghĩa duy nhất: "không có".
+💡 **Vì sao cấm null?** Khi `map.get(k)` trả về `null`, bạn **không phân biệt được** "không có key" với "value là null". Gọi `containsKey` trước cũng vô ích: map có thể đổi trước khi bạn gọi `get`. Cấm null thì `null` luôn chỉ có một nghĩa: "không có".
 
-🧪 **Atomic compound action:**
+🧪 **Đọc và sửa trong một bước an toàn:**
 
 ```java
 map.merge(word, 1, Integer::sum);          // ✅ atomic đếm từ
@@ -133,9 +133,9 @@ map.merge(word, 1, Integer::sum);          // ✅ atomic đếm từ
 
 ### 5.4 TreeSet / sorting
 
-- Mặc định dùng **natural ordering** (`Comparable`): Integer tăng dần. Chèn `3,1,5,2,4` → duyệt ra `[1,2,3,4,5]` (BST tự cân bằng, duyệt **in-order**).
-- Muốn đảo: `new TreeSet<>(Comparator.reverseOrder())` → `[5,4,3,2,1]`.
-- ⚠️ Custom object **không** implement `Comparable` và **không** truyền `Comparator` → `ClassCastException` ngay lúc `add`.
+- Không nói gì thì nó dùng **thứ tự tự nhiên** (`Comparable`): số nhỏ trước. Thêm `3,1,5,2,4` thì đọc ra `[1,2,3,4,5]`.
+- Muốn ngược lại: `new TreeSet<>(Comparator.reverseOrder())` cho ra `[5,4,3,2,1]`.
+- ⚠️ Class của bạn **không** có `Comparable`, và bạn **không** đưa `Comparator`? Bạn gặp `ClassCastException` ngay lần `add` đầu tiên.
 
 **Comparable vs Comparator:**
 
@@ -158,7 +158,7 @@ users.sort(Comparator.comparing(User::getAge).thenComparing(User::getName)); // 
 
 ### 5.5 Fail-fast vs Fail-safe
 
-- **Fail-fast** (ArrayList, HashMap): iterator ghi nhớ `modCount`; nếu cấu trúc bị đổi trong lúc duyệt → ném `ConcurrentModificationException` (giúp **lộ bug sớm**). Đây chỉ là **best-effort**, không được đảm bảo: xoá đúng phần tử **áp chót** của ArrayList trong for-each thì vòng lặp kết thúc êm, không ném lỗi.
+- **Fail-fast** (ArrayList, HashMap): iterator nhớ một con số tên là `modCount`. Nếu có ai sửa danh sách trong lúc duyệt, nó ném `ConcurrentModificationException`. Vậy là tốt: bạn **thấy bug sớm**. Nhưng **không đảm bảo** lúc nào cũng báo. Nếu xoá đúng phần tử **áp chót** trong for-each, vòng lặp kết thúc luôn mà không báo lỗi.
 
 ```java
 for (String s : list) { if (s.isEmpty()) list.remove(s); }   // ❌ CME
@@ -167,17 +167,17 @@ while (it.hasNext()) { if (it.next().isEmpty()) it.remove(); }   // ✅ xoá qua
 list.removeIf(String::isEmpty);                                  // ✅ gọn hơn
 ```
 
-- **Fail-safe / weakly consistent** (ConcurrentHashMap, CopyOnWriteArrayList): duyệt trên **snapshot/view**, **không crash**, nhưng có thể **không thấy** thay đổi mới.
+- **Fail-safe / weakly consistent** (ConcurrentHashMap, CopyOnWriteArrayList): vòng lặp chạy trên **bản sao hoặc bản đang sống**. Nó **không bao giờ ném lỗi**, nhưng **có thể không thấy** thay đổi mới.
 
 ### 5.6 Vector (legacy)
 
-- Có từ JDK 1.0, **mọi method đều `synchronized`** → tốn overhead dù chỉ 1 thread.
-- ⚠️ Vẫn **không an toàn** cho *compound action* (check-then-act): `if (!v.contains(x)) v.add(x);` hai lệnh riêng lẻ vẫn bị race.
-- **`Stack extends Vector`** là ví dụ thiết kế tệ: vì kế thừa, Stack có cả `add(index, e)` phá tính **LIFO**; vi phạm Liskov.
-- **Thay thế:**
-  - ArrayList (không cần thread-safe);
-  - `Collections.synchronizedList` hoặc `CopyOnWriteArrayList` (cần thread-safe);
-  - `ArrayDeque` (cần stack/queue).
+- Có từ JDK 1.0. **Hàm nào cũng `synchronized`**, nên một thread cũng phải trả giá cho khoá.
+- ⚠️ Vẫn **không an toàn** khi bạn làm hai việc liền nhau. `if (!v.contains(x)) v.add(x);` là hai lời gọi, thread khác có thể chen vào giữa.
+- **`Stack extends Vector`** là thiết kế dở. Stack chỉ nên trả lại thứ vào sau cùng (**LIFO**). Nhưng nó thừa hưởng `add(index, e)`, nên bạn nhét được vào giữa. Vậy là vi phạm nguyên tắc Liskov.
+- **Dùng thay thế:**
+  - `ArrayList`, khi chỉ một thread dùng;
+  - `Collections.synchronizedList` hoặc `CopyOnWriteArrayList`, khi nhiều thread dùng;
+  - `ArrayDeque`, khi cần stack hoặc queue.
 
 ### 5.7 📊 Cây phân cấp Collections
 
@@ -228,7 +228,7 @@ put("abc", v):
 capacity 16 ─▶ 32.  Mỗi node tính lại index mới:  hoặc ở nguyên vị trí cũ, hoặc dời sang (cũ + 16)
 ```
 
-💡 Vì capacity luôn là lũy thừa 2 nên khi nhân đôi, mỗi node chỉ có **2 khả năng** vị trí mới (xét 1 bit mới).
+💡 Capacity luôn là luỹ thừa của 2. Vì vậy khi bảng to gấp đôi, mỗi node chỉ có **2 chỗ** có thể tới: chỗ cũ, hoặc chỗ cũ cộng capacity cũ. Một bit thêm vào sẽ quyết định.
 
 ### 5.10 📊 Sơ đồ ConcurrentHashMap (Java 8+)
 
@@ -266,20 +266,20 @@ Min-heap (cha luôn ≤ con)              Lưu trong mảng:  [1, 3, 2, 7, 4]
 poll() lấy 1 (gốc), đưa phần tử cuối lên gốc rồi "sift down" → O(log n)
 ```
 
-🧪 Dùng cho "top K", lập lịch, Dijkstra: `new PriorityQueue<>(Comparator.reverseOrder())` là max-heap.
+🧪 Hợp với "top K", xếp lịch và Dijkstra. `new PriorityQueue<>(Comparator.reverseOrder())` cho số lớn nhất ra trước (max-heap).
 
 ### 5.13 Mở rộng: collection bất biến
 
 | | Cách tạo | Bản chất |
 | --- | --- | --- |
-| `List.of(1,2,3)` | Java 9+ | **Thật sự bất biến**, cấm null |
-| `Collections.unmodifiableList(l)` | | Chỉ là **"view" chặn ghi**; sửa list gốc thì view đổi theo |
-| `List.copyOf(l)` | Java 10+ | Bản sao bất biến |
+| `List.of(1,2,3)` | Java 9+ | **Thật sự không sửa được**. Không nhận null |
+| `Collections.unmodifiableList(l)` |  | Chỉ là **cửa kính để nhìn, không cho ghi**. Sửa danh sách gốc thì ở đây cũng thấy đổi |
+| `List.copyOf(l)` | Java 10+ | Bản sao không sửa được |
 
 ### 5.14 Cập nhật và mở rộng
 
-**Sequenced Collections (Java 21).** `List`, `Deque`, `LinkedHashSet` có chung bộ method cho hai đầu: `getFirst()`, `getLast()`, `reversed()`. Với `LinkedHashMap` là `firstEntry()`, `lastEntry()`, `reversed()`. Không cần `list.get(list.size() - 1)` nữa.
+**Sequenced Collections (Java 21).** Giờ mọi collection có thứ tự đều làm việc được ở hai đầu. List, deque và set có `getFirst()`, `getLast()`, `reversed()`. Map có `firstEntry()`, `lastEntry()`, `reversed()`. Áp dụng cho `List`, `Deque`, `LinkedHashSet` và `LinkedHashMap`. Không cần `list.get(list.size() - 1)` nữa.
 
-**Cây đỏ-đen chỉ xuất hiện khi đủ hai điều kiện:** bucket đã có 8 node và thêm node thứ 9, **và** bảng có từ 64 bucket. Bảng nhỏ hơn thì HashMap resize trước.
+**Muốn thành cây phải đủ cả hai:** bucket đã có 8 node và node thứ 9 tới, **và** bảng có ít nhất 64 bucket. Bảng nhỏ hơn thì HashMap nới ra trước.
 
-**`List.of()` bất biến nông.** Không thêm, xoá, thay được phần tử, nhưng bản thân phần tử nếu mutable thì vẫn đổi được. Nó cũng không nhận `null`.
+**`List.of()` bảo vệ danh sách, không bảo vệ thứ bên trong.** Bạn không thêm, xoá hay thay được. Nhưng nếu bản thân phần tử sửa được thì nó vẫn sửa được. Nó cũng không nhận `null`.

@@ -1,13 +1,13 @@
 ---
 number: 23
 title: Bảng so sánh các bài
-core: Các bài booking giống nhau ở bộ xương; khác nhau ở đơn vị tồn kho và mức chấp nhận bán vượt.
+core: "Mọi bài đặt chỗ đều giống nhau. Chúng khác ở hai điểm: bạn bán cái gì, và có được bán dư không."
 ideas:
-- 'Hỏi đầu tiên: **đơn vị bị tranh chấp là gì?** Một ghế, một (loại phòng, đêm), hay một khoảng thời gian.'
-- 'Hỏi thứ hai: **bán vượt có được không?** Câu trả lời quyết định mô hình dữ liệu.'
-- 'Phần còn lại dùng lại được: giữ chỗ có TTL, idempotency, outbox, đối soát.'
+- "Câu hỏi đầu: **mọi người tranh nhau cái gì?** Một ghế, một loại phòng trong một đêm, hay một khoảng thời gian?"
+- "Câu hỏi thứ hai: **có được bán dư không?** Câu trả lời quyết định bảng dữ liệu trông ra sao."
+- "Phần còn lại dùng lại được hết: giữ chỗ có TTL, idempotency, outbox, đối soát."
 quiz:
-- q: Đơn vị tranh chấp của flight, hotel, parking là gì?
+- q: "Người ta tranh nhau cái gì trong bài máy bay, khách sạn và bãi xe?"
   a: 'Flight: số chỗ theo (chuyến, hạng). Hotel: (loại phòng, đêm). Parking: (chỗ đỗ, khoảng thời gian).'
 sources: []
 ---
@@ -22,12 +22,12 @@ sources: []
 | **Đặc thù** | multi-leg | overbooking + Walk | xe vào/ra thực tế | ID gen, stampede, 301/302 | ledger, reconciliation |
 | **Saga** | có | có | có | không | là nguồn event |
 
-**Cách đọc bảng:** mỗi bài khác nhau ở **"cái gì bị tranh chấp"**. Xác định được điều đó là chọn được công cụ (Redis counter / Redis Set theo ngày / Exclusion constraint / không cần gì / ledger).
+**Cách đọc bảng:** hỏi **"mọi người tranh nhau cái gì?"** Biết điều đó là biết công cụ: bộ đếm trong Redis, Set theo ngày, exclusion constraint, sổ cái, hoặc không cần gì.
 
-- **Hai loại "cache" khác bản chất:** Redis **TTL ngắn** (seat lock / unavailable set / booking pending / payment pending) **≠** bảng **DB idempotency lâu dài** (`processed_webhooks`, `processed_events`, cột `idempotency_key`).
-- 🎤 Khi interviewer đổi đề: *"Về cấu trúc giống bài trước, khác ở [đặc thù]"* rồi đi sâu phần khác.
+- **Đừng nhầm hai thứ.** Trong Redis bạn giữ đồ trong **vài phút** (ghế đang giữ, thanh toán đang chờ). Trong DB bạn giữ **các key đã gặp**, rất lâu (`processed_webhooks`, `processed_events`, cột `idempotency_key`).
+- 🎤 Họ đổi đề? *"Bài này giống bài trước. Khác ở chỗ [điểm đặc biệt]."* Rồi chỉ nói sâu về điểm khác.
 
-### 23.1 📊 Cây quyết định: bài mới này khác bài cũ ở điểm nào?
+### 23.1 📊 Bài mới: khác ở chỗ nào?
 
 ```
  Có "tài nguyên hẹp" bị tranh chấp không?
@@ -40,6 +40,6 @@ sources: []
  Sau đó luôn kiểm: Saga (xuyên service?) · Idempotency · Search (ES hay PostGIS?) · Chịu lỗi (Redis sập thì sao?)
 ```
 
-### 23.2 Mẫu câu "chuyển bài" khi interviewer đổi đề
+### 23.2 Câu nói dùng khi họ đổi đề
 
-> *"Về cấu trúc bài này giống bài [trước] ở các phần [API, idempotency, Saga…]. Điểm khác là **[đặc thù]**, nên em đổi **[cơ chế]** thành **[cơ chế mới]** vì **[lý do từ con số/yêu cầu]**."*
+> *"Bài này giống [bài trước]: cùng [API, idempotency, Saga…]. Khác ở **[điểm đặc biệt]**. Nên tôi thay **[công cụ cũ]** bằng **[công cụ mới]**, vì **[một con số hoặc yêu cầu]**."*

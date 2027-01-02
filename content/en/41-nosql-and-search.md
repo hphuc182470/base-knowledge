@@ -1,21 +1,21 @@
 ---
 number: 41
 title: "NoSQL and search in practice"
-core: "With SQL you model the data and then ask anything. With NoSQL you list the questions first and shape the data to answer them."
+core: "With SQL you store the data first, and later you can ask anything. With NoSQL you write down your questions first, and store the data so that it answers them."
 ideas:
-- "MongoDB: **embed** what you read together and what stays small; **reference** what grows without limit."
-- "DynamoDB and Cassandra: the partition key decides both where data lives and which queries are cheap."
-- "Quorum: `R + W > N` makes the read and write groups overlap."
-- "Elasticsearch is a **copy** for searching, never the source of truth."
+- "MongoDB: put things **inside** if you read them together and they stay small (embed). Keep only an **id** if the list grows for ever (reference)."
+- "DynamoDB and Cassandra: the partition key decides on which machine the data is, and which questions are cheap."
+- "Quorum: with `R + W > N`, a read always meets the newest write."
+- "Elasticsearch is only a **copy** for searching. The real data is somewhere else."
 quiz:
 - q: "When do you embed and when do you reference in MongoDB?"
-  a: "Embed when the child is read with the parent and the list stays small (order lines). Reference when the list grows without limit or the child is shared. A document can be at most 16 MiB."
+  a: "Embed: you read both together, and the list stays small (the lines of an order). Reference: the list grows for ever, or others use the child too. One document can be at most 16 MiB."
 - q: "What is a hot partition and how do you fix it?"
-  a: "Most traffic goes to one partition key, such as today's date, so one machine does all the work while others are idle. Choose a key with many evenly used values, or add a suffix (`2026-01-01#7`) and read all suffixes."
+  a: "Almost everybody uses the same partition key, for example today's date. One machine does all the work, and the others sleep. Take a key with many values, or add a number (`2026-01-01#7`) and read all the numbers."
 - q: "With N = 3, why are R = 2 and W = 2 a common choice?"
-  a: "2 + 2 > 3, so every read group shares at least one replica with the last successful write group, and the system still works with one replica down."
+  a: "2 + 2 > 3. So every read meets at least one copy that has the newest write. And it still works when one copy is down."
 - q: "A document was just indexed but search does not find it. Is it a bug?"
-  a: "Usually not. Elasticsearch search is near real time: new documents become visible after a refresh, by default every second on indices that are being searched."
+  a: "Usually not. Elasticsearch shows new documents only after a refresh, normally every second."
 sources:
 - title: 'MongoDB: Data Modeling'
   url: https://www.mongodb.com/docs/manual/data-modeling/
@@ -31,7 +31,7 @@ sources:
 
 ### 41.1 Do you need NoSQL?
 
-Start with PostgreSQL or MySQL. One well-indexed server handles thousands of transactions per second, and `jsonb` covers a lot of "flexible schema". Move a **part** of the data when you can name the reason:
+Start with PostgreSQL or MySQL. One server with good indexes can do thousands of transactions a second, and `jsonb` is enough for a lot of "free" data. Move only **a part** of the data, and only when you can say why:
 
 | Reason | Possible choice |
 | --- | --- |
@@ -57,13 +57,13 @@ Start with PostgreSQL or MySQL. One well-indexed server handles thousands of tra
 
 - `lines` is **embedded**: always read with the order, and small.
 - `customerId` is a **reference**: a customer has many orders, and changes on its own.
-- `customerName` is a **deliberate copy**. Decide what should happen when the customer changes their name. For an invoice, keeping the old name is correct.
+- `customerName` is **copied on purpose**. What should happen when the customer changes the name? For an invoice the old name is right.
 
 **What to remember:**
 
-- A write to **one** document is atomic, including everything embedded in it. Transactions across documents exist but cost more, so shape documents so that you rarely need them.
+- Writing **one** document is all or nothing, with everything inside it. Transactions over several documents exist, but they cost more. So build your documents so that you rarely need them.
 - A document may not exceed **16 MiB**. An array that grows forever (comments, events) will reach it, and slows down long before.
-- Compound index order, **ESR**: **E**quality fields, then the **S**ort field, then **R**ange fields.
+- In which order do the fields go into an index? **ESR**: first **E**quality (`=`), then the **S**ort field, then **R**ange (`>`, `<`).
 - For data you cannot lose, write with `w: "majority"`.
 
 ### 41.3 DynamoDB: design from the questions
@@ -118,7 +118,7 @@ CREATE TABLE messages_by_conversation (
 | W = 2, R = 2 | The usual `QUORUM`; still works with one copy down |
 | W = 3, R = 1 | Fast reads, but writes fail when one copy is down |
 
-⚠️ Overlap is not a transaction. Two people writing at once are settled by **last write wins**, so one write is lost. A delete writes a marker (**tombstone**); tables used as a queue fill with tombstones and become slow.
+⚠️ This is not a transaction. If two people write at the same moment, **the last one wins**, and the other write is lost. And a delete only writes a mark (a **tombstone**). If you use a table as a queue, it fills up with tombstones and gets slow.
 
 ### 41.5 Elasticsearch: how search works
 
@@ -131,19 +131,19 @@ documents                          inverted index
 search "flights hanoi" → analyse to [flight, hanoi] → 1 matches both → highest score
 ```
 
-- The same **analyzer** must process the document and the search text (lowercase, accents, word endings).
+- The document and the search text must go through the same **analyzer** (small letters, accents, word endings). If not, they do not match.
 - `text` is for searching words, `keyword` is for exact filters, sorting and counting (15.7).
 - New documents appear after a **refresh**, by default about one second. That is why it is called *near* real time.
-- You cannot change the type of an existing field. Create a new index, reindex, then move an **alias**. Let the application always use the alias.
+- You cannot change the type of a field later. Make a new index, copy everything, and then move the **alias** to it. So your app should always use the alias, not the real name.
 - Keep the real data in a database, and send changes through CDC or an outbox (15.17, 15.22). You must always be able to rebuild the index.
 
 ### 41.6 Common mistakes
 
 | Mistake | What happens | Instead |
 | --- | --- | --- |
-| Choosing NoSQL "because it scales" | You rebuild joins and constraints in code | Name the query that SQL cannot serve |
+| Taking NoSQL "because it scales" | You write joins and rules again in your own code | Say which query SQL cannot do |
 | The date as partition key | All of today's writes go to one partition | A key with many values, plus the date |
 | An array with no limit inside a document | Slow updates, then the 16 MiB limit | A collection of its own, or buckets |
 | Reading Elasticsearch to decide on money or stock | Old data, wrong decision | Ask the primary database |
 
-🎤 **"Why not MongoDB for booking?"** "Booking needs rules across several rows: one seat, one owner, a payment that matches. A relational database gives me constraints and transactions for that. I would use a document store for a product catalogue, where every item has different attributes and is read as a whole."
+🎤 **"Why not MongoDB for booking?"** "A booking has rules over several rows: one seat, one owner, one payment that fits. SQL gives me constraints and transactions for that. I would use MongoDB for a product catalogue, where every product has other fields and I read it as a whole."

@@ -1,19 +1,19 @@
 ---
 number: 31
 title: Kiến trúc & mô hình thiết kế
-core: Kiến trúc là chọn chỗ đặt ranh giới. Ranh giới theo nghiệp vụ thì sống lâu, theo kỹ thuật thì hay phải sửa chéo.
+core: "Kiến trúc là quyết định xây tường ở đâu. Tường quanh một mảng nghiệp vụ dùng được nhiều năm. Tường quanh một công nghệ thì tính năng mới nào cũng phải đập."
 ideas:
-- 'Bắt đầu bằng **modular monolith**, tách service khi có lý do rõ: đội khác, nhịp deploy khác, tải khác.'
-- '**Hexagonal / Clean**: nghiệp vụ ở giữa, không biết tới framework hay DB.'
-- '**CQRS** tách mô hình đọc và ghi; **không** bắt buộc có event sourcing.'
-- '**Strangler fig** để thay hệ cũ từng phần thay vì viết lại từ đầu.'
+- "Bắt đầu với **một app có tường ngăn rõ bên trong** (modular monolith). Chỉ tách service khi có lý do tốt: team khác, lịch phát hành khác, tải khác hẳn."
+- "**Hexagonal / Clean**: luật nghiệp vụ nằm ở giữa. Chúng không biết gì về Spring hay database."
+- "**CQRS**: một mô hình để ghi, một mô hình khác để đọc. **Không** bắt buộc phải có event sourcing."
+- "**Strangler fig**: thay hệ thống cũ từng mảnh một. Đừng viết lại tất cả cùng lúc."
 quiz:
 - q: Khi nào chưa nên dùng microservices?
-  a: Đội nhỏ, nghiệp vụ chưa ổn định, chưa có CI/CD và giám sát tốt. Modular monolith rẻ hơn và tách ra sau được.
+  a: "Khi team còn nhỏ, nghiệp vụ còn thay đổi nhiều, và chưa có CI/CD với giám sát tốt. Một app có tường ngăn rõ thì rẻ hơn, và sau này vẫn tách được."
 - q: CQRS có cần hai database không?
-  a: Không. Mức đơn giản nhất chỉ là tách class đọc và class ghi trên cùng một DB.
+  a: "Không. Dạng đơn giản nhất chỉ là tách class đọc và class ghi, vẫn trên cùng một DB."
 - q: Aggregate trong DDD là gì?
-  a: Nhóm object luôn phải nhất quán cùng nhau, sửa qua một gốc duy nhất và trong một transaction.
+  a: "Một nhóm object thuộc về nhau. Chỉ sửa chúng qua cái chính, và trong một transaction."
 sources:
 - title: 'Martin Fowler: Monolith First'
   url: https://martinfowler.com/bliki/MonolithFirst.html
@@ -42,7 +42,7 @@ sources:
  Lợi ích: test nghiệp vụ không cần DB/Spring; đổi DB/gateway chỉ đổi adapter (chính là Dependency Inversion).
 ```
 
-### 31.2 📊 CQRS (tách đường Ghi và đường Đọc)
+### 31.2 📊 CQRS: một đường ghi, một đường đọc
 
 ```
  Command (ghi)                                   Query (đọc)
@@ -54,7 +54,7 @@ sources:
  Đổi lại: read model chỉ ĐỒNG BỘ SAU (eventual). Hợp khi tỷ lệ đọc:ghi chênh lớn (chính là Search + Booking).
 ```
 
-### 31.3 📊 Event Sourcing (lưu SỰ KIỆN thay vì trạng thái)
+### 31.3 📊 Event Sourcing: lưu chuyện đã xảy ra, không chỉ lưu hiện trạng
 
 ```
  Truyền thống: bảng account(balance=70)  — chỉ thấy kết quả cuối
@@ -67,7 +67,7 @@ sources:
  (Sổ cái kép ở mục 21 là cùng tinh thần: chỉ INSERT, không UPDATE.)
 ```
 
-### 31.4 📊 Strangler Fig (chuyển monolith sang microservice từng bước)
+### 31.4 📊 Strangler Fig: từ một app lớn sang nhiều service, từng bước
 
 ```
  Giai đoạn 1:  Client ─▶ [Proxy/Gateway] ─▶ Monolith (làm hết)
@@ -77,7 +77,7 @@ sources:
  Nguyên tắc: không viết lại "big bang"; mỗi bước đều chạy được và có thể quay lui.
 ```
 
-### 31.5 📊 Load Balancer và các thuật toán
+### 31.5 📊 Load balancer: ai nhận request kế tiếp?
 
 ```
  Client ─▶ [Load Balancer] ─┬─▶ Server 1 (health ✔)
@@ -87,13 +87,13 @@ sources:
 
 | Thuật toán | Cách chọn | Hợp khi |
 | --- | --- | --- |
-| **Round-robin** | Lần lượt 1,2,3,1,2,3… | Server đồng đều, request đồng đều |
-| **Weighted RR** | Server mạnh nhận nhiều hơn | Server không đồng đều |
-| **Least connections** | Server đang ít kết nối nhất | Request có thời gian xử lý chênh lệch |
-| **IP hash / Consistent hash** | Cùng client/key → cùng server | Cần **sticky** (cache cục bộ, session) |
+| **Round-robin** | Lần lượt: 1,2,3,1,2,3… | Server nào, request nào cũng như nhau |
+| **Weighted RR** | Server mạnh nhận nhiều hơn | Các server khác nhau |
+| **Least connections** | Server đang ít việc nhất | Có request lâu hơn hẳn request khác |
+| **IP hash / Consistent hash** | Cùng một client luôn tới cùng một server | Server đó nhớ gì đó về client (cache cục bộ, session) |
 
-- **L4** (TCP, nhanh, không đọc nội dung) vs **L7** (HTTP, route theo path/header, TLS termination).
-- **Health check** chủ động (`/health`) và thụ động (theo lỗi thực tế) để loại server hỏng.
+- **L4** làm việc với TCP: nhanh, nhưng không nhìn vào bên trong. **L7** hiểu HTTP: chọn được theo path hoặc header, và xử lý được TLS.
+- **Health check** tìm ra server hỏng và ngừng gửi request tới. Hoặc nó hỏi `/health` định kỳ, hoặc nó thấy request thật bị lỗi.
 
 ### 31.6 📊 Caching nhiều tầng
 
@@ -113,6 +113,6 @@ sources:
 
 ### 31.8 Cập nhật và mở rộng
 
-**Dấu hiệu tách service sai chỗ:** một tính năng phải sửa và deploy nhiều service cùng lúc, hai service dùng chung bảng, hoặc một request phải gọi đồng bộ qua năm service. Khi đó bạn có một "distributed monolith": đủ nhược điểm của cả hai phía.
+**Dấu hiệu tách sai chỗ.** Một tính năng mà phải sửa và deploy nhiều service cùng lúc. Hai service dùng chung bảng. Một request phải hỏi lần lượt năm service. Vậy là bạn có một "distributed monolith": gom cái dở của cả hai bên.
 
-**Kiểm tra ranh giới module tự động.** Spring Modulith và ArchUnit cho phép viết test để module này không gọi vào phần nội bộ của module kia.
+**Để test canh tường giúp bạn.** Với Spring Modulith hoặc ArchUnit, bạn viết một test sẽ báo lỗi khi module này dùng ruột của module kia.

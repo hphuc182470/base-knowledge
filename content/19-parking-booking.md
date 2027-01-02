@@ -1,19 +1,19 @@
 ---
 number: 19
 title: Parking Lot Booking
-core: 'Bãi đỗ xe là bài toán trùng khoảng thời gian: hai khoảng không được chồng nhau trên cùng một chỗ.'
+core: "Bãi xe bán một khoảng thời gian. Hai khoảng trên cùng một chỗ không được chồng lên nhau."
 ideas:
 - Hai khoảng chồng nhau khi `start1 < end2 AND start2 < end1`.
-- '**Exclusion constraint** của PostgreSQL chặn chồng lấn ngay ở DB; khoá bằng code chỉ là lớp phụ.'
-- Ràng buộc phải **bỏ qua booking đã huỷ**.
-- Tìm bãi gần nhất cần index không gian (**GiST**), và index phải khớp đúng biểu thức trong query.
+- "Trong PostgreSQL, chính database chặn được việc chồng giờ (**exclusion constraint**). Khoá trong code chỉ là phần thêm."
+- "Ràng buộc phải **bỏ qua booking đã huỷ**."
+- "Muốn tìm bãi gần nhất, cần index cho vị trí (**GiST**). Nó phải khớp đúng biểu thức trong câu query."
 quiz:
 - q: Viết điều kiện hai khoảng thời gian chồng nhau.
   a: start1 < end2 AND start2 < end1, với khoảng nửa mở [start, end).
 - q: Vì sao SELECT kiểm tra trống rồi INSERT là sai?
-  a: Hai giao dịch cùng thấy trống rồi cùng chèn. Phải có ràng buộc ở DB hoặc khoá một row chung, ví dụ row của chỗ đỗ.
+  a: "Hai người cùng thấy \"trống\" rồi cùng chèn. Cần ràng buộc trong DB, hoặc khoá một dòng mà cả hai đều phải lấy, ví dụ dòng của chỗ đỗ."
 - q: Vì sao cần btree_gist?
-  a: GiST mặc định không hỗ trợ so sánh bằng cho số nguyên hay uuid. Extension này thêm vào để kết hợp spot_id với khoảng thời gian.
+  a: "Bản thân index GiST không so sánh \"=\" được trên số nguyên hay uuid. Extension này thêm vào, để gộp spot_id và thời gian trong một ràng buộc."
 sources:
 - title: 'PostgreSQL: Exclusion Constraints'
   url: https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION
@@ -23,34 +23,34 @@ sources:
 
 ### 19.1 Khác biệt
 
-- **Thời gian liên tục** (khách chọn khung giờ bất kỳ, VD 13:20–15:45), không rời rạc theo ngày.
-- **Search chủ yếu là geo-query** ("bãi đỗ gần tôi"): PostgreSQL + **PostGIS** `ST_DWithin` là đủ. **Không cần ES.**
-  - 🎤 Nói chủ động để tránh bị cho là **over-engineering**. Ngoại lệ: khi thêm filter tiện ích/rating.
-- Có **sự kiện vật lý** (xe vào/ra: cảm biến/camera/QR) và **khách vãng lai** (pay-per-use) **chia sẻ chung nguồn sự thật** về chỗ trống với khách đặt trước.
-- **Estimate nhỏ** (≈ 3 QPS, peak ≈ 60) → **1 DB + read replica** là đủ.
+- **Thời gian không chia nấc.** Khách chọn giờ bất kỳ, ví dụ 13:20–15:45, không phải nguyên ngày.
+- **Tìm kiếm nghĩa là: "bãi xe gần tôi".** PostgreSQL với **PostGIS** (`ST_DWithin`) là đủ. **Không cần Elasticsearch (ES).**
+  - 🎤 Nói điều này sớm, để không ai nghĩ bạn làm quá tay. Chỉ cần tới nó khi có bộ lọc tiện ích, đánh giá.
+- **Có xe thật ra vào** (cảm biến, camera, QR). Có người cứ thế lái vào **không đặt trước**. Họ phải dùng **chung số chỗ trống** với người đã đặt.
+- **Con số nhỏ** (≈ 3 QPS, cao nhất ≈ 60). **1 database và một read replica** là đủ.
 
-### 19.2 Mô hình bucket (xấp xỉ)
+### 19.2 Cách 1: cắt thời gian theo giờ (không chính xác)
 
-Chia thời gian thành các **bucket giờ**: `slot_inventory(lot_id, date, hour_bucket, available_count)`; `hour_bucket` 0–23 (13 = 13:00–14:00).
+Mỗi **giờ là một ô**: `slot_inventory(lot_id, date, hour_bucket, available_count)`. `hour_bucket` từ 0 tới 23, và 13 nghĩa là 13:00–14:00.
 
-**Booking chạm nhiều bucket:** `start = floor(s)`, `endExclusive = ceil(e)` → các bucket `[start, endExclusive-1]`.
+**Một lần đặt có thể cần nhiều ô:** `start = floor(s)`, `endExclusive = ceil(e)`, vậy các ô là `[start, endExclusive-1]`.
 🧪 **Ví dụ:**
 
-- 13.5 → 15.5: `floor(13.5)=13`, `ceil(15.5)=16` → bucket `[13,14,15]`.
-- Kết thúc đúng 15.0: `ceil(15.0)=15` → bucket `[13,14]` (**không khoá thừa** bucket 15).
-- **Lua multi-key** như Flight (check/trừ nhiều bucket; `-1` → fallback DB).
-- **Pessimistic ở DB:** 2 người cùng đặt khi `available_count=10` → **1 người chờ rồi trừ tiếp** (không fail, chỉ fail khi về 0).
+- Từ 13.5 tới 15.5: `floor(13.5)=13`, `ceil(15.5)=16`, vậy là các ô `[13,14,15]`.
+- Kết thúc đúng 15.0: `ceil(15.0)=15`, vậy chỉ `[13,14]`. **Ô 15 vẫn trống.**
+- Một **Lua script** lấy hết các ô hoặc không lấy ô nào, như bài máy bay. `-1` nghĩa là: hỏi DB.
+- **Dùng khoá trong DB:** 2 người đặt khi `available_count=10`. **Một người chờ chút rồi cũng được chỗ.** Chỉ khi về 0 mới báo hết.
 
-⚠️ **Hạn chế:** bucket là **xấp xỉ**. 13:00–13:20 và 13:40–14:00 **không giao nhau** nhưng cùng bucket 13 → có thể **từ chối oan**. Giải pháp: **bucket 15 phút** (nhiều key hơn) hoặc **bỏ bucket**.
+⚠️ **Điểm yếu:** các ô **không chính xác**. 13:00–13:20 và 13:40–14:00 **không chồng nhau**, nhưng cùng cần ô 13. Nên khách có thể **bị từ chối dù còn chỗ**. Dùng **ô 15 phút** (nhiều key hơn), hoặc **không chia ô**.
 
-**Fallback DB check overlap:**
+**Không có Redis thì hỏi DB xem có chồng giờ không:**
 
 ```sql
 -- 2 khoảng giao nhau  ⇔  NOT (khoảng cũ kết thúc trước khoảng mới bắt đầu OR khoảng cũ bắt đầu sau khi khoảng mới kết thúc)
 NOT (end_time <= :new_start OR start_time >= :new_end)
 ```
 
-### 19.3 Flexible time → Exclusion Constraint (PostgreSQL)
+### 19.3 Cách 2: giờ chính xác với exclusion constraint (PostgreSQL)
 
 ```sql
 CREATE EXTENSION btree_gist;
@@ -59,25 +59,25 @@ CREATE TABLE bookings(id UUID PRIMARY KEY, spot_id BIGINT, duration TSTZRANGE, s
     WHERE (status NOT IN ('CANCELLED','EXPIRED')));   -- booking đã huỷ không được chặn người sau
 ```
 
-- DB **tự từ chối** `INSERT` nếu **cùng `spot_id`** và **khoảng thời gian giao nhau** (`&&` = overlap). Giống `UNIQUE` nhưng dành cho **khoảng**.
-- **GIST index:** loại index chuyên cho range/overlap.
+- **Database từ chối** dòng mới nếu **cùng `spot_id`** và **chồng giờ** (`&&` nghĩa là "chồng nhau"). Giống `UNIQUE`, nhưng dành cho **khoảng từ–đến**.
+- **Index GiST:** loại index hiểu được khoảng từ–đến và việc chồng nhau.
 
-🧪 **Ví dụ:** spot 7 đã có booking `[13:00, 15:00)`. `INSERT` `[14:00, 16:00)` cho spot 7 → **bị từ chối**. `INSERT` `[15:00, 17:00)` → **được** (chạm biên nhưng không giao). `INSERT` `[14:00, 16:00)` cho spot 8 → được.
+🧪 **Ví dụ:** chỗ 7 đã đặt `[13:00, 15:00)`. `INSERT` `[14:00, 16:00)` cho chỗ 7: **từ chối**. `INSERT` `[15:00, 17:00)`: **được**, chỉ chạm nhau. `INSERT` `[14:00, 16:00)` cho chỗ 8: được.
 
-**Đây là cơ chế Optimistic** (cho ghi tự do, DB báo lỗi nếu xung đột), **không phải Pessimistic** (vì không có row sẵn để khoá khi `INSERT` row mới).
+**Đây là kiểu optimistic:** cứ ghi, có vấn đề thì DB báo. Bạn **không thể khoá** một dòng chưa tồn tại.
 
-**Flow:**
+**Các bước:**
 
-1. **Tìm 1 spot** chưa có booking giao khung giờ … `LIMIT 1 FOR UPDATE SKIP LOCKED`.
-2. **`INSERT`**; nếu race thì `DataIntegrityViolationException` → **thử spot khác trong transaction mới** (PostgreSQL huỷ cả transaction sau một lỗi, trừ khi dùng savepoint).
+1. **Tìm 1 chỗ** trống trong giờ đó: … `LIMIT 1 FOR UPDATE SKIP LOCKED`.
+2. **`INSERT`.** Có người nhanh hơn? Bạn gặp `DataIntegrityViolationException`. **Thử chỗ khác trong transaction mới.** (Sau khi lỗi, PostgreSQL bỏ cả transaction, trừ khi dùng savepoint.)
 
-- Bước 1 chỉ là **gợi ý best-effort**; bước 2 (constraint) là **bảo vệ cuối**.
+- Bước 1 chỉ là **đoán cho nhanh**. Bước 2 mới là **bảo vệ thật**.
 
-**`SKIP LOCKED`:** bỏ qua spot đang bị lock thay vì chờ → N request **tự rải ra N spot khác nhau**, giảm retry khi contention cao. Chỉ thêm khi **đo được** contention cao (bãi nhỏ, giờ cao điểm).
+**`SKIP LOCKED`:** đừng chờ chỗ mà người khác đang xem. Lấy chỗ kế tiếp. Nhờ vậy N người nhận **N chỗ khác nhau** và ít khi phải thử lại. Chỉ thêm khi bạn đã **đo** thấy đông người tranh ít chỗ.
 
-- Mô hình này đúng khi **mỗi row là 1 chỗ cụ thể (capacity = 1)**; bãi có **N chỗ tương đương** cần thêm bước chọn spot.
-- **Redis lúc này chỉ là soft lock** theo `lot_id` vài giây để giảm tải, **không quyết định đúng/sai**.
-- **Trade-off:** chính xác tuyệt đối theo phút, logic đơn giản; nhưng **mọi request chạm DB** — chấp nhận được vì traffic Parking thấp.
+- Cách này hợp khi **mỗi dòng là 1 chỗ thật**. Nếu chỗ nào cũng như nhau thì cần thêm bước chọn một chỗ.
+- **Redis giờ chỉ giúp thêm chút:** khoá `lot_id` vài giây để ít người tới DB hơn. Nó **không quyết định**.
+- **Cái giá:** giờ chính xác, logic đơn giản, nhưng **request nào cũng tới DB**. Với bãi xe thì không sao.
 
 ### 19.4 📊 Sơ đồ bucket giờ: floor / ceil
 
@@ -132,7 +132,7 @@ LIMIT 20;
 
 ### 19.8 Cập nhật và mở rộng
 
-**PostgreSQL 18 có cách viết gọn hơn** cho ràng buộc không chồng thời gian:
+**PostgreSQL 18 có cách viết ngắn hơn** cho ràng buộc này:
 
 ```sql
 CREATE EXTENSION btree_gist;   -- cần cho kiểu số/uuid trong index GiST
@@ -144,4 +144,4 @@ CREATE TABLE parking_bookings (
 );
 ```
 
-Cú pháp này **không** nhận điều kiện `WHERE`, nên nếu giữ booking đã huỷ trong cùng bảng thì vẫn dùng `EXCLUDE … WHERE (…)` như mục trên.
+Nhưng nó **không** cho viết `WHERE`. Nếu booking đã huỷ vẫn nằm chung bảng, hãy giữ `EXCLUDE … WHERE (…)` như trên.

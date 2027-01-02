@@ -1,13 +1,13 @@
 ---
 number: 23
 title: "Comparing the problems"
-core: "The booking problems share a skeleton; they differ in the unit of inventory and how much overselling is acceptable."
+core: "All booking problems look alike. They differ in two things: what you sell, and whether you may sell too much."
 ideas:
-- "Ask first: **what is the contended unit?** A seat, a (room type, night), or a time range."
-- "Ask second: **is overselling allowed?** The answer decides the data model."
-- "The rest is reusable: holds with a TTL, idempotency, outbox, reconciliation."
+- "First question: **what do people fight for?** A seat, a room type for one night, or a piece of time?"
+- "Second question: **may we sell too much?** The answer decides how your tables look."
+- "Everything else you can use again: hold with a TTL, idempotency, outbox, reconciliation."
 quiz:
-- q: "What is the contended unit in flight, hotel and parking?"
+- q: "What do people fight for in flight, hotel and parking?"
   a: "Flight: number of seats per (flight, class). Hotel: (room type, night). Parking: (spot, time range)."
 sources: []
 ---
@@ -22,12 +22,12 @@ sources: []
 | **What is special** | multi-leg | overbooking + Walk | real cars entering/leaving | ID generation, stampede, 301/302 | ledger, reconciliation |
 | **Saga** | yes | yes | yes | no | it is the source of events |
 
-**How to read the table:** the problems differ in **"what is contended"**. Once you know that, you can pick the tool (Redis counter / Redis Set per date / Exclusion constraint / nothing / ledger).
+**How to read the table:** ask **"what do people fight for?"** When you know that, you know the tool: a counter in Redis, a Set for each date, an exclusion constraint, a ledger, or nothing.
 
-- **Two kinds of "cache" with different natures:** Redis with a **short TTL** (seat lock / unavailable set / booking pending / payment pending) **≠** **long-lived idempotency tables in the DB** (`processed_webhooks`, `processed_events`, the `idempotency_key` column).
-- 🎤 When the interviewer changes the question: *"The structure is like the previous problem; the difference is [what is special]"*, then go deep into the difference.
+- **Do not mix up two things.** In Redis you keep things for **a few minutes** (held seats, waiting payments). In the DB you keep **keys you have already seen**, for a long time (`processed_webhooks`, `processed_events`, the column `idempotency_key`).
+- 🎤 They change the question? *"This is like the last problem. The difference is [what is special]."* Then talk only about the difference.
 
-### 23.1 📊 Decision tree: how does this new problem differ from the old one?
+### 23.1 📊 A new problem: what is different?
 
 ```
  Is a "scarce resource" contended?
@@ -40,6 +40,6 @@ sources: []
  Then always check: Saga (across services?) · Idempotency · Search (ES or PostGIS?) · Fault tolerance (what if Redis is down?)
 ```
 
-### 23.2 A sentence for switching when the interviewer changes the question
+### 23.2 A sentence for when they change the question
 
-> *"Structurally this is like [the previous problem] in [the API, idempotency, the Saga…]. The difference is **[what is special]**, so I replace **[mechanism]** with **[new mechanism]** because **[a reason from the numbers/requirements]**."*
+> *"This is like [the last problem]: the same [API, idempotency, Saga…]. The difference is **[what is special]**. So I replace **[the old tool]** with **[the new tool]**, because **[a number or a need]**."*

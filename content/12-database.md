@@ -1,23 +1,23 @@
 ---
 number: 12
 title: Database
-core: Index giúp đọc ít trang hơn, transaction giữ dữ liệu đúng khi nhiều người cùng ghi, còn partition, replica và sharding là những bước mở rộng có giá.
+core: "Index giúp đọc ít trang hơn. Transaction giữ dữ liệu đúng khi nhiều người cùng ghi. Muốn lớn hơn thì partition, nhân bản hoặc shard, và cách nào cũng có cái giá."
 ideas:
-- '**Index** giúp đọc nhưng làm ghi chậm và tốn đĩa. Composite index theo quy tắc **tiền tố bên trái**.'
-- Luôn xem **`EXPLAIN (ANALYZE, BUFFERS)`** trước khi kết luận câu query chậm vì đâu.
-- '**MVCC**: đọc không chặn ghi và ghi không chặn đọc; mỗi transaction thấy một ảnh chụp.'
-- 'Thứ tự mở rộng: tối ưu query → cache → read replica → partition → **sharding sau cùng**.'
+- "**Index** giúp đọc nhanh, làm ghi chậm đi, và tốn đĩa. Index nhiều cột dùng được từ trái sang: quy tắc **leftmost prefix**."
+- "Query chậm? Xem **`EXPLAIN (ANALYZE, BUFFERS)`** trước. Đừng đoán."
+- "**MVCC**: người đọc không chặn người ghi, người ghi không chặn người đọc. Mỗi transaction nhìn một bức ảnh riêng của dữ liệu."
+- "Mở rộng theo thứ tự: sửa query, thêm cache, thêm read replica, partition, và **shard chỉ để cuối cùng**."
 quiz:
 - q: Index (A, B, C). Query lọc theo B có dùng được không?
-  a: Thường là không, vì thiếu tiền tố A. Skip scan (PostgreSQL 18+) giúp được khi A có rất ít giá trị khác nhau.
+  a: "Thường là không, vì trong index A đứng đầu mà bạn không đưa A. Từ PostgreSQL 18, skip scan giúp được khi A chỉ có vài giá trị khác nhau."
 - q: Vì sao có index mà DB vẫn full scan?
-  a: Điều kiện trả về phần lớn bảng, hàm bọc quanh cột, ép kiểu ngầm, LIKE bắt đầu bằng %, hoặc thống kê đã cũ.
+  a: "Query lấy gần hết bảng. Hoặc có hàm bọc quanh cột, có ép kiểu ngầm, hoặc LIKE bắt đầu bằng %. Hoặc thống kê đã cũ."
 - q: WHERE và HAVING khác nhau thế nào?
-  a: WHERE lọc từng row trước khi gom nhóm. HAVING lọc nhóm sau GROUP BY.
+  a: "WHERE bỏ bớt dòng trước khi gộp nhóm. HAVING bỏ bớt nhóm sau GROUP BY."
 - q: Đọc ngay sau khi ghi mà thấy dữ liệu cũ. Vì sao và chữa thế nào?
-  a: Đọc từ replica chưa kịp đồng bộ. Đọc từ primary cho thao tác cần thấy ngay, hoặc ghim user vào primary vài giây sau khi ghi.
+  a: "Bạn đọc từ replica chưa kịp cập nhật. Cần thấy ngay thứ mình vừa ghi thì đọc từ primary. Hoặc sau mỗi lần ghi, cho user đó đọc primary vài giây."
 - q: CREATE INDEX CONCURRENTLY lỗi giữa chừng thì sao?
-  a: 'Để lại một index INVALID: không được dùng để đọc nhưng vẫn làm chậm ghi. DROP nó rồi tạo lại.'
+  a: "Nó để lại một index INVALID. Không dùng để đọc được, nhưng vẫn làm chậm mọi lần ghi. Hãy DROP rồi tạo lại."
 sources:
 - title: 'PostgreSQL: Indexes'
   url: https://www.postgresql.org/docs/current/indexes.html
@@ -33,56 +33,56 @@ sources:
 
 | Chữ | Ý nghĩa | Ví dụ |
 | --- | --- | --- |
-| **A** tomicity | Tất cả hoặc không gì cả | Chuyển tiền: trừ A + cộng B cùng thành công hoặc cùng thất bại |
-| **C** onsistency | Từ trạng thái hợp lệ sang hợp lệ | Constraint, invariant nghiệp vụ (tổng số dư không đổi) |
-| **I** solation | Giao dịch đồng thời không ảnh hưởng nhau ngoài ý muốn | Xem 9.7 |
-| **D** urability | Commit xong là **bền**, kể cả crash | Ghi **WAL** xuống đĩa trước khi báo commit (Redis AOF cùng triết lý) |
+| **A** tomicity | Được hết hoặc không gì cả | Chuyển tiền: trừ A và cộng B. Cả hai cùng xong, hoặc không cái nào |
+| **C** onsistency | Dữ liệu luôn đúng luật | Ràng buộc, luật nghiệp vụ (tổng số tiền không đổi) |
+| **I** solation | Hai transaction không làm phiền nhau | Xem 9.7 |
+| **D** urability | Đã commit thì **còn mãi**, kể cả khi server sập | Thay đổi được ghi vào log trên đĩa (**WAL**) trước khi báo "OK" (Redis AOF cũng cùng ý tưởng) |
 
 **Liên hệ cần nhớ:**
 
 - **Isolation** ↔ Optimistic/Pessimistic lock.
-- **Atomicity** ↔ **Saga** (Saga giả lập atomic ở mức nghiệp vụ khi không có ACID xuyên service).
+- **Atomicity** ↔ **Saga**. Các service không dùng chung một transaction được, nên Saga làm "được hết hoặc không gì cả" bằng các bước và các bước hoàn tác.
 
 ### 12.2 Index
 
-**Là gì:** cấu trúc dữ liệu **phụ** (thường **B-Tree/B+Tree**, cây thấp 3–4 tầng) lưu giá trị cột **đã sort** + **con trỏ tới row** ở bảng chính (không phải "view"). Tìm kiếm **O(log n)**. Bước nhảy từ index sang bảng chính gọi là **heap fetch**.
+**Là gì:** một cấu trúc nhỏ nằm cạnh bảng (thường là **B-Tree/B+Tree**, chỉ sâu 3–4 tầng). Nó giữ giá trị của cột **theo thứ tự**, và mỗi giá trị có **con trỏ tới dòng** trong bảng. Tìm một thứ mất **O(log n)** bước. Đi từ index sang bảng gọi là **heap fetch**.
 
-💡 **Ví von:** như **mục lục cuối sách**: tra từ khoá → ra số trang → mở đúng trang, thay vì lật từng trang (full scan).
+💡 **Hãy nghĩ tới phần tra cứu cuối sách.** Bạn tra từ, được số trang, rồi mở đúng trang đó. Không có nó thì phải lật từng trang (full scan).
 
-**Covering index:** index chứa **đủ mọi cột** query cần → trả thẳng từ index, **không đọc bảng** (*Index Only Scan*).
-🧪 `CREATE INDEX idx ON orders(user_id, status);` rồi `SELECT user_id, status FROM orders WHERE user_id=5` → chỉ đọc index.
+**Covering index:** index đã có đủ **mọi cột** bạn hỏi. Nên database **không cần mở bảng** (*Index Only Scan*).
+🧪 `CREATE INDEX idx ON orders(user_id, status);` Sau đó `SELECT user_id, status FROM orders WHERE user_id=5` chỉ đọc index.
 
-**Trade-off:**
+**Cái giá:**
 
-- ✅ Tăng tốc `SELECT` / `WHERE` / `JOIN` / `ORDER BY`.
-- ❌ Làm **chậm** `INSERT/UPDATE/DELETE` (mọi index phải cập nhật), tốn dung lượng → chỉ index cột **hay filter**.
-- Hệ **đọc nhiều** → nhiều index; hệ **ghi nhiều** (logging) → hạn chế.
+- ✅ `SELECT`, `WHERE`, `JOIN` và `ORDER BY` nhanh hơn.
+- ❌ `INSERT/UPDATE/DELETE` **chậm đi**, vì index nào cũng phải sửa theo. Và tốn chỗ. Nên chỉ đánh index cột bạn **hay dùng để tìm**.
+- Đọc nhiều: nhiều index. Ghi nhiều (bảng log): ít index.
 
-**Dùng được với:** `=`, `>`, `<`, `>=`, `<=`, `BETWEEN`, `IN`, `ORDER BY`, `JOIN`.
+**Giúp được:** `=`, `>`, `<`, `>=`, `<=`, `BETWEEN`, `IN`, `ORDER BY`, `JOIN`.
 
 **LIKE:**
 
-- `LIKE 'John%'` (prefix) → **dùng được** index. ⚠️ PostgreSQL: nếu DB không dùng locale `C` thì phải tạo index với `text_pattern_ops`.
-- `LIKE '%John'` / `'%John%'` (wildcard đầu) → **không** dùng được B-tree → dùng **trigram index** (`pg_trgm` + GIN) cho tìm chuỗi con, **full-text index** (GIN trên `tsvector`) cho tìm theo **từ**, hoặc **Elasticsearch**.
+- `LIKE 'John%'` (biết phần đầu): **dùng được** index. ⚠️ Với PostgreSQL, nếu DB không dùng locale `C`, tạo index với `text_pattern_ops`.
+- `LIKE '%John'` hoặc `'%John%'` (không biết phần đầu): B-tree **không dùng được**. Muốn tìm một đoạn chữ, dùng **trigram index** (`pg_trgm` + GIN). Muốn tìm **từ**, dùng **full-text index** (GIN trên `tsvector`) hoặc **Elasticsearch**.
 
-**Composite index (A,B,C) — quy tắc leftmost prefix:** hiệu quả khi filter theo `A`, `A+B`, `A+B+C`; thường **không** hiệu quả nếu chỉ filter `B` hoặc `C`.
+**Index trên (A,B,C) dùng được từ trái sang (leftmost prefix).** Nó giúp khi bạn tìm theo `A`, theo `A+B`, hoặc `A+B+C`. Thường **không** giúp khi chỉ tìm theo `B` hoặc `C`.
 
-- Ngoại lệ mới: **skip scan** (PostgreSQL 18+, MySQL 8.0.13+, Oracle) có thể nhảy qua cột đầu nếu cột đó có **rất ít giá trị khác nhau**. Đừng dựa vào nó để thiết kế index.
-- Thứ tự cột: cột lọc bằng `=` đặt trước, cột lọc khoảng (`>`, `BETWEEN`) đặt sau.
-💡 **Ví dụ `(last_name, first_name)`:** như danh bạ in theo **Họ rồi mới đến Tên** — tìm theo Họ rất nhanh, nhưng tìm riêng Tên thì phải quét hết.
+- Ngoại lệ mới hơn là **skip scan** (PostgreSQL 18+, MySQL 8.0.13+, Oracle). Nó nhảy qua được cột đầu khi cột đó có **rất ít giá trị khác nhau**. Đừng thiết kế index dựa vào nó.
+- Cột nào đứng trước? Cột so sánh bằng `=` đứng trước. Cột tìm theo khoảng (`>`, `BETWEEN`) đứng sau.
+💡 **Ví dụ `(last_name, first_name)`:** danh bạ xếp theo **họ trước, tên sau**. Tìm theo họ rất nhanh. Còn muốn tìm mọi người tên "Anna" thì phải đọc cả cuốn.
 
 **EXPLAIN** (PostgreSQL): `EXPLAIN ANALYZE SELECT ...`
 
-- `Index Scan` / `Index Only Scan` = có dùng index; `Seq Scan` = quét toàn bảng.
-  - Optimizer có thể **chủ động chọn Seq Scan** nếu bảng nhỏ, hoặc điều kiện trả về gần hết bảng.
-- Đọc `cost`, `actual time`, `rows`. Nếu **estimate lệch actual nhiều** → thống kê cũ → chạy `ANALYZE`.
+- `Index Scan` / `Index Only Scan`: có dùng index. `Seq Scan`: đọc cả bảng.
+  - Đôi khi database **cố ý chọn Seq Scan**: bảng nhỏ, hoặc bạn lấy gần hết bảng.
+- Xem `cost`, `actual time` và `rows`. **Con số dự đoán lệch xa con số thật**? Thống kê đã cũ. Chạy `ANALYZE`.
 - MySQL: `EXPLAIN` xem cột `type` (ref/range/const = tốt, **ALL** = xấu) và `key`.
 
-**Tạo index trên production:** PostgreSQL mặc định **chặn ghi** (vẫn cho đọc) → dùng `CREATE INDEX CONCURRENTLY`: chậm hơn nhưng không chặn ghi, **không chạy được trong transaction**, và nếu lỗi giữa chừng sẽ để lại index `INVALID` phải xoá tay. MySQL InnoDB thì mặc định đã dùng Online DDL cho thao tác này.
+**Thêm index trên production:** ở PostgreSQL, việc này bình thường **chặn mọi lần ghi** vào bảng (đọc vẫn được). Hãy dùng `CREATE INDEX CONCURRENTLY`. Chậm hơn, nhưng mọi người vẫn ghi được. Nó **không chạy được trong transaction**. Nếu hỏng giữa chừng, nó để lại index `INVALID` mà bạn phải tự xoá. MySQL InnoDB thì không chặn ghi (Online DDL).
 
 ### 12.3 Partition
 
-**Là gì:** chia **1 bảng lớn thành nhiều bảng con vật lý** (file riêng) nhưng query vẫn như 1 bảng logic. Có **bảng cha** (logic, **không chứa data**) + các **bảng con** (chứa data).
+**Là gì:** cắt **1 bảng lớn thành nhiều bảng nhỏ** trên đĩa. Query vẫn chỉ thấy một bảng. Có **bảng cha** (**không chứa dữ liệu**) và các **bảng con** (chứa dữ liệu).
 
 ```sql
 CREATE TABLE orders(id INT, order_date DATE, amount DECIMAL) PARTITION BY RANGE(order_date);
@@ -91,36 +91,36 @@ CREATE TABLE orders_2024 PARTITION OF orders FOR VALUES FROM ('2024-01-01') TO (
 
 **Các loại:**
 
-- **Range:** theo khoảng, phổ biến nhất là theo thời gian (partition theo tháng → 12 bảng con/năm).
-- **Hash:** rải đều theo hash của key.
-- **List:** theo giá trị rời rạc (VD quốc gia).
+- **Range:** theo khoảng, thường là theo thời gian. Mỗi tháng một partition thì một năm có 12 bảng con.
+- **Hash:** chia đều các dòng, theo hash của key.
+- **List:** theo giá trị cố định, ví dụ quốc gia.
 
-**Partition pruning:** khi `WHERE` có điều kiện trên **partition key**, planner **loại bỏ** các partition không liên quan, chỉ mở file partition cần.
+**Partition pruning:** nếu `WHERE` có dùng **partition key**, database **bỏ qua** mọi partition chắc chắn không khớp.
 🧪 `SELECT * FROM orders WHERE order_date BETWEEN '2024-03-01' AND '2024-03-31'` → chỉ đọc partition tháng 3.
-**Vì sao nhanh hơn:** **ít I/O** và **index trong mỗi partition nhỏ/thấp hơn**. Kiểm tra bằng `EXPLAIN`.
+**Vì sao nhanh hơn:** **đọc đĩa ít hơn**, và **mỗi bảng con có index nhỏ hơn**. Kiểm tra bằng `EXPLAIN`.
 
-**Lợi ích khác:**
+**Nó còn giúp bạn:**
 
-- Dọn dữ liệu cũ bằng cách bỏ cả partition (**gần như tức thời**; PostgreSQL: `DROP TABLE` / `DETACH PARTITION`, MySQL: `ALTER TABLE … DROP PARTITION`) thay vì `DELETE` chậm và sinh nhiều log.
-- Đặt partition cũ lên **storage rẻ**.
+- bỏ dữ liệu cũ trong **chớp mắt**: xoá cả partition (PostgreSQL: `DROP TABLE` / `DETACH PARTITION`, MySQL: `ALTER TABLE … DROP PARTITION`). Còn `DELETE` lớn thì chậm và sinh rất nhiều log;
+- để partition cũ trên **đĩa rẻ hơn**.
 
-**Chuyển bảng đang chạy sang partition** (rủi ro cao): tạo bảng partition mới → migrate **theo batch** → **double-write/trigger** để đồng bộ trong lúc chuyển → **swap tên**. Làm giờ thấp tải, có **rollback plan**.
+**Chia partition cho bảng đang có người dùng** là việc nguy hiểm. Tạo bảng mới. Chép dữ liệu **từng lô**. Trong lúc chép, **ghi vào cả hai bảng** (hoặc dùng trigger). Rồi **đổi tên hai bảng**. Làm lúc vắng người, và **có sẵn đường lùi**.
 
 **Partition vs Sharding:**
 
 | | Partition | Sharding |
 | --- | --- | --- |
-| Vị trí | **Cùng 1 DB instance** | **Nhiều DB instance/server độc lập** (mỗi shard = 1 node riêng) |
-| Mục đích | Tối ưu truy vấn / quản lý dữ liệu | Khi 1 server **không đủ tài nguyên** |
-| Routing | DB tự lo | Ở **tầng ứng dụng**, hoặc lớp trung gian lo (Vitess, Citus) |
+| Ở đâu | **Một server database** | **Nhiều server database riêng**: mỗi shard là một server |
+| Để làm gì | Query nhanh hơn, dễ dọn dẹp | Một server **không đủ sức** nữa |
+| Ai tìm đúng chỗ | Database | **App của bạn**, hoặc một lớp ở giữa (Vitess, Citus) |
 
 ### 12.4 Aurora (RDS) read/write
 
-- Cluster gồm **1 Writer + nhiều Reader**, dùng **shared storage**; replica lag thường **dưới 100 ms**.
-- Có endpoint riêng: **writer endpoint**, **reader endpoint** (chia theo **kết nối mới**, không chia theo từng query → pool giữ kết nối lâu có thể lệch tải).
-- Trong Spring: cấu hình **2 DataSource** (writer/reader), định tuyến bằng `@Transactional(readOnly=true)` hoặc `@Qualifier`.
-- `FOR UPDATE` chỉ lock trên **Writer**; Reader **không bị block** (lag replication là vấn đề riêng, khác lock).
-- ⚠️ Vì có lag, **đọc ngay sau ghi** (read-your-writes) nên đọc từ Writer.
+- Một cluster có **1 Writer và nhiều Reader**. Tất cả dùng **chung kho lưu trữ**. Reader thường chậm hơn chưa tới **100 ms**.
+- Có hai địa chỉ: **writer endpoint** và **reader endpoint**. Reader endpoint chia đều **connection mới**, không chia theo query. Vì vậy pool giữ connection lâu có thể dồn việc vào một Reader.
+- Trong Spring, bạn tạo **2 DataSource** (writer và reader) và chọn bằng `@Transactional(readOnly=true)` hoặc `@Qualifier`.
+- `FOR UPDATE` chỉ khoá trên **Writer**. Reader **không phải chờ**. (Chuyện Reader chậm hơn một chút là vấn đề khác.)
+- ⚠️ Cần **đọc ngay thứ vừa ghi**? Đọc từ Writer, vì Reader có thể chưa kịp cập nhật.
 
 ### 12.5 📊 Sơ đồ B+Tree index (vì sao tìm O(log n))
 
@@ -196,7 +196,7 @@ Viết:     SELECT ... FROM ... JOIN ... WHERE ... GROUP BY ... HAVING ... ORDER
 Chạy:     FROM/JOIN ─▶ WHERE ─▶ GROUP BY ─▶ HAVING ─▶ SELECT ─▶ ORDER BY ─▶ LIMIT
 ```
 
-- Vì `WHERE` chạy **trước** `SELECT`, bạn **không dùng được alias** của SELECT trong WHERE. `HAVING` lọc **sau** khi gom nhóm.
+- `WHERE` chạy **trước** `SELECT`, nên **không dùng được tên đặt trong SELECT** ở đó. `HAVING` chạy **sau** khi gộp nhóm.
 
 ### 12.12 Mở rộng: các loại JOIN
 
@@ -215,39 +215,39 @@ Chạy:     FROM/JOIN ─▶ WHERE ─▶ GROUP BY ─▶ HAVING ─▶ SELECT �
 | Khoá | Khoá cái gì | Ghi chú |
 | --- | --- | --- |
 | **Row lock** | 1 row | `FOR UPDATE` |
-| **Gap lock** | Khoảng **giữa** các row (InnoDB) | Chặn **phantom** ở REPEATABLE_READ |
+| **Gap lock** | **Khoảng trống giữa** các dòng (InnoDB) | Không ai chèn vào đó được, nên không có **phantom** ở REPEATABLE_READ |
 | **Next-key lock** | Row + khoảng ngay trước nó | Gap + row |
-| **Table lock** | Cả bảng | DDL. Riêng InnoDB: `UPDATE` **không có index** sẽ khoá **mọi row nó quét qua** (kết quả gần như khoá bảng) |
-| **Advisory lock** | Khoá do app tự đặt tên | `pg_advisory_lock`; cho tác vụ tuần tự theo key |
+| **Table lock** | Cả bảng | Khi sửa cấu trúc bảng (DDL). Ở InnoDB, `UPDATE` **không có index** sẽ khoá **mọi dòng nó đọc qua**, gần như cả bảng |
+| **Advisory lock** | Một cái tên do app đặt | `pg_advisory_lock`. Dùng khi một việc chỉ được chạy từng cái một |
 
 ### 12.14 Mở rộng: chuẩn hoá (Normalization) tóm tắt
 
-- **1NF:** mỗi ô chỉ 1 giá trị (không nhét danh sách vào 1 cột).
-- **2NF:** (1NF) + mọi cột phụ thuộc **toàn bộ** khoá chính (không phụ thuộc một phần khoá ghép).
-- **3NF:** (2NF) + cột không-khoá **không phụ thuộc cột không-khoá khác** (VD không lưu cả `city` lẫn `zip_code→city` trong cùng bảng).
-- **Denormalize có chủ đích** (lặp dữ liệu) để đọc nhanh / tránh JOIN — đổi lại phải tự giữ đồng bộ. Hợp với read model, báo cáo.
+- **1NF:** mỗi ô một giá trị. Không nhét danh sách vào một cột.
+- **2NF:** (1NF) và mọi cột thuộc về **cả** khoá chính, không phải một phần của nó.
+- **3NF:** (2NF) và cột thường **không phụ thuộc cột thường khác**. Mã bưu điện đã cho biết thành phố thì đừng lưu thêm `zip_code→city` cạnh `city` ở mọi dòng.
+- **Denormalisation:** bạn **cố ý** lưu trùng dữ liệu, để đọc nhanh và khỏi JOIN. Cái giá: bạn phải tự giữ các bản giống nhau. Hợp với báo cáo và read model.
 
 ### 12.15 Mở rộng: NoSQL — chọn loại nào?
 
 | Loại | Ví dụ | Hợp với |
 | --- | --- | --- |
 | **Key-Value** | Redis, DynamoDB | Cache, session, counter |
-| **Document** | MongoDB | Dữ liệu dạng JSON, schema linh hoạt |
-| **Wide-column** | Cassandra | Ghi cực nhiều, time-series, scale ngang lớn |
-| **Graph** | Neo4j | Quan hệ phức tạp (mạng xã hội, gợi ý) |
+| **Document** | MongoDB | Dữ liệu giống JSON, các field có thể khác nhau |
+| **Wide-column** | Cassandra | Ghi cực nhiều, dữ liệu theo thời gian, rất nhiều server |
+| **Graph** | Neo4j | Nhiều mối liên hệ (bạn của bạn, gợi ý) |
 | **Search** | Elasticsearch | Full-text search, aggregation |
 
-- Quy tắc: **bắt đầu từ SQL** (ACID, join) trừ khi có lý do rõ (quy mô ghi, schema cực linh hoạt, truy vấn đặc thù).
+- Quy tắc: **bắt đầu với SQL**. Bạn có ACID và join. Chỉ đổi khi có lý do rõ ràng: ghi quá nhiều, dữ liệu quá tự do, hoặc query đặc biệt.
 
 ### 12.16 Cập nhật và mở rộng
 
-**PostgreSQL 18 và 19.** Bản 18 (9/2025) có **skip scan** cho B-tree, `uuidv7()` và I/O bất đồng bộ. Bản 19 phát hành tháng 11/2026. Mỗi bản được hỗ trợ 5 năm.
+**PostgreSQL 18 và 19.** Bản 18 (tháng 9/2025) mang tới **skip scan** cho B-tree, `uuidv7()`, và I/O bất đồng bộ. Bản 19 ra tháng 11/2026. Mỗi bản được hỗ trợ 5 năm.
 
-**Index bao phủ (covering).** `CREATE INDEX … ON orders(user_id) INCLUDE (status, total)` cho phép index-only scan. PostgreSQL vẫn phải xem visibility map, nên bảng ít được vacuum sẽ vẫn đọc heap.
+**Covering index trong PostgreSQL.** `CREATE INDEX … ON orders(user_id) INCLUDE (status, total)` cho phép trả lời chỉ từ index. Nhưng database vẫn phải xem trang nào đã "sạch" (visibility map). Bảng ít được vacuum thì nó vẫn phải đọc bảng.
 
-**InnoDB khác PostgreSQL ở cách lưu row.** InnoDB lưu cả row trong index khoá chính (clustered index), nên khoá chính ngẫu nhiên như UUID v4 làm phân mảnh, và index phụ phải tra thêm một lần qua khoá chính. PostgreSQL lưu row ở heap riêng.
+**InnoDB lưu dòng theo cách khác.** Nó giữ cả dòng bên trong index của khoá chính (**clustered index**). Vì vậy khoá ngẫu nhiên như UUID v4 làm dữ liệu lộn xộn trên đĩa, và index nào khác cũng phải tìm thêm một lần theo khoá chính. PostgreSQL giữ dòng ở chỗ riêng, gọi là heap.
 
-**Phân trang sâu:** `OFFSET 100000` vẫn phải đọc rồi bỏ 100.000 row. Dùng keyset:
+**Trang thứ 10.000 rất chậm.** `OFFSET 100000` vẫn đọc 100.000 dòng rồi vứt đi. Thay vào đó, hãy nhớ dòng cuối của trang và đi tiếp từ đó (keyset pagination):
 
 ```sql
 SELECT * FROM orders
@@ -256,6 +256,6 @@ ORDER BY created_at DESC, id DESC
 LIMIT 20;
 ```
 
-**Khoá chính của bảng partition phải chứa partition key.** PostgreSQL (và MySQL) không có index unique trùm mọi partition, nên `PRIMARY KEY (id)` trên bảng chia theo `order_date` sẽ báo lỗi; phải là `(id, order_date)`. Hệ quả: DB không còn tự đảm bảo `id` là duy nhất trên toàn bảng.
+**Trong bảng có partition, khoá chính phải chứa partition key.** PostgreSQL và MySQL không có unique index trên mọi partition. Nên `PRIMARY KEY (id)` báo lỗi khi bạn chia theo `order_date`. Phải là `(id, order_date)`. Nghĩa là: database không còn kiểm tra riêng `id` là duy nhất trong cả bảng.
 
-**JOIN có thể nhân dòng.** Hình hai vòng tròn giao nhau chỉ để dễ nhớ: một user có 3 đơn thì `INNER JOIN` trả **3 dòng**. `SUM` sau khi JOIN hai bảng con thường ra sai vì lý do này; hãy cộng từng bảng trước rồi mới JOIN.
+**JOIN có thể nhân số dòng lên.** Hình hai vòng tròn không cho thấy điều này. Một user có 3 đơn cho ra **3 dòng** trong `INNER JOIN`. Vì vậy `SUM` sau khi join hai bảng con hay bị sai. Hãy cộng từng bảng trước, rồi mới join.

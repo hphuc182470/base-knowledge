@@ -43,8 +43,8 @@ Put the `traceId` in every log line, so you can go from an alert to a trace to t
 
 ### 49.2 What to measure
 
-- **For a service, the four golden signals:** latency, traffic, errors, saturation. RED (15.6) is the first three.
-- **For a resource** (CPU, disk, pool), **USE:** utilisation, saturation (is there a queue?), errors.
+- **For a service, four numbers:** how long it takes, how many requests come, how many fail, and how full it is (the four golden signals). RED (15.6) is the first three.
+- **For a part of the machine** (CPU, disk, pool), **USE:** how busy is it (utilisation), is there a queue (saturation), are there errors?
 - **For the business:** bookings per minute. This often finds problems that technical metrics miss: everything is "green", but nobody can pay.
 
 Measure successful and failed requests separately. Fast failures make the average latency look better.
@@ -120,7 +120,7 @@ the database becomes slower, 0.2 s → 1 s:
 
 This explains most outages: nothing changed in the traffic, **one dependency became slower**, and every pool in front of it filled up. The remedies are timeouts (42.3), limits, and rejecting early.
 
-Also, latency rises sharply long before 100%. In a simple queue, 80% busy means waiting about 4 times the service time on average, and 90% about 9 times. Plan for 60–70%.
+And it gets slow long before 100%. In a simple queue, when you are 80% busy, a request waits about 4 times as long as the work itself. At 90% it is about 9 times. So plan for 60–70%.
 
 ### 49.8 Load testing
 

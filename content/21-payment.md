@@ -1,21 +1,21 @@
 ---
 number: 21
 title: Payment System
-core: 'Với thanh toán, đúng quan trọng hơn nhanh: mỗi đồng phải truy được nguồn, và mỗi lệnh chỉ có tác dụng một lần.'
+core: "Với tiền bạc, đúng quan trọng hơn nhanh. Phải lần theo được từng đồng, và lệnh nào cũng chỉ được có tác dụng một lần."
 ideas:
-- '**Idempotency key** cho mọi lệnh tạo thanh toán, từ client tới tận gateway.'
-- '**Sổ cái kép** chỉ thêm, không sửa: tổng nợ bằng tổng có; sai thì ghi bút toán đảo.'
-- Timeout **không phải** thất bại. Giữ `PENDING` rồi hỏi lại.
-- '**Đối soát** hằng ngày với gateway là lưới an toàn cuối, không phải tuỳ chọn.'
+- "Lệnh nào chuyển tiền cũng mang theo **idempotency key**, suốt từ client tới cổng thanh toán."
+- "Trong **sổ cái (ledger)**, bạn chỉ ghi thêm dòng. Tiền rời tài khoản này thì tới tài khoản kia. Ghi sai thì sửa bằng một dòng mới theo chiều ngược lại."
+- "Không có trả lời **không** có nghĩa là \"thất bại\". Để `PENDING` rồi hỏi lại."
+- "**Ngày nào cũng đối chiếu số liệu với cổng thanh toán.** Không được bỏ bước này."
 quiz:
 - q: Vì sao không lưu tiền bằng double?
-  a: 0,1 + 0,2 không bằng đúng 0,3 trong số dấu phẩy động nhị phân. Dùng BIGINT theo đơn vị nhỏ nhất hoặc DECIMAL.
+  a: "Với double, 0.1 + 0.2 không đúng bằng 0.3. Dùng BIGINT với đơn vị nhỏ nhất (xu), hoặc DECIMAL."
 - q: Hoàn tiền thì sửa bút toán cũ đúng không?
-  a: Không. Thêm hai bút toán đảo chiều. Lịch sử phải giữ nguyên để kiểm toán.
+  a: "Không. Thêm hai dòng mới theo chiều ngược lại. Dòng cũ phải giữ nguyên, để lúc nào cũng kiểm tra được chuyện gì đã xảy ra."
 - q: Ghi sổ cái lúc nào?
-  a: Khi gateway xác nhận thành công, cùng transaction với việc đổi trạng thái payment.
+  a: "Khi cổng thanh toán báo \"đã trả tiền\", trong cùng transaction đổi trạng thái."
 - q: Dùng cổng thanh toán có token hoá thì hết trách nhiệm PCI-DSS chưa?
-  a: Chưa. Phạm vi nhỏ lại nhiều nhưng vẫn phải tự đánh giá theo mẫu phù hợp.
+  a: "Không. Việc phải làm ít đi nhiều, nhưng bạn vẫn phải làm bản tự đánh giá phù hợp."
 sources:
 - title: 'Stripe: Idempotent requests'
   url: https://docs.stripe.com/api/idempotent_requests
@@ -25,16 +25,16 @@ sources:
   url: https://www.pcisecuritystandards.org/
 ---
 
-### 21.1 Non-functional khác biệt
+### 21.1 Ở đây điều gì quan trọng
 
-- **Strong consistency tuyệt đối:** tiền không biến mất, không nhân đôi.
-- **Hiệu ứng đúng một lần** (effectively-once): request có thể tới nhiều lần nhưng tiền chỉ chuyển một lần, nhờ idempotency.
-- **Audit trail bất biến:** có thể truy vết mọi thay đổi.
-- **Compliance:** **PCI-DSS** (chuẩn bảo mật thẻ), thường **thu hẹp phạm vi** bằng **tokenization** qua gateway (mình không bao giờ chạm số thẻ thật; vẫn phải tự đánh giá theo mẫu SAQ phù hợp).
+- **Luôn đúng:** tiền không bao giờ biến mất và không bao giờ nhân đôi.
+- **Tác dụng một lần:** request có thể tới nhiều lần, nhưng tiền chỉ chuyển một lần.
+- **Lịch sử không ai sửa được.** Lần theo được từng bước.
+- **Quy định về thẻ (PCI-DSS).** Để cổng thanh toán giữ số thẻ và đưa bạn một **token**. Nhờ vậy phải kiểm tra ít hơn nhiều. Nhưng vẫn phải làm bản tự đánh giá (SAQ).
 
 ### 21.2 Estimate & API
 
-- **5M giao dịch/ngày ≈ 58 TPS**, peak ×10 ≈ **580 TPS**. Ghi nhiều, đọc ít → trọng tâm là **correctness**, không cần ES.
+- **5 triệu giao dịch mỗi ngày ≈ 58 mỗi giây (TPS)**, giờ cao điểm ×10 ≈ **580**. Ghi nhiều, đọc ít. Nên trọng tâm là **đúng**. Không cần ES.
 - **API:**
   - `POST /payments` — `Idempotency-Key` **bắt buộc**; body `{sourceAccountId, destAccountId, amount, currency}`
   - `GET /payments/{id}`
@@ -42,18 +42,18 @@ sources:
 
 ### 21.3 Bad → Good: Double-Entry Ledger
 
-**❌ Bad:** `accounts(balance)` + 2 `UPDATE`. Không có audit trail, khó đối soát, sửa nhầm là mất dấu.
+**❌ Dở:** bảng `accounts(balance)` và 2 câu `UPDATE`. Sau này không ai biết chuyện gì đã xảy ra, và sai thì không để lại dấu vết.
 
-**✅ Good — Sổ cái kế toán kép:**
+**✅ Tốt: sổ cái ghi hai dòng cho mỗi giao dịch (double-entry):**
 
 ```sql
 ledger_entries(id, transaction_id, account_id, entry_type DEBIT/CREDIT, amount, currency, created_at)
 ```
 
-- Mỗi giao dịch **≥ 2 dòng** (DEBIT & CREDIT), **tổng = 0**.
-- **Chỉ INSERT**, không UPDATE/DELETE (bất biến).
-- **Số dư tài khoản khách = `SUM(CREDIT) − SUM(DEBIT)`** (với hệ thống, tiền của khách là **nợ phải trả** nên CREDIT làm tăng; tài khoản loại tài sản thì ngược lại) (có thể cache, nhưng **ledger là nguồn sự thật**).
-- **Tổng DEBIT ≠ CREDIT = có bug.**
+- Mỗi giao dịch có **ít nhất 2 dòng** (≥ 2): một DEBIT và một CREDIT. **Cộng lại bằng 0.**
+- **Chỉ INSERT.** Không bao giờ UPDATE hay DELETE.
+- **Số dư của khách = `SUM(CREDIT) − SUM(DEBIT)`.** (Với bạn, tiền của khách là thứ bạn **đang nợ**, nên CREDIT làm nó tăng. Với tài sản của bạn thì ngược lại.) Có thể cache số dư, nhưng **sổ cái mới đúng**.
+- **Tổng DEBIT khác tổng CREDIT? Vậy là có bug.**
 
 🧪 **Ví dụ An chuyển 100 cho Bình (transaction T1):**
 
@@ -62,28 +62,28 @@ ledger_entries(id, transaction_id, account_id, entry_type DEBIT/CREDIT, amount, 
 | 1 | T1 | An | DEBIT | 100 |
 | 2 | T1 | Bình | CREDIT | 100 |
 
-Hoàn tiền = **thêm** 2 dòng đảo chiều (T2), **không sửa** dòng cũ.
+Muốn trả lại tiền, **thêm** 2 dòng mới theo chiều ngược lại (T2). **Đừng bao giờ sửa** dòng cũ.
 
-- **Amount** kiểu **`BIGINT` theo đơn vị nhỏ nhất** của tiền tệ (USD: cent; **VND và JPY không có phần lẻ**, lưu thẳng số đồng), luôn đi kèm cột `currency`, ❌ không FLOAT/DOUBLE (sai số làm tròn). 🧪 `0.1 + 0.2 = 0.30000000000000004` trong double.
+- **Số tiền** là **`BIGINT` theo đơn vị nhỏ nhất** của loại tiền. Với USD là cent. **VND và JPY không có số lẻ**, nên lưu thẳng con số. Luôn có cột `currency`. ❌ Không bao giờ dùng FLOAT hay DOUBLE. 🧪 Với double, `0.1 + 0.2 = 0.30000000000000004`.
 
 ### 21.4 State machine, idempotency, kiến trúc
 
-**State machine:**
+**Trạng thái nào được đi sau trạng thái nào:**
 
 ```
 PENDING → PROCESSING → SUCCEEDED | FAILED
 SUCCEEDED → REFUND_PENDING → REFUNDED
 ```
 
-Ghi `payment_status_history`; **không cho nhảy trạng thái** (VD không từ `FAILED` thẳng sang `REFUNDED`).
+Ghi mọi lần đổi vào `payment_status_history`. **Không được nhảy cóc** (ví dụ từ `FAILED` sang `REFUNDED`).
 
-**Idempotency:** `idempotency_key UNIQUE` ở DB. ⚠️ **Check-rồi-insert vẫn race** (2 request cùng check "chưa có" rồi cùng insert) → dựa vào UNIQUE constraint để một bên fail.
+**Chỉ một lần:** `idempotency_key UNIQUE` trong DB. ⚠️ **"Xem trước rồi chèn" không an toàn**: 2 request cùng thấy "chưa có" rồi cùng chèn. Có UNIQUE thì một cái bị lỗi, và đó đúng là điều bạn muốn.
 
-**Kiến trúc:** Payment Service + **Ledger DB** (ACID cho mỗi cặp DEBIT/CREDIT) + bảng idempotency + publish `PaymentSucceeded` lên Kafka; Gateway ↔ **webhook HMAC**.
+**Các phần:** Payment Service, **Ledger DB** (cả hai dòng trong một transaction), bảng lưu key, và sự kiện `PaymentSucceeded` lên Kafka. Cổng thanh toán gọi ta bằng **webhook có chữ ký (HMAC)**.
 
-**Reconciliation (đối soát):** job **cuối ngày** đối chiếu ledger với **settlement report** của gateway.
+**Đối soát (reconciliation):** mỗi đêm một job so sổ cái của ta với danh sách của cổng thanh toán (**settlement report**).
 
-- **Chỉ phát hiện & cảnh báo** (discrepancy report), ❌ **không tự sửa** (tiền thật, cần người duyệt).
+- Nó chỉ **tìm và báo** chỗ lệch. ❌ **Không bao giờ tự sửa.** Đây là tiền thật, nên phải có người quyết định.
 
 ### 21.5 📊 Sơ đồ sổ cái kép (double-entry ledger)
 
@@ -134,20 +134,20 @@ Ghi `payment_status_history`; **không cho nhảy trạng thái** (VD không t�
  ❌ KHÔNG tự động sửa (tiền thật) — để người/quy trình phê duyệt xử lý.
 ```
 
-### 21.9 Mở rộng: khái niệm thanh toán cần biết
+### 21.9 Đào sâu: các từ nên biết
 
-- **Authorization vs Capture:** *authorize* = **giữ** số tiền trên thẻ; *capture* = **thu** tiền thật (khách sạn/hãng bay thường auth trước, capture sau).
-- **Chargeback:** khách khiếu nại với ngân hàng phát hành thẻ → tiền bị rút lại; cần lưu **bằng chứng** (`price_locked`, log, webhook).
-- **Tokenization:** gateway trả token thay cho số thẻ → hệ thống của bạn **không chạm dữ liệu thẻ** (giảm phạm vi PCI-DSS).
-- **Double-spend:** cùng 1 khoản bị tiêu 2 lần do race → chống bằng `idempotency_key UNIQUE` + khoá/ràng buộc ở DB.
+- **Authorize và capture:** *authorize* = tiền bị **giữ** trên thẻ. *Capture* = giờ mới **trừ** thật. Khách sạn, hãng bay hay giữ trước, trừ sau.
+- **Chargeback:** khách khiếu nại với công ty thẻ, và tiền bị lấy lại từ bạn. Hãy giữ **bằng chứng** (`price_locked`, log, webhook).
+- **Tokenization:** bạn nhận token, không phải số thẻ. Bạn **không bao giờ đụng dữ liệu thẻ**, nên ít quy định PCI-DSS hơn.
+- **Double-spend:** cùng một khoản tiền tiêu hai lần, vì hai request chạy cùng lúc. `idempotency_key UNIQUE` và khoá hoặc ràng buộc trong DB sẽ chặn.
 
 ### 21.10 Cập nhật và mở rộng
 
 **Kiểm tra webhook cho đúng**
 
-1. Xác thực **chữ ký** trên **nội dung thô** của request, trước khi parse JSON.
-2. Kiểm tra mốc thời gian để chặn phát lại.
-3. Lưu event (khoá duy nhất là event ID) rồi trả `2xx` ngay; xử lý sau bằng hàng đợi.
-4. Không dựa vào thứ tự tới. Stripe gửi lại trong tối đa **3 ngày** và không hứa thứ tự.
+1. Kiểm tra **chữ ký** trên **nguyên văn**, trước khi đọc JSON.
+2. Kiểm tra thời gian, để không ai gửi lại cái cũ được.
+3. Lưu sự kiện (id của nó là unique key) và trả `2xx` ngay. Việc xử lý làm sau, qua hàng đợi.
+4. Đừng tin vào thứ tự. Stripe gửi lại tới **3 ngày** và không hứa đúng thứ tự.
 
-**Tiền và kiểu dữ liệu.** Không dùng `double`. Số lẻ tuỳ tiền tệ: USD 2 chữ số, VND và JPY 0, KWD 3. Khi chia tiền, phần dư phải được gán rõ cho một bên để tổng luôn khớp.
+**Lưu tiền thế nào.** Không bao giờ dùng `double`. Có bao nhiêu chữ số sau dấu phẩy? USD 2, VND và JPY 0, KWD 3. Khi chia tiền, quyết định ai nhận phần lẻ cuối, để tổng luôn đúng.

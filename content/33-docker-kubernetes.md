@@ -1,21 +1,21 @@
 ---
 number: 33
 title: Docker, Kubernetes & triển khai
-core: Container đóng gói app cùng môi trường; Kubernetes giữ cho số bản chạy thực tế luôn khớp với số bạn khai báo.
+core: "Container đóng gói app cùng mọi thứ nó cần. Kubernetes lo cho số bản đang chạy luôn đúng bằng số bạn yêu cầu."
 ideas:
-- Image nhỏ, chạy bằng user thường, và **layer ít đổi đặt trước** để tận dụng cache.
-- '**Readiness** hỏi nhận tải được chưa; **liveness** hỏi có cần restart không; **startup** che cho app khởi động chậm.'
-- Luôn đặt **memory request = limit** cho app Java; CPU limit quá thấp gây nghẽn (throttling) và chậm khởi động.
-- Rolling update không rớt request cần **graceful shutdown** và thời gian chờ để pod rời khỏi Service.
+- "Làm image nhỏ, chạy bằng user thường, và để **thứ ít thay đổi lên trước**, để build tận dụng cache."
+- "**Readiness**: giờ nhận request được chưa? **Liveness**: có bị treo không, có phải khởi động lại không? **Startup**: cho app chậm đủ thời gian khởi động."
+- "Với Java, đặt **memory request = limit**. CPU limit quá thấp thì app bị kìm lại và khởi động chậm."
+- "Muốn không rơi request nào khi rolling update, pod phải **làm xong việc rồi mới dừng**, và cần chút thời gian để rời khỏi Service."
 quiz:
 - q: Liveness probe thất bại thì gì xảy ra? Readiness thì sao?
-  a: 'Liveness: container bị restart. Readiness: pod bị gỡ khỏi Service nhưng không restart.'
+  a: "Liveness: container khởi động lại. Readiness: pod tạm thời không nhận request, nhưng không khởi động lại."
 - q: Vì sao app Java không đặt JAVA_OPTS mà vẫn chỉ dùng 1/4 RAM container?
-  a: MaxRAMPercentage mặc định 25%. Đặt 70–75 cho container chỉ chạy app đó.
+  a: "Mặc định MaxRAMPercentage là 25%. Đặt 70–75 nếu container chỉ chạy app này."
 - q: Requests và limits khác nhau thế nào?
-  a: 'Requests để scheduler chọn node và giữ chỗ. Limits là trần: vượt CPU thì bị bóp, vượt RAM thì bị giết.'
+  a: "Request là phần pod chắc chắn có, và Kubernetes dựa vào đó để chọn máy. Limit là mức tối đa. Quá CPU: bị kìm lại. Quá RAM: bị giết."
 - q: Blue-green và canary khác nhau ra sao?
-  a: Blue-green chuyển toàn bộ tải giữa hai môi trường. Canary chuyển dần từng phần và theo dõi số liệu.
+  a: "Blue-green: hai bản đầy đủ, và mọi người dùng chuyển sang cùng lúc. Canary: cho vài người dùng trước, và bạn theo dõi con số."
 sources:
 - title: 'Kubernetes: Ingress'
   url: https://kubernetes.io/docs/concepts/services-networking/ingress/
@@ -39,7 +39,7 @@ sources:
  Container ≠ VM: dùng chung kernel của host, cách ly bằng namespace + cgroup (giới hạn CPU/RAM) ⇒ nhẹ, khởi động tính bằng giây.
 ```
 
-- **Multi-stage build:** stage 1 có JDK + Maven để build, stage 2 chỉ chép `app.jar` vào image JRE nhỏ → image gọn, ít bề mặt tấn công.
+- **Multi-stage build:** bước 1 có JDK và Maven để build app. Bước 2 chỉ lấy `app.jar` đặt vào image JRE nhỏ. Kết quả gọn nhẹ, và ít chỗ để tấn công.
 
 ### 33.2 📊 Kiến trúc Kubernetes
 
@@ -53,7 +53,7 @@ sources:
  Bạn khai báo TRẠNG THÁI MONG MUỐN (3 replica) ─▶ K8s liên tục so sánh với thực tế và sửa cho khớp.
 ```
 
-### 33.3 📊 Các đối tượng K8s và quan hệ
+### 33.3 📊 Các đối tượng trong Kubernetes và cách chúng ghép với nhau
 
 ```
  Deployment (quản lý bản sao + rolling update)
@@ -79,7 +79,7 @@ sources:
     Readiness cũng phải cân nhắc: DB dùng chung mà chậm ⇒ MỌI pod rời Service cùng lúc. Spring Boot mặc định không đưa DB vào.
 ```
 
-- **Graceful shutdown:** nhận `SIGTERM` → ngừng nhận request mới → xử lý nốt request đang chạy → thoát (`server.shutdown=graceful`, **mặc định từ Spring Boot 3.4**, cùng `terminationGracePeriodSeconds`). Tránh mất request khi deploy.
+- **Graceful shutdown:** pod nhận `SIGTERM`. Nó không nhận request mới, làm nốt request đang có, rồi mới dừng. Đặt `server.shutdown=graceful` (**mặc định từ Spring Boot 3.4**) và `terminationGracePeriodSeconds`. Nhờ vậy deploy không rơi request nào.
 
 ### 33.5 📊 Chiến lược triển khai
 
@@ -93,7 +93,7 @@ sources:
  Nhược: rollback chậm hơn              Nhược: tốn gấp đôi tài nguyên         Nhược: cần routing + giám sát tốt
 ```
 
-- **DB migration an toàn khi rolling:** làm **tương thích ngược** theo từng bước (thêm cột nullable → deploy code ghi cả hai → backfill → deploy code đọc cột mới → xoá cột cũ ở đợt sau).
+- **Sửa bảng khi rolling update:** bản cũ và bản mới của app chạy cùng nhau một lúc, nên **bước nào cũng phải chạy được với cả hai**. Thêm cột cho phép null. Deploy code ghi cả hai cột. Chép dòng cũ. Deploy code đọc cột mới. Xoá cột cũ ở lần phát hành sau.
 
 ### 33.6 📊 Pipeline CI/CD
 
@@ -106,22 +106,22 @@ sources:
  Mỗi bước thất bại ⇒ dừng pipeline. Mọi thứ là code (Dockerfile, manifest, pipeline) để lặp lại được.
 ```
 
-### 33.7 The Twelve-Factor App (rút gọn)
+### 33.7 The Twelve-Factor App, nói ngắn gọn
 
 | Nguyên tắc | Ý nghĩa thực tế |
 | --- | --- |
-| Config ở môi trường | Không hardcode cấu hình; dùng biến môi trường/ConfigMap |
-| Stateless process | Không giữ session trong RAM của instance → scale ngang dễ |
-| Backing services là tài nguyên gắn kèm | DB, Redis, Kafka thay thế được bằng đổi URL |
-| Logs là stream | Ghi ra `stdout`; hạ tầng gom log (không tự ghi file) |
-| Dev/Prod giống nhau | Dùng cùng loại DB/Docker ở local (Testcontainers) |
-| Disposability | Khởi động nhanh, tắt êm (graceful) |
+| Cấu hình nằm ở môi trường | Không để cấu hình trong code. Dùng biến môi trường hoặc ConfigMap |
+| Process không giữ trạng thái | Không để session trong RAM của một server. Nhờ vậy dễ thêm server |
+| Dịch vụ ngoài là thứ cắm vào | DB, Redis, Kafka: đổi URL là dùng cái khác |
+| Log là một dòng chảy | Ghi ra `stdout`. Hệ thống khác gom log |
+| Máy dev giống production | Dùng cùng loại DB trên máy bạn (Docker, Testcontainers) |
+| Bật tắt dễ dàng | Khởi động nhanh, dừng gọn gàng |
 
 ### 33.8 Cập nhật và mở rộng
 
-**Ingress và Gateway API.** API Ingress vẫn dùng được nhưng đã **đóng băng**, Kubernetes khuyên dùng **Gateway API** cho hệ mới. Riêng **ingress-nginx** (controller phổ biến nhất của cộng đồng) đã **ngừng bảo trì từ tháng 3/2026**: không còn bản vá bảo mật, cần lên kế hoạch chuyển.
+**Ingress hay Gateway API?** Ingress vẫn chạy, nhưng **không có tính năng mới**. Kubernetes khuyên dùng **Gateway API** cho hệ thống mới. Và cẩn thận với **ingress-nginx**, controller phổ biến nhất: **từ tháng 3/2026 không còn ai bảo trì**, nên không có bản vá bảo mật nữa. Hãy lên kế hoạch chuyển đi.
 
-**Vì sao cần `preStop`?** K8s gửi SIGTERM và gỡ pod khỏi Service **song song**. Trong khoảnh khắc đó vẫn có request tới pod đang tắt. Một `preStop` ngủ 5–10 giây cho hệ thống kịp cập nhật:
+**Vì sao cần `preStop`?** Kubernetes làm hai việc **cùng lúc**: bảo pod dừng, và đưa nó ra khỏi Service. Trong khoảnh khắc đó request vẫn tới cái pod đang dừng. Hãy cho nó ngủ 5–10 giây trước:
 
 ```yaml
 lifecycle:
@@ -130,4 +130,4 @@ lifecycle:
 terminationGracePeriodSeconds: 45    # preStop + thời gian graceful shutdown + dự phòng
 ```
 
-**Dockerfile nhiều layer cho Spring Boot** (3.3 trở lên) dùng `java -Djarmode=tools -jar app.jar extract --layers`. Cách cũ `-Djarmode=layertools` đã bị thay.
+**Dockerfile chia layer cho Spring Boot** (3.3 trở đi): `java -Djarmode=tools -jar app.jar extract --layers`. Cách cũ `-Djarmode=layertools` đã bị thay.

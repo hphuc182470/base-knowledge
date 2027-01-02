@@ -1,21 +1,21 @@
 ---
 number: 17
 title: Flight Booking
-core: "The problem is not finding flights; it is that two people must never buy the same seat, even when payments arrive late or twice."
+core: "Finding flights is easy. The hard part: two people must never buy the same seat, even when a payment comes late or twice."
 ideas:
-- "There are many **reads**, so serve them from a cache/Elasticsearch and accept slightly old data; for **booking**, the DB is the source of truth."
-- "A **temporary hold with an expiry** separates choosing a seat from paying for it."
-- "The final safeguard against overselling is **one `UPDATE … WHERE available >= n` statement** in the DB; Redis is only a shield against load."
-- "Payment callbacks can be duplicated, late or out of order. Every step must be **idempotent** and backed by **reconciliation**."
+- "Many people **search**, so search reads from a cache or Elasticsearch, and the data may be a little old. For **booking**, only the DB tells the truth."
+- "First **hold** the seat for a few minutes. Then the customer pays."
+- "One statement in the DB makes sure that no seat is sold twice: **`UPDATE … WHERE available >= n`**. Redis only keeps the crowd away from the DB."
+- "The message \"paid\" can come twice, late, or in the wrong order. So every step must be safe to do twice (**idempotent**), and a job **compares the numbers** later (reconciliation)."
 quiz:
 - q: "Redis has already deducted the seat, so why must the DB check again?"
-  a: "Redis can lose data on failover or drift from the DB. The DB is the last safeguard that prevents overselling."
+  a: "Redis can lose data, or say something different from the DB. The DB has the last word, so nothing is sold twice."
 - q: "What if the payment webhook arrives twice?"
-  a: "The second one updates 0 rows because the status has changed, or hits the unique key payment_id + status. Return 200 and do nothing."
+  a: "The second one changes nothing: the status is already different, or the unique key payment_id + status refuses it. Answer 200 and do nothing."
 - q: "The gateway timed out and you do not know whether the money was charged. What now?"
-  a: "Keep the status PENDING and do not report failure. Ask the gateway again with the same idempotency key, and let the reconciliation job settle it."
+  a: "Leave it PENDING. Do not say \"failed\". Ask the gateway again with the same idempotency key, and let the reconciliation job decide."
 - q: "Why do held seats need a TTL?"
-  a: "If the customer walks away, the seat must return to stock by itself. Without a TTL you run out of seats that nobody bought."
+  a: "If the customer goes away, the seat must become free by itself. Without a TTL, seats are blocked that nobody has bought."
 sources:
 - title: 'PostgreSQL: Explicit Locking'
   url: https://www.postgresql.org/docs/current/explicit-locking.html
@@ -27,12 +27,12 @@ sources:
 
 ### 17.1 Clarify & Estimate
 
-- **Functional:** search (with **transit**), booking for several passengers, choosing a cabin class, paying through a gateway, cancelling tickets.
-- **Non-functional:** **strong consistency** when holding seats (never sell one twice); search **< 200ms**.
-- **Estimate:** 10M searches/day, 1% convert → **100k bookings/day** ≈ **1–2 write QPS** vs **~115 read QPS on average, peak ×10 ≈ 1,200 QPS**.
-  - **Conclusion:** **separate the Search path from the Booking path** (huge reads must not slow down critical writes).
+- **What it must do:** search (also with a **change of plane**), book for several people, choose a class, pay, cancel.
+- **How good it must be:** a seat is **never sold twice**. Search takes **< 200ms**.
+- **How much:** 10M searches a day. 1% of them book: **100k bookings a day**, only **1–2 writes a second**. But **~115 reads a second**, and at the busiest hour ×10, about **1,200**.
+  - **So:** **separate Search from Booking**. Many reads must not slow down the few important writes.
 
-### 17.2 Domain model (precise terms)
+### 17.2 The words we use
 
 | Concept | Definition | Example |
 | --- | --- | --- |
@@ -50,16 +50,16 @@ GET    /bookings/{id}
 DELETE /bookings/{id}
 ```
 
-**Why is `initiate-payment` separate from creating the booking** (instead of returning a redirect URL from `POST /bookings`)?
+**Why does payment have its own call, `initiate-payment`?** Why not return the payment link from `POST /bookings`?
 
-1. **SRP:** each API does one job.
-2. **A gateway failure does not fail the seat hold** (the seat is still held and the user can try paying again).
-3. **A flexible FE:** the payment method can be chosen later.
-4. **The URL does not expire** while the user hesitates (it is created when needed).
+1. Each API does **one job** (SRP).
+2. **If the gateway is down, the seat is still held.** The user can try to pay again.
+3. The user can **choose how to pay** later.
+4. The link is made only when it is needed, so **it does not end** while the user is thinking.
 
-- Real payments are **async + webhook**.
+- The result of a payment comes **later, by webhook**.
 
-### 17.4 DB (tier model → specific-seat model)
+### 17.4 The tables (count seats by class, or name each seat)
 
 ```
 flights(flight_id, flight_number, aircraft_id, origin, destination, depart_time, arrive_time)
@@ -79,9 +79,9 @@ payments(payment_id, booking_id, amount, status, created_at)
 processed_webhooks(webhook_event_id PK, processed_at)
 ```
 
-- **`price_locked`:** the price when the user **started booking**, **stored in the DB** (evidence for invoices / complaints); Redis only holds it temporarily before confirmation.
-- **`booking.expires_at`** is stored in the DB (not a Redis-style TTL) for the **cleanup job** to use.
-- **Two models:** **tier** (count the seats left per class: simple, fits when seats cannot be chosen) and **specific seats** (12A, 12B…: when customers choose a seat).
+- **`price_locked`:** the price at the moment the user **started to book**. It is **in the DB**, because you need it for the invoice and for complaints. Redis holds it only for a short time.
+- **`booking.expires_at`** is in the DB too, so that the **cleaning job** can use it.
+- **Two models.** **By class:** count how many seats are left. Simple, when people cannot choose a seat. **By seat:** 12A, 12B… when people choose one.
 
 ### 17.5 Architecture
 
@@ -89,23 +89,23 @@ processed_webhooks(webhook_event_id PK, processed_at)
 Client → API Gateway → A separate LB for each service → service
 ```
 
-- **API Gateway:** routes `/bookings` and `/search`; **does not expose Payment to the outside**.
+- **API Gateway:** sends `/bookings` and `/search` to the right service. **Nobody outside can reach Payment.**
 - **Booking:** Redis + Aurora (Writer/Reader). **Payment:** Redis (pending) + Payment DB. **Search:** Elasticsearch.
-- Everything sits inside the **Backend boundary** (including the Consumer/Indexer service). **Debezium + Kafka** are shared infrastructure. The **Payment Gateway** (a third party) is **outside the boundary**; its webhook enters the Payment Service.
-- **Booking calls Payment through an internal LB** (`payment-service.internal`): Payment is an **internal service** → a **smaller attack surface**; every request through Booking has already been **authenticated/authorised**.
-  - **The exception: the webhook must be public.** Use a **separate domain/path** (`webhooks.domain.com`), a **WAF / IP allowlist**, its own rate limit, and **HMAC** protection.
-- **Why Search is separate:** *noisy neighbour* (CPU, connection pool, lock contention); **independent scaling**; **eventual consistency** is acceptable (the real seat count is always **verified again when booking**).
-- 💡 Draw **2 separate diagrams**: **structure** (who owns what) and **flow** (who calls whom).
+- All our services, also the one that fills Elasticsearch, are **inside our own network**. **Debezium and Kafka** are shared by all. The **Payment Gateway** is another company, so it is **outside**. Its webhook comes to our Payment Service.
+- **Booking calls Payment inside the network** (`payment-service.internal`). So attackers have **fewer doors**, and every request has already been checked in Booking.
+  - **Only the webhook must be open to the outside.** Give it its **own address** (`webhooks.domain.com`), let in **only the IPs of the gateway** (WAF), set its own rate limit, and check the signature (**HMAC**).
+- **Why is Search separate?** It cannot take CPU and connections away from Booking. You can give it more machines alone. And it may be a little behind, because the real number of seats is **checked again when you book**.
+- 💡 Draw **2 pictures**: one shows **who owns what**, the other shows **who calls whom**.
 
-### 17.6 Redis for the tier model
+### 17.6 Redis when you count by class
 
 | Key | Purpose | TTL |
 | --- | --- | --- |
-| `seat_lock:{flightId}:{seatClass}` | An **atomic counter** with `DECR/INCR` | No short TTL (lives while seats are on sale) |
+| `seat_lock:{flightId}:{seatClass}` | A **counter** of free seats (`DECR/INCR`) | No short TTL (it lives as long as the flight is on sale) |
 | `booking:pending:{bookingId}` | A hold waiting for payment | 5' |
 | `payment:pending:{paymentId}` | Waiting for the webhook | 15' |
 
-**Multi-key, all-or-nothing Lua** (booking several legs: either deduct every leg or deduct nothing):
+**Several flights in one booking: all or nothing.** One Lua script takes a seat on every flight, or on none:
 
 ```lua
 local n = tonumber(ARGV[1])                            -- number of passengers
@@ -118,35 +118,35 @@ for i,key in ipairs(KEYS) do redis.call('DECRBY', key, n) end
 return 1
 ```
 
-- Returning seats must also `INCRBY` exactly `n`. With Redis Cluster, the keys must share a hash slot (e.g. `seat_lock:{F1-F2-F3}:…` is not feasible for every combination) → this design assumes 1 primary + replicas.
-- Return values: `1` = held successfully; `0` = sold out; `-1` = missing from the cache (unknown) → fall back to the DB.
-- ⚠️ **A bug that was fixed:** `GET ... or 0` mistakes a **missing key** for "sold out" or "available". **The rule: a missing key ≠ "available"** → return `-1` and **fall back to the DB** (`SELECT FOR UPDATE`, then `SET` Redis again).
-- 🎤 Whenever a **cache "makes the decision"**, ask: *"if the cache is empty, does the system err towards permissive or strict?"* → always **fail towards strict / fall back to the DB**.
+- When you give seats back, `INCRBY` by exactly `n`. In a Redis Cluster all these keys must be in the same slot, and that is not possible for every mix of flights (`seat_lock:{F1-F2-F3}:…`). So we use 1 primary with replicas.
+- The script answers `1`: you have the seats. `0`: sold out. `-1`: Redis does not know, so ask the DB.
+- ⚠️ **A mistake we fixed:** `GET ... or 0` treats a **missing key** like "0 seats". **But "I do not know" is not a number.** Return `-1` and **ask the DB** (`SELECT FOR UPDATE`, then `SET` the key in Redis again).
+- 🎤 If a **cache decides something**, always ask: *"What happens when the cache is empty? Does it say yes, or does it say no?"* Choose the **safe side: ask the DB**.
 
-**Seeding (loading the initial data into Redis):**
+**How do the numbers get into Redis?**
 
-- `SET` it actively when a **flight is created** (1 command per seat class, no loop over seats).
-- **Self-heal:** when the script returns `-1` → reload from the DB.
-- A periodic **scheduler** uses `SET ... NX` (never overwrites a correct value, which avoids a race with `DECR`).
+- When a **flight is created**, `SET` it (1 command for each class).
+- When the script says `-1`, load it from the DB (**it heals itself**).
+- A **job** checks from time to time, with `SET ... NX`. This never changes a value that is already there.
 
-**Lock as soon as the booking is created** (do not wait for payment): if you wait, **2 people both fill in their details and only then discover there is no seat** → a poor experience.
+**Hold the seat as soon as the booking is created**, not at the payment. If not, **2 people type in all their data, and then one of them hears: sorry, no seat**.
 
 ### 17.7 The specific-seat model (12A…)
 
 | Key | Meaning |
 | --- | --- |
-| `seat_cache_ready:{flightId}` | A flag for "the cache is initialised". It tells **"nobody has booked yet"** from **"Redis lost the data"** (because an empty Set and a missing key both return `EXISTS=0`) |
-| `unavailable_seats:{flightId}` | A **Set** of held/sold seats; starts empty and **grows**. Caching **unavailable** rather than available seats avoids seeding N seats per flight |
+| `seat_cache_ready:{flightId}` | A flag: "this cache is filled". Without it you cannot tell **"nobody has booked yet"** from **"Redis lost its data"**, because both look empty (`EXISTS=0`) |
+| `unavailable_seats:{flightId}` | A **Set** of seats that are taken. It starts empty and **grows**. So you do not have to load all free seats first |
 
-- The seat map is a **static template** per `aircraft_type` (computed by a function, not stored dynamically).
-- **Lua:** check `seat_cache_ready` → `SISMEMBER` for each seat → **if all are free, `SADD`** (atomic).
+- The map of the seats is **fixed for each type of plane** (`aircraft_type`). You do not store it again for each flight.
+- **The Lua script:** is `seat_cache_ready` there? Is one of the seats taken (`SISMEMBER`)? **If all are free, take them all (`SADD`)**, in one step.
   - If `-1` / the connection fails → DB: `SELECT ... status='AVAILABLE' FOR UPDATE` for each seat → `UPDATE status='RESERVED', version+1`.
-- **Returning a seat:** `SREM`. (Forgetting an `SREM` is wrong for only **1 seat**, and the reconcile job fixes it. That is **milder** than a counter with a missed `INCR`, which skews **the whole total**.)
-- **Optimistic locking per seat** (a conflict only happens when 2 people choose **exactly the same seat**); the tier counter can stay, to show quickly that "this tier has seats".
-- The **seat map** is viewed through the Booking Service (not ES); Search only needs to know "available/sold out per tier".
-- Seeding specific seats: **1 `SADD` command with many members** (not 1 round trip per seat).
+- **Giving a seat back:** `SREM`. If you forget it once, only **1 seat** is wrong, and a job repairs it. With a counter, one forgotten `INCR` makes **the whole number** wrong.
+- **Optimistic locking for each seat:** two people disturb each other only when they want **exactly the same seat**. You can keep the counter too, to show quickly "this class has seats".
+- The **seat map** comes from the Booking Service, not from Elasticsearch. Search only needs to know "free or full".
+- Load many seats with **1 `SADD`**, not with one call for each seat.
 
-### 17.8 The flows
+### 17.8 Step by step
 
 **F1 – Create Booking**
 
@@ -154,74 +154,74 @@ return 1
 2. Lua Redis (multi-leg).
 3. If `-1`/Redis error → **DB fallback** with `FOR UPDATE`.
 4. `SET booking:pending` TTL 5'.
-5. In **one short transaction, closed at once**: `UPDATE seat_inventory … WHERE available_seats >= n` for each leg + `INSERT bookings PENDING_PAYMENT`. If any leg updates 0 rows → roll back, return the seats to Redis, report sold out. **This is what really prevents overselling**; Redis only absorbs load.
+5. **One short transaction:** `UPDATE seat_inventory … WHERE available_seats >= n` for each flight, and `INSERT bookings PENDING_PAYMENT`. Did one flight change 0 rows? Roll back, give the seats back in Redis, and say "sold out". **This step really protects you.** Redis only takes away the crowd.
 6. Return `{bookingId, expiresAt}`.
 
-**F2 – Initiate Payment**: Booking **reads straight from the DB** (not the cache: correctness matters and the rate is low):
+**F2 – Start the payment.** Booking **reads from the DB**, not from the cache, because it must be right:
 
-- `user_id` matches the JWT (if not → **403**);
-- `status = PENDING_PAYMENT` (if not → **409**);
-- `expires_at` has not passed (if it has → **410**);
-  → call the Payment API → Payment `INSERT payment PENDING` + `SET payment:pending` 15' → call the Gateway for a `redirectUrl` → the FE redirects.
+- Is it your booking (`user_id` in the JWT)? If not: **403**.
+- Is it still `PENDING_PAYMENT`? If not: **409**.
+- Is there still time (`expires_at`)? If not: **410**.
+  → Then Payment saves `INSERT payment PENDING` and `SET payment:pending` for 15', asks the gateway for a `redirectUrl`, and the browser goes there.
 
-**F3 – Payment OK (Choreography)**
+**F3 – Paid (Choreography)**
 
-1. Gateway → **webhook** to the Payment API.
-2. Verify **HMAC + timestamp + `processed_webhooks`**.
+1. The gateway calls our **webhook**.
+2. We check the signature (**HMAC**), the **time**, and if we have seen it before (`processed_webhooks`).
 3. `GET payment:pending` for the `bookingId`; `UPDATE SUCCEEDED`; `DEL` the cache.
-4. Write the event to the **outbox in the same transaction** as `UPDATE SUCCEEDED`, and only then publish to `payment-events` (avoids a dual write, see 15.4c Case 4).
+4. We write the event into the **outbox, in the same transaction** as `UPDATE SUCCEEDED`. Only then does it go to `payment-events` (see 15.4c Case 4).
 
-   ⚠️ `booking:pending` lives 5' but `payment:pending` lives 15', so a customer may pay **after** the booking is `EXPIRED`. Then `UPDATE … WHERE status='PENDING_PAYMENT'` affects 0 rows → **refund automatically**, do not revive the booking. A neater way: make the gateway's payment session expire no later than the booking's `expires_at`.
-5. The Booking consumer (checks `processed_events`) → `UPDATE CONFIRMED` (+ seats → `BOOKED`), `DEL booking:pending` (**the seat lock stays**).
-6. **WebSocket** notifies the FE.
+   ⚠️ The booking is held for 5', but the payment may take 15'. So a customer can pay when the booking is already `EXPIRED`. Then `UPDATE … WHERE status='PENDING_PAYMENT'` changes 0 rows. **Give the money back automatically.** Do not bring the booking back to life. Even better: the payment page ends no later than `expires_at`.
+5. Booking reads the event (is it new? `processed_events`), sets `CONFIRMED`, marks the seats `BOOKED`, and deletes `booking:pending`. **The seats stay taken.**
+6. The browser hears about it through a **WebSocket**.
 
-**F4 – Payment fails (compensation):** Booking `UPDATE CANCELLED`, **returns the seats** (`INCR`/`SREM`; Redis error → DB fallback), `DEL` pending, reports the error over WebSocket.
+**F4 – The payment failed (undo):** Booking sets `CANCELLED`, **gives the seats back** (`INCR`/`SREM`, or in the DB if Redis is down), and tells the browser.
 
-**F5 – Expiry cleanup** (`@Scheduled` every minute): scan the DB for `PENDING_PAYMENT AND expires_at < now()` → `EXPIRED`, return the seats, `DEL` the cache. This is a **layer of protection independent** of Kafka/Redis.
+**F5 – Nobody paid** (`@Scheduled`, every minute): find `PENDING_PAYMENT AND expires_at < now()` in the DB, set `EXPIRED`, give the seats back. This works even when Kafka and Redis are down.
 
-**F6 – CDC:** every Aurora change → Debezium (WAL) → a **CDC topic** (separate from `payment-events`) → Indexer → ES.
+**F6 – Search stays up to date:** every change in the DB → Debezium → a **CDC topic** (not `payment-events`) → Indexer → Elasticsearch.
 
-**More points to remember:**
+**Also remember:**
 
-- **Reconcile scheduler** (specific-seat model): `SREM` seats the DB already marks `AVAILABLE` but that are still in `unavailable_seats` (**idempotent**).
-- **The UI after payment:** the gateway **redirects the browser** to `redirect_uri` (only a **UX signal**; the tab can be closed or the call forged) **and** calls the **webhook server-to-server** (the **source of truth**). The FE **polls/uses WebSocket** to get the real status.
-- **When a payment's TTL expires in Redis:** a TTL **does not "release the room/seat" by itself**; it only deletes its own key. You need:
-  - **Keyspace Notifications** (may be **missed** when Redis restarts or the subscriber is down; Pub/Sub keeps no history), or
-  - ✅ more reliable: a **scheduler that reads the DB**.
-  - The scheduler always goes **one way, DB → Redis**; **the DB is the source of truth**.
+- **A repair job** (when you store each seat): if the DB says `AVAILABLE` but the seat is still in `unavailable_seats`, remove it with `SREM`. Doing it twice does no harm.
+- **After the payment, two things happen.** The browser goes back to our page (`redirect_uri`). **Do not trust this**: the user can close the tab, and anybody can fake it. And the gateway calls our **webhook**, from server to server. **This is the truth.** The page then asks our server for the real status.
+- **When a key in Redis expires, only the key is gone. The seat is not free by itself.** Somebody has to do that:
+  - **Keyspace Notifications** tell you when a key expires, but you can **miss** one (Redis restarts, or nobody is listening), or
+  - ✅ better: a **job that looks into the DB**.
+  - The job always copies **from the DB to Redis**, never back. **The DB is right.**
 
-### 17.9 When do Redis and the DB drift apart?
+### 17.9 When do Redis and the DB say different things?
 
-- Redis **restarts and loses keys** (AOF `everysec` loses ≤ 1s) before they expire.
-- **A Keyspace Notification is missed.**
-- The Redis write **succeeds** but the DB `INSERT` **fails** (or the other way round).
+- Redis **restarts and loses some keys** (with AOF `everysec`, at most about 1s).
+- **You missed a notification.**
+- Redis was changed, but the DB `INSERT` **failed**, or the other way round.
 
-**How to handle it:** a scheduler that reads the DB, **always a DB fallback**, and **idempotent** operations (safe to run many times).
+**What to do:** a job that compares with the DB, **always ask the DB when Redis does not know**, and only steps that are **safe to do again**.
 
-### 17.10 Idempotency (3 places)
+### 17.10 The same request twice (3 places)
 
 | Place | How |
 | --- | --- |
-| **1. Client** | `Idempotency-Key` on `POST /bookings` (against double submits/retries) → store the key in `bookings` (UNIQUE) and return the old result |
-| **2. Webhook** | Use the gateway's `event_id` as the key, in a `processed_webhooks` table. Gateways retry for up to ~3 days → **keep 7 days**, then clean up with a scheduler; for a large table → **partition by day + `DROP PARTITION`** |
-| **3. Kafka consumer** | `processed_events` (key `paymentId-status`; keep it **longer than the topic's retention**, 7 days by default) |
+| **1. The customer** | `Idempotency-Key` on `POST /bookings` (double click, retry). Store it in `bookings` (UNIQUE) and return the old answer |
+| **2. The webhook** | Store the `event_id` of the gateway in `processed_webhooks`. Gateways try again for up to ~3 days, so **keep it 7 days**. Is the table big? **Partition by day and `DROP PARTITION`** |
+| **3. The Kafka consumer** | `processed_events` with the key `paymentId-status`. Keep it **longer than the topic keeps its messages** (7 days by default) |
 
-- ✅ Put idempotency at **every point that receives requests which may be repeated**; when **you call out with retries**, send a key along.
-- The gateway has its own idempotency key, but it only protects the **you → gateway** direction.
+- ✅ Protect **every door where a request can come twice**. And when **you call somebody and may try again**, send a key with it.
+- The gateway has its own key, but that protects only the way **from you to the gateway**.
 
-🧪 **A duplicate webhook:** the Gateway sends the "payment OK" webhook twice (because of a retry). 1st → insert `processed_webhooks(event_id=E1)` succeeds, process it. 2nd → inserting `E1` violates the PK → skip it. The booking is confirmed only once.
+🧪 **A webhook comes twice:** the gateway sends "paid" two times. First time: `processed_webhooks(event_id=E1)` is saved, and we do the work. Second time: `E1` is already there, so we skip it. The booking is confirmed once.
 
-### 17.11 Webhook security
+### 17.11 Is this webhook real?
 
-1. A **separate domain**, WAF / IP allowlist.
-2. **HMAC-SHA256**(secret, `timestamp + "." + rawBody`): the gateway signs; you recompute and compare.
-3. Read the **raw body** (do not let Jackson parse it first; the signature covers the **exact bytes**).
-4. Compare in **constant time** (`MessageDigest.isEqual`) against **timing attacks**.
-5. Check the **timestamp** (≈ ±5') against **replay** (an attacker resending an old webhook).
+1. Its **own address**, and only known IPs may come in (WAF).
+2. **A signature.** The gateway computes **HMAC-SHA256**(secret, `timestamp + "." + rawBody`). You compute it too. The same? Then it is real.
+3. Use the **raw text** of the request, before Jackson reads it. The signature is for **exactly these bytes**.
+4. Compare with `MessageDigest.isEqual`. It **always takes the same time**, so an attacker cannot learn anything from the speed (**timing attack**).
+5. Is the **time** in it about now (±5')? If not, somebody may be sending an old webhook again (**replay**).
 
 ### 17.12 Multi-leg in SQL (a real interview question)
 
-**The problem:** book 3 legs, deducting 2 seats on each; either deduct all 3 legs or deduct nothing.
+**The task:** book 3 flights, 2 seats on each. Either all 3 work, or nothing changes.
 
 **Way 1: 2 steps inside `@Transactional`:**
 
@@ -232,7 +232,7 @@ SELECT * FROM seat_inventory WHERE flight_id IN (1,2,3) AND seat_class=? ORDER B
 UPDATE seat_inventory SET available_seats = available_seats - 2 WHERE flight_id=? AND seat_class=?;  -- one leg at a time
 ```
 
-- Choose **Pessimistic**, because with Optimistic a conflict on 1 leg means **retrying the whole transaction**.
+- Choose **pessimistic** here. With optimistic, trouble on 1 flight means **doing everything again**.
 
 **Way 2: 1 statement:**
 
@@ -241,30 +241,30 @@ UPDATE seat_inventory SET available_seats = available_seats - :n
 WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
 ```
 
-- Check + write are **atomic** in 1 statement, **but** UPDATE handles **each row independently** → you must check **`rowsAffected == number of legs`**; if it falls short, `throw` so that `@Transactional` **rolls back the legs already deducted**.
-- **Faster** (1 round trip); Way 1 knows **which leg is short before writing**, which is easier to log.
-- ⚠️ `UPDATE … IN (...)` **does not guarantee the row lock order**, so two overlapping multi-leg transactions can still deadlock. The DB aborts one (`40P01` in PostgreSQL) → you need a retry. Way 1 has `ORDER BY … FOR UPDATE` and avoids this.
+- Checking and writing are **one step**. **But** each row is handled alone: 2 flights can work and the third not. So check **`rowsAffected == number of flights`**. If it is less, `throw`, and `@Transactional` **gives back the seats already taken**.
+- **Faster** (1 trip to the DB). Way 1 knows **which flight is full before it writes**, which is nice for the log.
+- ⚠️ `UPDATE … IN (...)` **locks the rows in any order**, so two bookings can block each other (deadlock). The DB stops one of them (`40P01` in PostgreSQL), and you try again. Way 1 uses `ORDER BY … FOR UPDATE` and has no such problem.
 
-**Overall:**
+**In short:**
 
-- Both are safe **if they run in 1 transaction**; the difference is mainly performance.
-- 🎤 Explain clearly: separating **check and act** is **TOCTOU**: 2 requests both read "5 left" and then overwrite each other.
-- Multi-leg within **1 DB** is ordinary ACID; **a Saga is only needed at the boundary with Payment**.
+- Both ways are safe **inside 1 transaction**. The difference is mostly speed.
+- 🎤 "If I first look and then write, two requests can both read '5 left', and one covers the other. That is called **TOCTOU**."
+- Several flights in **1 database** are a normal transaction. **You need a Saga only between Booking and Payment.**
 
-### 17.13 Comparing ways to prevent races
+### 17.13 Three ways to stop a race
 
 | Approach | Latency | Consistency | Complexity |
 | --- | --- | --- | --- |
-| **Direct pessimistic lock** | Fast with little contention | Very high | Low |
-| **Redis gate + TTL** | Very fast | High (if synced correctly) | Medium |
-| **Outbox + Polling/CDC** | Slower | Very high (no lost requests) | High |
+| **A lock in the DB** | Fast, if few people want the same row | Always right | Easy |
+| **Redis in front + TTL** | Very fast | Right, if Redis and the DB agree | Medium |
+| **Outbox + polling or CDC** | Slower | Always right, no request is lost | Hard |
 
-- **Downsides of a Redis gate:** one more dependency (needs a fallback), two sources that can drift, and multi-key operations need Lua/MULTI.
-- **Pessimistic locks and reading:** an ordinary `SELECT` is not blocked; ES takes most of the read traffic, but **Booking's own verification** still reads the main DB.
-- **Flash sales:** Optimistic can cause a **retry storm** → use Pessimistic / `SKIP LOCKED`.
-- ❌ **Never hold a DB transaction open while waiting for payment:** the transaction takes only **a few ms** when creating the booking; waiting for payment is **async**, through TTL + webhook.
+- **Redis in front** is one more thing that can break. It can say something different from the DB. And for several keys you need Lua.
+- **A lock does not stop reading:** a normal `SELECT` still works. Elasticsearch takes most of the reads, but Booking itself always checks in the DB.
+- **Flash sale:** with optimistic locking, everybody fails and tries again (**retry storm**). Use a pessimistic lock or `SKIP LOCKED`.
+- ❌ **Never keep a transaction open while the customer pays.** The transaction takes only **a few ms**. Waiting is done with the TTL and the webhook.
 
-### 17.14 Short presentation (a 9-step script)
+### 17.14 The whole talk in 9 steps
 
 `1 Clarify → 2 Estimate → 3 API → 4 DB → 5 Architecture with 3 services → 6 Bad→Good (1 cluster → writer/reader → CDC+ES) → 7 Race conditions (Redis+Lua+fallback+Optimistic) → 8 Idempotency & webhook → 9 Saga Choreography + cleanup scheduler → Resilience`
 
@@ -288,7 +288,7 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
                    Payment Gateway ────┘  redirect/webhook  (third party, OUTSIDE the boundary)
 ```
 
-**What to stress:** Payment is *internal* (only Booking calls it); the webhook is the **public exception**; Search is separate so it does not compete with Booking for resources.
+**Say this:** Payment is *inside* our network, and only Booking calls it. The webhook is the **only open door**. Search is separate, so it cannot slow down Booking.
 
 ### 17.16 📊 Sequence F1: Create Booking
 
@@ -399,17 +399,17 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
  Always one way: DB ───────────────▶ Redis (the DB is the source of truth). Works even if Kafka/Redis have had trouble.
 ```
 
-### 17.24 The "what if X is down?" table (failure matrix)
+### 17.24 What if X is down?
 
 | Component down | Symptom | How the system copes |
 | --- | --- | --- |
-| **Redis** | Lua/connection errors, or `-1` | Fall back to **DB `FOR UPDATE`**; accept being slower; the return path (`INCR/SREM`) falls back too |
-| **Kafka** | Publish errors | The outbox/job scans again; schedulers do not depend on Kafka; consumers are idempotent when it comes back |
-| **Payment Service** | Calls time out | Circuit Breaker + "try again later" fallback; the booking stays PENDING and its seats are released on expiry |
-| **Elasticsearch** | Search errors | Fall back to the **Aurora Reader** (accept slower/less flexible search) |
-| **Aurora Writer** | Cannot write | Fail over to a replica (usually under 60 seconds); retry with idempotency |
+| **Redis** | Errors, or `-1` | Use the **DB with `FOR UPDATE`**. Slower, but right. Giving seats back (`INCR/SREM`) goes through the DB too |
+| **Kafka** | Events cannot be sent | They wait in the outbox. The cleaning jobs do not need Kafka. When it is back, the consumers skip doubles |
+| **Payment Service** | Calls time out | The circuit breaker opens: "please try again later". The booking stays PENDING, and later its seats become free |
+| **Elasticsearch** | Search errors | Search in the **Aurora Reader**. Slower and simpler |
+| **Aurora Writer** | Nobody can write | A replica becomes the new writer (usually in less than 60 seconds). Try again with the same key |
 | **Aurora Reader** | Read errors | The LB switches to another Reader (needs ≥ 2) |
-| **Payment gateway** | Webhook late/lost | The webhook is retried for ~3 days; the scheduler expires bookings; the FE polls the status; you can also query the transaction status yourself |
+| **Payment gateway** | The webhook is late or lost | They try again for ~3 days. Our job ends old bookings, the page asks for the status, and we can ask the gateway ourselves |
 
 ### 17.25 📊 How the architecture evolves (bad → good)
 
@@ -427,10 +427,10 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
 
 ### 17.26 Updates and further notes
 
-**Checklist when presenting this problem**
+**Before you finish, check that you said this:**
 
-- The customer books for **n people**: hold and return exactly `n`, not 1.
-- Several legs: lock with `ORDER BY flight_id` to avoid deadlocks.
-- The customer pays **after** the booking has expired: refund, do not revive the booking.
-- Redis loses data: reload from the DB; do not treat "no key" as "seats available".
-- Confirm the booking and publish the event in one transaction, thanks to the outbox.
+- One booking can be for **n people**. Take and give back exactly `n` seats, not 1.
+- Several flights: lock them with `ORDER BY flight_id`, so there is no deadlock.
+- The customer pays when the booking is **already over**: give the money back.
+- Redis lost its data: load it again from the DB. "No key" does not mean "there are seats".
+- Save the booking and the event in one transaction (outbox).

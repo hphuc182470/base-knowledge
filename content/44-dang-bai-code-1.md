@@ -1,19 +1,19 @@
 ---
 number: 44
 title: "Dạng bài code 1: mảng, chuỗi, khoảng thời gian"
-core: "Phần lớn bài về mảng thuộc một trong sáu dạng. Nhận ra dạng trước thì code sẽ ngắn."
+core: "Hầu hết bài về mảng thuộc một trong sáu dạng. Nhận ra dạng trước, rồi code sẽ ngắn."
 ideas:
 - "Đầu vào đã sắp xếp gợi ý **tìm kiếm nhị phân** hoặc **hai con trỏ**."
-- "\"Đoạn liên tiếp dài nhất / ngắn nhất\" gợi ý **cửa sổ trượt**, hoặc prefix sum khi có số âm (25.1)."
+- "\"Đoạn dài nhất hoặc ngắn nhất (các số liền nhau)\"? **Sliding window**. Có số âm thì dùng prefix sum (25.1)."
 - "\"Top K\" gợi ý **heap** kích thước K."
 - "Kích thước đầu vào cho biết Big-O nào là đủ nhanh."
 quiz:
 - q: "Khi nào dùng được cửa sổ trượt, khi nào phải dùng prefix sum?"
-  a: "Cửa sổ trượt dùng được khi nới dài ra chỉ làm điều kiện đổi theo một chiều, ví dụ tổng các số dương. Có số âm thì điều đó không còn đúng, nên dùng prefix sum và `HashMap`."
+  a: "Sliding window đúng khi mở rộng cửa sổ luôn đẩy tổng về một phía, ví dụ toàn số dương. Có số âm thì không còn đúng. Lúc đó dùng prefix sum và `HashMap`."
 - q: "Tìm vị trí đầu tiên có giá trị ≥ x trong mảng đã sắp xếp thế nào?"
   a: "Tìm nhị phân trên khoảng nửa mở `[lo, hi)`: nếu `a[mid] < x` thì `lo = mid + 1`, ngược lại `hi = mid`. Kết thúc thì `lo` là đáp án, hoặc bằng `n` nếu không có."
 - q: "Vì sao tìm top K dùng min-heap chứ không phải max-heap?"
-  a: "Min-heap giữ K phần tử tốt nhất tới lúc này, phần tử yếu nhất nằm trên đỉnh, nên giá trị tốt hơn thay nó trong O(log K). Tổng O(n log K), chỉ giữ K phần tử trong bộ nhớ."
+  a: "Heap giữ K cái tốt nhất tới lúc này, cái yếu nhất nằm trên cùng. Gặp cái tốt hơn thì thay vào, mất O(log K). Tổng: O(n log K), chỉ giữ K phần tử trong bộ nhớ."
 - q: "Vì sao `(lo + hi) / 2` là một lỗi?"
   a: "`lo + hi` có thể tràn `int` khi khoảng rất lớn. Dùng `lo + (hi - lo) / 2`."
 sources:
@@ -67,7 +67,7 @@ static int[] pairWithSum(int[] a, int target) {
 }
 ```
 
-**Vì sao đúng:** tổng quá nhỏ nghĩa là `a[l]` vẫn quá nhỏ dù đã ghép với số lớn nhất còn lại, nên bỏ được nó. Thời gian O(n), bộ nhớ O(1). Mảng chưa sắp xếp thì dùng `HashMap` với O(n), hoặc sắp xếp trước.
+**Vì sao đúng:** tổng quá nhỏ? Vậy `a[l]` quá nhỏ kể cả khi ghép với số lớn nhất còn lại, nên bỏ nó được. Thời gian O(n), bộ nhớ O(1). Mảng chưa sắp xếp thì dùng `HashMap` O(n), hoặc sắp xếp trước.
 
 ### 44.3 Cửa sổ trượt
 

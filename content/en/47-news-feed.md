@@ -1,11 +1,11 @@
 ---
 number: 47
 title: "News feed"
-core: "Do the work when someone posts, or when someone reads? Most real systems do both, depending on how many followers the author has."
+core: "Do you work when somebody posts, or when somebody reads? Real systems do both. It depends on how many followers the author has."
 ideas:
-- "**Fan-out on write**: fast reads, expensive for authors with many followers."
-- "**Fan-out on read**: cheap posts, slow reads."
-- "Hybrid: push for ordinary people, pull for celebrities, and merge when reading."
+- "**Push (fan-out on write)**: put the post into every follower's feed. Reading is fast. But it is expensive when the author has many followers."
+- "**Pull (fan-out on read)**: save the post once. Posting is cheap, reading is slow."
+- "Do both: push for normal people, pull for stars, and put the two together when somebody reads."
 - "The feed stores only **post ids**. Content is loaded afterwards, so edits and deletes just work."
 quiz:
 - q: "What goes wrong with fan-out on write for an author with 50 million followers?"

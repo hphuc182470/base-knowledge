@@ -1,21 +1,21 @@
 ---
 number: 17
 title: Flight Booking
-core: Bài toán không nằm ở tìm chuyến bay mà ở chỗ hai người không được mua cùng một ghế, kể cả khi thanh toán tới trễ hoặc tới hai lần.
+core: "Tìm chuyến bay thì dễ. Phần khó: hai người không bao giờ được mua cùng một ghế, kể cả khi tiền tới muộn hoặc tới hai lần."
 ideas:
-- '**Đọc** nhiều nên phục vụ từ cache/Elasticsearch và chấp nhận hơi cũ; **đặt** thì DB là nguồn sự thật.'
-- '**Giữ chỗ tạm có hạn** tách việc chọn ghế khỏi việc trả tiền.'
-- Chốt cuối chống oversell là **một câu `UPDATE … WHERE available >= n`** trong DB, Redis chỉ là lớp chắn tải.
-- Callback thanh toán có thể trùng, trễ hoặc sai thứ tự. Mọi bước phải **idempotent** và có **đối soát**.
+- "Rất nhiều người **tìm kiếm**, nên tìm kiếm đọc từ cache hoặc Elasticsearch, dữ liệu hơi cũ cũng được. Còn khi **đặt vé**, chỉ DB mới là sự thật."
+- "**Giữ ghế** vài phút trước. Rồi khách mới trả tiền."
+- "Một câu lệnh trong DB bảo đảm không ghế nào bán hai lần: **`UPDATE … WHERE available >= n`**. Redis chỉ chặn bớt đám đông trước DB."
+- "Tin \"đã trả tiền\" có thể tới hai lần, tới muộn, hoặc sai thứ tự. Nên bước nào làm hai lần cũng phải an toàn (**idempotent**), và có job **đối chiếu lại** sau (reconciliation)."
 quiz:
 - q: Redis đã trừ chỗ rồi, sao DB còn phải kiểm tra lại?
-  a: Redis có thể mất dữ liệu khi failover hoặc lệch với DB. DB là chốt cuối bảo đảm không oversell.
+  a: "Redis có thể mất dữ liệu, hoặc nói khác DB. DB có tiếng nói cuối cùng, nên không bán trùng."
 - q: Webhook thanh toán tới hai lần thì sao?
-  a: Lần hai cập nhật 0 row vì trạng thái đã đổi, hoặc trùng khoá payment_id + status. Trả 200 và không làm gì.
+  a: "Lần thứ hai không đổi được gì: trạng thái đã khác, hoặc unique key payment_id + status từ chối. Trả 200 và không làm gì thêm."
 - q: Gateway timeout, không biết đã trừ tiền chưa?
-  a: Giữ trạng thái PENDING, không báo thất bại. Hỏi lại gateway bằng cùng idempotency key, và để job đối soát chốt.
+  a: "Để nguyên PENDING. Đừng báo \"thất bại\". Hỏi lại cổng thanh toán với đúng idempotency key cũ, rồi để job đối soát quyết định."
 - q: Vì sao cần TTL cho chỗ đang giữ?
-  a: Khách bỏ ngang thì chỗ phải tự quay lại kho. Không có TTL thì hết chỗ ảo.
+  a: "Khách bỏ đi thì ghế phải tự được nhả. Không có TTL thì ghế bị giữ mà chẳng ai mua."
 sources:
 - title: 'PostgreSQL: Explicit Locking'
   url: https://www.postgresql.org/docs/current/explicit-locking.html
@@ -27,12 +27,12 @@ sources:
 
 ### 17.1 Clarify & Estimate
 
-- **Chức năng:** search (có **transit**), đặt nhiều hành khách, chọn hạng ghế, thanh toán qua gateway, huỷ vé.
-- **Phi chức năng:** **strong consistency** khi giữ ghế (không bán trùng); search **< 200ms**.
-- **Estimate:** 10M search/ngày, convert 1% → **100k booking/ngày** ≈ **1–2 QPS ghi** vs **~115 QPS đọc trung bình, peak ×10 ≈ 1.200 QPS**.
-  - **Kết luận:** **tách Search path khỏi Booking path** (đọc rất nhiều không được làm chậm ghi quan trọng).
+- **Phải làm được gì:** tìm chuyến (kể cả **nối chuyến**), đặt cho nhiều người, chọn hạng ghế, thanh toán, huỷ vé.
+- **Phải tốt tới đâu:** một ghế **không bao giờ bán hai lần**. Tìm kiếm mất **< 200ms**.
+- **Bao nhiêu:** 10 triệu lượt tìm mỗi ngày. 1% trong đó đặt vé: **100 nghìn lượt đặt mỗi ngày**, chỉ **1–2 lần ghi mỗi giây**. Nhưng **~115 lượt đọc mỗi giây**, giờ cao điểm ×10 là khoảng **1.200**.
+  - **Vậy:** **tách Search khỏi Booking**. Đọc nhiều không được làm chậm vài lần ghi quan trọng.
 
-### 17.2 Domain model (sửa thuật ngữ)
+### 17.2 Các từ dùng trong bài
 
 | Khái niệm | Định nghĩa | Ví dụ |
 | --- | --- | --- |
@@ -50,16 +50,16 @@ GET    /bookings/{id}
 DELETE /bookings/{id}
 ```
 
-**Vì sao `initiate-payment` tách khỏi tạo booking** (không trả redirect URL ở `POST /bookings`)?
+**Vì sao thanh toán có lời gọi riêng, `initiate-payment`?** Sao không trả luôn link thanh toán từ `POST /bookings`?
 
-1. **SRP:** mỗi API 1 việc.
-2. **Lỗi gateway không làm fail việc giữ ghế** (ghế vẫn giữ, user thử thanh toán lại).
-3. **FE linh hoạt:** chọn phương thức thanh toán sau.
-4. **URL không hết hạn** khi user chần chừ (tạo URL lúc cần).
+1. Mỗi API làm **một việc** (SRP).
+2. **Cổng thanh toán sập thì ghế vẫn được giữ.** Người dùng thử trả tiền lại được.
+3. Người dùng **chọn cách trả tiền** sau cũng được.
+4. Link chỉ tạo khi cần, nên **không hết hạn** trong lúc người dùng còn suy nghĩ.
 
-- Payment thật là **async + webhook**.
+- Kết quả thanh toán tới **sau, qua webhook**.
 
-### 17.4 DB (model theo tier → model ghế cụ thể)
+### 17.4 Các bảng (đếm ghế theo hạng, hoặc từng ghế cụ thể)
 
 ```
 flights(flight_id, flight_number, aircraft_id, origin, destination, depart_time, arrive_time)
@@ -79,9 +79,9 @@ payments(payment_id, booking_id, amount, status, created_at)
 processed_webhooks(webhook_event_id PK, processed_at)
 ```
 
-- **`price_locked`:** giá lúc user **bắt đầu đặt**, **lưu DB** (bằng chứng hoá đơn / khiếu nại); Redis chỉ giữ tạm trước khi confirm.
-- **`booking.expires_at`** lưu DB (không phải TTL kiểu Redis) để **job dọn dẹp** dùng.
-- **Hai model:** **tier** (đếm số ghế còn theo hạng — đơn giản, hợp khi chưa cho chọn ghế) và **ghế cụ thể** (12A, 12B… — khi cho chọn ghế).
+- **`price_locked`:** giá lúc người dùng **bắt đầu đặt**. Nó nằm **trong DB**, vì cần cho hoá đơn và khi có khiếu nại. Redis chỉ giữ tạm.
+- **`booking.expires_at`** cũng nằm trong DB, để **job dọn dẹp** dùng.
+- **Hai mô hình.** **Theo hạng:** đếm còn bao nhiêu ghế. Đơn giản, khi khách không được chọn ghế. **Theo từng ghế:** 12A, 12B… khi khách chọn ghế.
 
 ### 17.5 Kiến trúc
 
@@ -89,23 +89,23 @@ processed_webhooks(webhook_event_id PK, processed_at)
 Client → API Gateway → LB riêng của từng service → service
 ```
 
-- **API Gateway:** route `/bookings`, `/search`; **không route Payment ra ngoài**.
+- **API Gateway:** đưa `/bookings` và `/search` tới đúng service. **Bên ngoài không gọi được Payment.**
 - **Booking:** Redis + Aurora (Writer/Reader). **Payment:** Redis (pending) + Payment DB. **Search:** Elasticsearch.
-- Tất cả nằm trong **Backend boundary** (kể cả Consumer/Indexer service). **Debezium + Kafka** là hạ tầng dùng chung. **Payment Gateway** (bên thứ 3) **nằm ngoài boundary**; webhook đi vào Payment Service.
-- **Booking gọi Payment qua LB nội bộ** (`payment-service.internal`): Payment là **internal service** → **giảm bề mặt tấn công**; mọi request đi qua Booking đã được **xác thực/kiểm quyền**.
-  - **Ngoại lệ — webhook phải public:** dùng **domain/path riêng** (`webhooks.domain.com`), **WAF / IP whitelist**, rate limit riêng, bảo vệ bằng **HMAC**.
-- **Vì sao tách Search:** *noisy neighbor* (CPU, connection pool, lock contention); **scale độc lập**; chấp nhận **eventual consistency** (số ghế thật luôn **verify lại lúc đặt**).
-- 💡 Nên vẽ **2 sơ đồ riêng**: **structure** (ai sở hữu gì) và **flow** (ai gọi ai).
+- Mọi service của ta, kể cả service nạp Elasticsearch, nằm **bên trong mạng nội bộ**. **Debezium và Kafka** dùng chung. **Payment Gateway** là công ty khác, nên ở **bên ngoài**. Webhook của nó gọi vào Payment Service của ta.
+- **Booking gọi Payment trong mạng nội bộ** (`payment-service.internal`). Nhờ vậy kẻ tấn công có **ít cửa hơn**, và request nào cũng đã được kiểm tra ở Booking.
+  - **Chỉ webhook phải mở ra ngoài.** Cho nó **địa chỉ riêng** (`webhooks.domain.com`), chỉ cho **IP của cổng thanh toán** vào (WAF), đặt rate limit riêng, và kiểm tra chữ ký (**HMAC**).
+- **Vì sao Search tách riêng?** Để nó không giành CPU và connection của Booking. Có thể thêm máy cho riêng nó. Và nó trễ một chút cũng được, vì số ghế thật sẽ **được kiểm tra lại khi đặt**.
+- 💡 Vẽ **2 hình**: một hình cho thấy **ai giữ cái gì**, hình kia cho thấy **ai gọi ai**.
 
-### 17.6 Redis cho model tier
+### 17.6 Redis khi đếm theo hạng
 
 | Key | Mục đích | TTL |
 | --- | --- | --- |
-| `seat_lock:{flightId}:{seatClass}` | **Counter atomic** `DECR/INCR` | Không TTL ngắn (suốt vòng đời bán) |
+| `seat_lock:{flightId}:{seatClass}` | **Bộ đếm** ghế trống (`DECR/INCR`) | Không có TTL ngắn (sống tới khi chuyến bay hết bán) |
 | `booking:pending:{bookingId}` | Giữ chỗ chờ thanh toán | 5' |
 | `payment:pending:{paymentId}` | Chờ webhook | 15' |
 
-**Lua multi-key all-or-nothing** (đặt vé nhiều chặng: hoặc trừ đủ mọi chặng, hoặc không trừ gì):
+**Nhiều chuyến bay trong một lần đặt: được hết hoặc không gì cả.** Một Lua script trừ ghế ở mọi chuyến, hoặc không trừ chuyến nào:
 
 ```lua
 local n = tonumber(ARGV[1])                            -- số hành khách
@@ -118,35 +118,35 @@ for i,key in ipairs(KEYS) do redis.call('DECRBY', key, n) end
 return 1
 ```
 
-- Hoàn ghế cũng phải `INCRBY` đúng `n`. Với Redis Cluster, các key phải cùng hash slot (VD `seat_lock:{F1-F2-F3}:…` không khả thi cho mọi tổ hợp) → bài này giả định 1 primary + replica.
-- Giá trị trả về: `1` = đã giữ thành công; `0` = hết chỗ; `-1` = cache thiếu (chưa biết) → fallback DB.
-- ⚠️ **Bug đã sửa:** `GET ... or 0` coi **key thiếu** như "hết" hoặc "còn" nhầm. **Nguyên tắc: key thiếu ≠ "còn trống"** → trả `-1` và **fallback DB** (`SELECT FOR UPDATE`, rồi `SET` lại Redis).
-- 🎤 Bất kỳ khi nào **cache là "nguồn quyết định"**, hãy hỏi: *"cache trống thì hệ thống hiểu sai theo hướng permissive hay strict?"* → luôn **fail về strict / fallback DB**.
+- Khi trả ghế, `INCRBY` đúng bằng `n`. Trong Redis Cluster, các key này phải nằm cùng một slot, mà không thể làm vậy cho mọi cách ghép chuyến (`seat_lock:{F1-F2-F3}:…`). Nên ta dùng 1 primary với replica.
+- Script trả `1`: giữ được ghế. `0`: hết ghế. `-1`: Redis không biết, nên hỏi DB.
+- ⚠️ **Một lỗi đã sửa:** `GET ... or 0` coi **key không có** như "0 ghế". **Nhưng "không biết" không phải là một con số.** Hãy trả `-1` và **hỏi DB** (`SELECT FOR UPDATE`, rồi `SET` lại key trong Redis).
+- 🎤 Khi **cache được quyền quyết định**, luôn hỏi: *"Cache trống thì sao? Nó nói có, hay nói không?"* Hãy chọn **phía an toàn: hỏi DB**.
 
-**Seed (nạp dữ liệu ban đầu vào Redis):**
+**Con số vào Redis bằng cách nào?**
 
-- Chủ động `SET` khi **tạo flight** (1 lệnh/seat class, không loop từng ghế).
-- **Self-heal:** khi script trả `-1` → nạp lại từ DB.
-- **Scheduler** định kỳ dùng `SET ... NX` (không ghi đè giá trị đang đúng — tránh race với `DECR`).
+- Khi **tạo chuyến bay**, `SET` luôn (mỗi hạng ghế 1 lệnh).
+- Khi script trả `-1`, nạp lại từ DB (**tự lành**).
+- Một **job** thỉnh thoảng kiểm tra, dùng `SET ... NX`. Lệnh này không bao giờ đè lên giá trị đang có.
 
-**Lock ngay lúc tạo booking** (không đợi payment): nếu đợi, **2 người cùng nhập xong thông tin rồi mới phát hiện hết ghế** → trải nghiệm tệ.
+**Giữ ghế ngay khi tạo booking**, đừng đợi tới lúc thanh toán. Không thì **2 người cùng điền hết thông tin, rồi một người mới biết: xin lỗi, hết ghế**.
 
 ### 17.7 Model ghế cụ thể (12A…)
 
 | Key | Ý nghĩa |
 | --- | --- |
-| `seat_cache_ready:{flightId}` | Cờ "cache đã init". Phân biệt **"chưa ai đặt"** với **"Redis mất data"** (vì Set rỗng và key không tồn tại đều trả `EXISTS=0`) |
-| `unavailable_seats:{flightId}` | **Set** ghế đã giữ/đã bán; seed rỗng, **lớn dần**. Cache **unavailable** thay vì available để khỏi seed N ghế cho mỗi chuyến |
+| `seat_cache_ready:{flightId}` | Cờ: "cache này đã nạp". Không có nó thì không phân biệt được **"chưa ai đặt"** với **"Redis mất dữ liệu"**, vì cả hai đều trống (`EXISTS=0`) |
+| `unavailable_seats:{flightId}` | **Set** các ghế đã có người. Lúc đầu trống rồi **lớn dần**. Nhờ vậy không phải nạp hết ghế trống từ đầu |
 
-- Sơ đồ ghế là **template tĩnh** theo `aircraft_type` (tính bằng hàm, không lưu động).
-- **Lua:** check `seat_cache_ready` → `SISMEMBER` từng ghế → **nếu tất cả free thì `SADD`** (atomic).
+- Sơ đồ ghế **cố định theo loại máy bay** (`aircraft_type`). Không phải lưu lại cho từng chuyến.
+- **Lua script:** có `seat_cache_ready` chưa? Có ghế nào đã bị lấy không (`SISMEMBER`)? **Trống hết thì lấy hết (`SADD`)**, trong một bước.
   - Nếu `-1` / connection fail → DB: `SELECT ... status='AVAILABLE' FOR UPDATE` từng ghế → `UPDATE status='RESERVED', version+1`.
-- **Hoàn ghế:** `SREM`. (Quên `SREM` chỉ sai **1 ghế** và job reconcile tự sửa — **nhẹ hơn** counter quên `INCR` làm lệch **cả tổng**.)
-- **Optimistic lock theo từng ghế** (conflict chỉ xảy ra khi 2 người chọn **đúng 1 ghế**); counter tier có thể giữ để hiển thị nhanh "còn chỗ ở tier này".
-- **Seat map** xem ở Booking Service (không đi qua ES); Search chỉ cần biết "còn/hết ở mức tier".
-- Seed ghế cụ thể: **1 lệnh `SADD` nhiều member** (không 1 round-trip/ghế).
+- **Trả ghế:** `SREM`. Quên một lần thì chỉ sai **1 ghế**, và job sẽ sửa. Còn với bộ đếm, quên một lần `INCR` là **sai cả con số**.
+- **Optimistic lock trên từng ghế:** hai người chỉ đụng nhau khi muốn **đúng cùng một ghế**. Vẫn có thể giữ bộ đếm, để hiện nhanh "hạng này còn ghế".
+- **Sơ đồ ghế** lấy từ Booking Service, không phải từ Elasticsearch. Search chỉ cần biết "còn hay hết".
+- Nạp nhiều ghế bằng **1 lệnh `SADD`**, đừng gọi mạng cho từng ghế.
 
-### 17.8 Các flow
+### 17.8 Từng bước một
 
 **F1 – Create Booking**
 
@@ -154,74 +154,74 @@ return 1
 2. Lua Redis (multi-leg).
 3. Nếu `-1`/Redis lỗi → **DB fallback** `FOR UPDATE`.
 4. `SET booking:pending` TTL 5'.
-5. Trong **một transaction ngắn, đóng ngay**: `UPDATE seat_inventory … WHERE available_seats >= n` cho từng chặng + `INSERT bookings PENDING_PAYMENT`. Có chặng nào ra 0 row → rollback, trả ghế lại Redis, báo hết ghế. **Đây mới là lớp chặn bán trùng**; Redis chỉ che tải.
+5. **Một transaction ngắn:** `UPDATE seat_inventory … WHERE available_seats >= n` cho từng chuyến, và `INSERT bookings PENDING_PAYMENT`. Có chuyến nào đổi 0 dòng? Rollback, trả ghế trong Redis, và báo "hết ghế". **Bước này mới thật sự bảo vệ bạn.** Redis chỉ chặn bớt đám đông.
 6. Trả `{bookingId, expiresAt}`.
 
-**F2 – Initiate Payment** — Booking **đọc thẳng DB** (không qua cache: quan trọng cần đúng, tần suất thấp):
+**F2 – Bắt đầu thanh toán.** Booking **đọc từ DB**, không đọc cache, vì phải đúng:
 
-- `user_id` khớp JWT (nếu không → **403**);
-- `status = PENDING_PAYMENT` (nếu không → **409**);
-- `expires_at` còn hạn (nếu hết → **410**);
-  → gọi Payment API → Payment `INSERT payment PENDING` + `SET payment:pending` 15' → gọi Gateway lấy `redirectUrl` → FE redirect.
+- Có phải booking của bạn không (`user_id` trong JWT)? Không: **403**.
+- Còn là `PENDING_PAYMENT` không? Không: **409**.
+- Còn hạn không (`expires_at`)? Hết: **410**.
+  → Rồi Payment lưu `INSERT payment PENDING` và `SET payment:pending` trong 15', xin cổng thanh toán một `redirectUrl`, và trình duyệt chuyển tới đó.
 
-**F3 – Payment OK (Choreography)**
+**F3 – Đã trả tiền (Choreography)**
 
-1. Gateway → **webhook** vào Payment API.
-2. Verify **HMAC + timestamp + `processed_webhooks`**.
+1. Cổng thanh toán gọi **webhook** của ta.
+2. Ta kiểm tra chữ ký (**HMAC**), **thời gian**, và đã gặp nó chưa (`processed_webhooks`).
 3. `GET payment:pending` lấy `bookingId`; `UPDATE SUCCEEDED`; `DEL` cache.
-4. Ghi event vào **outbox cùng transaction** với `UPDATE SUCCEEDED`, rồi mới phát lên `payment-events` (tránh dual write, xem 15.4c Case 4).
+4. Ta ghi sự kiện vào **outbox, trong cùng transaction** với `UPDATE SUCCEEDED`. Sau đó nó mới lên `payment-events` (xem 15.4c Case 4).
 
-   ⚠️ `booking:pending` sống 5' còn `payment:pending` sống 15', nên khách có thể trả tiền **sau khi** booking đã `EXPIRED`. Khi đó `UPDATE … WHERE status='PENDING_PAYMENT'` ra 0 row → **hoàn tiền tự động**, không hồi sinh booking. Cách gọn hơn: đặt hạn phiên thanh toán ở gateway ≤ `expires_at` của booking.
-5. Booking consumer (check `processed_events`) → `UPDATE CONFIRMED` (+ seats → `BOOKED`), `DEL booking:pending` (**seat lock giữ nguyên**).
-6. **WebSocket** báo FE.
+   ⚠️ Booking được giữ 5', nhưng thanh toán có thể kéo 15'. Nên khách có thể trả tiền khi booking đã `EXPIRED`. Lúc đó `UPDATE … WHERE status='PENDING_PAYMENT'` đổi 0 dòng. **Tự động trả lại tiền.** Đừng làm booking sống lại. Tốt hơn nữa: trang thanh toán hết hạn không muộn hơn `expires_at`.
+5. Booking đọc sự kiện (mới không? `processed_events`), đặt `CONFIRMED`, đánh dấu ghế `BOOKED`, và xoá `booking:pending`. **Ghế vẫn bị giữ.**
+6. Trình duyệt nhận tin qua **WebSocket**.
 
-**F4 – Payment fail (compensation):** Booking `UPDATE CANCELLED`, **trả ghế** (`INCR`/`SREM`; Redis lỗi → fallback DB), `DEL` pending, WebSocket báo lỗi.
+**F4 – Thanh toán thất bại (hoàn tác):** Booking đặt `CANCELLED`, **trả ghế** (`INCR`/`SREM`, hoặc trong DB nếu Redis sập), và báo cho trình duyệt.
 
-**F5 – Expiry cleanup** (`@Scheduled` mỗi phút): quét DB `PENDING_PAYMENT AND expires_at < now()` → `EXPIRED`, hoàn ghế, `DEL` cache. Đây là **lớp bảo vệ độc lập** khỏi Kafka/Redis.
+**F5 – Không ai trả tiền** (`@Scheduled`, mỗi phút): tìm `PENDING_PAYMENT AND expires_at < now()` trong DB, đặt `EXPIRED`, trả ghế. Việc này chạy được cả khi Kafka và Redis sập.
 
-**F6 – CDC:** mọi thay đổi Aurora → Debezium (WAL) → **topic CDC** (khác `payment-events`) → Indexer → ES.
+**F6 – Search luôn mới:** mọi thay đổi trong DB → Debezium → **topic CDC** (không phải `payment-events`) → Indexer → Elasticsearch.
 
-**Các điểm cần nhớ thêm:**
+**Nhớ thêm:**
 
-- **Scheduler reconcile** (mô hình ghế cụ thể): `SREM` các ghế mà DB đã `AVAILABLE` nhưng còn nằm trong `unavailable_seats` (**idempotent**).
-- **UI sau thanh toán:** gateway **redirect browser** về `redirect_uri` (chỉ là **tín hiệu UX**, có thể bị tắt tab/giả mạo) **và** gateway gọi **webhook server-to-server** (**nguồn sự thật**). FE **poll/WebSocket** để lấy trạng thái thật.
-- **Payment hết TTL/Redis:** TTL **không tự "release room/seat"** — chỉ xoá chính key. Phải có:
-  - **Keyspace Notification** (có thể **miss** khi Redis restart hoặc subscriber down; Pub/Sub không lưu lịch sử), hoặc
-  - ✅ đáng tin hơn: **scheduler đọc DB**.
-  - Scheduler luôn **một chiều DB → Redis**; **DB là nguồn sự thật**.
+- **Job sửa lỗi** (khi lưu từng ghế): DB nói `AVAILABLE` mà ghế vẫn nằm trong `unavailable_seats` thì bỏ ra bằng `SREM`. Làm hai lần cũng không sao.
+- **Trả tiền xong, có hai việc xảy ra.** Trình duyệt quay lại trang của ta (`redirect_uri`). **Đừng tin nó**: người dùng có thể đóng tab, và ai cũng giả được. Và cổng thanh toán gọi **webhook** của ta, từ server tới server. **Đây mới là sự thật.** Sau đó trang web hỏi server trạng thái thật.
+- **Key trong Redis hết hạn thì chỉ mất cái key. Ghế không tự được nhả.** Phải có ai đó làm:
+  - **Keyspace Notifications** báo khi key hết hạn, nhưng có thể **bị lỡ** (Redis khởi động lại, hoặc không ai nghe), hoặc
+  - ✅ tốt hơn: **job đọc DB**.
+  - Job luôn chép **từ DB sang Redis**, không bao giờ ngược lại. **DB mới đúng.**
 
-### 17.9 Redis và DB lệch nhau khi nào
+### 17.9 Khi nào Redis và DB nói khác nhau?
 
-- Redis **restart mất key** (AOF `everysec` mất ≤ 1s) trước khi hết hạn.
-- **Keyspace Notification bị miss.**
-- Ghi Redis **thành công** nhưng `INSERT` DB **thất bại** (hoặc ngược lại).
+- Redis **khởi động lại và mất vài key** (với AOF `everysec`, nhiều nhất khoảng 1s).
+- **Bạn lỡ một thông báo.**
+- Redis đã đổi, nhưng `INSERT` vào DB **lỗi**, hoặc ngược lại.
 
-**Cách xử lý:** scheduler đọc DB, **luôn có fallback DB**, thao tác **idempotent** (chạy lại nhiều lần không sao).
+**Cách xử lý:** job đối chiếu với DB, **luôn hỏi DB khi Redis không biết**, và chỉ dùng các bước **làm lại vẫn an toàn**.
 
-### 17.10 Idempotency (3 chỗ)
+### 17.10 Cùng một request tới hai lần (3 chỗ)
 
 | Chỗ | Cách làm |
 | --- | --- |
-| **1. Client** | `Idempotency-Key` khi `POST /bookings` (chống double-submit/retry) → lưu key vào `bookings` (UNIQUE), trả kết quả cũ |
-| **2. Webhook** | Dùng `event_id` của gateway làm khoá, bảng `processed_webhooks`. Gateway retry tối đa ~3 ngày → **giữ 7 ngày** rồi cleanup bằng scheduler; bảng lớn → **partition theo ngày + `DROP PARTITION`** |
-| **3. Kafka consumer** | `processed_events` (key `paymentId-status`; giữ **lâu hơn retention của topic**, mặc định 7 ngày) |
+| **1. Khách hàng** | `Idempotency-Key` trên `POST /bookings` (bấm đúp, thử lại). Lưu vào `bookings` (UNIQUE) và trả lại câu trả lời cũ |
+| **2. Webhook** | Lưu `event_id` của cổng thanh toán vào `processed_webhooks`. Họ gửi lại tới ~3 ngày, nên **giữ 7 ngày**. Bảng lớn? **Partition theo ngày rồi `DROP PARTITION`** |
+| **3. Kafka consumer** | `processed_events` với key `paymentId-status`. Giữ **lâu hơn thời gian topic giữ message** (mặc định 7 ngày) |
 
-- ✅ Đặt idempotency ở **mọi điểm nhận request có thể bị gọi lại**; khi **tự gọi ra ngoài có retry** thì gửi kèm key.
-- Gateway có idempotency key riêng nhưng chỉ bảo vệ chiều **bạn → gateway**.
+- ✅ Bảo vệ **mọi cửa mà request có thể vào hai lần**. Và khi **bạn gọi người khác và có thể thử lại**, hãy gửi kèm một key.
+- Cổng thanh toán có key riêng, nhưng nó chỉ bảo vệ chiều **từ bạn tới họ**.
 
-🧪 **Ví dụ webhook trùng:** Gateway gửi webhook "payment OK" 2 lần (do retry). Lần 1 → insert `processed_webhooks(event_id=E1)` thành công, xử lý. Lần 2 → insert vào `E1` vi phạm PK → bỏ qua. Booking chỉ được xác nhận 1 lần.
+🧪 **Webhook tới hai lần:** cổng thanh toán gửi "đã trả tiền" hai lần. Lần 1: lưu được `processed_webhooks(event_id=E1)`, và ta xử lý. Lần 2: `E1` đã có, nên bỏ qua. Booking chỉ được xác nhận một lần.
 
-### 17.11 Webhook security
+### 17.11 Webhook này có thật không?
 
-1. **Domain riêng**, WAF / IP whitelist.
-2. **HMAC-SHA256**(secret, `timestamp + "." + rawBody`) — gateway ký, bạn tính lại và so khớp.
-3. Đọc **raw body** (không để Jackson parse trước — signature tính trên **byte nguyên văn**).
-4. So sánh **constant-time** (`MessageDigest.isEqual`) chống **timing attack**.
-5. Check **timestamp** (≈ ±5') chống **replay** (kẻ xấu gửi lại webhook cũ).
+1. **Địa chỉ riêng**, và chỉ cho IP đã biết đi vào (WAF).
+2. **Chữ ký.** Cổng thanh toán tính **HMAC-SHA256**(secret, `timestamp + "." + rawBody`). Bạn cũng tính lại. Giống nhau? Vậy là thật.
+3. Dùng **nguyên văn** nội dung request, trước khi Jackson đọc. Chữ ký tính trên **đúng từng byte đó**.
+4. So sánh bằng `MessageDigest.isEqual`. Nó **luôn mất thời gian như nhau**, nên kẻ tấn công không đoán được gì từ tốc độ (**timing attack**).
+5. **Thời gian** trong đó có gần lúc này không (±5')? Không thì có thể ai đó gửi lại webhook cũ (**replay**).
 
 ### 17.12 Multi-leg bằng SQL (câu hỏi phỏng vấn thật)
 
-**Bài toán:** đặt vé 3 chặng, mỗi chặng cần trừ 2 ghế; hoặc trừ đủ cả 3 chặng, hoặc không trừ gì.
+**Đề bài:** đặt 3 chuyến, mỗi chuyến 2 ghế. Hoặc cả 3 cùng được, hoặc không đổi gì.
 
 **Cách 1 — 2 bước trong `@Transactional`:**
 
@@ -232,7 +232,7 @@ SELECT * FROM seat_inventory WHERE flight_id IN (1,2,3) AND seat_class=? ORDER B
 UPDATE seat_inventory SET available_seats = available_seats - 2 WHERE flight_id=? AND seat_class=?;  -- lần lượt từng chặng
 ```
 
-- Chọn **Pessimistic** vì Optimistic khi 1 chặng conflict phải **retry cả giao dịch**.
+- Ở đây chọn **pessimistic**. Với optimistic, vướng 1 chuyến là **phải làm lại tất cả**.
 
 **Cách 2 — 1 câu:**
 
@@ -241,30 +241,30 @@ UPDATE seat_inventory SET available_seats = available_seats - :n
 WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
 ```
 
-- Check + ghi **atomic** trong 1 statement, **nhưng** UPDATE xử lý **độc lập từng row** → phải check **`rowsAffected == số chặng`**; nếu thiếu thì `throw` để `@Transactional` **rollback các chặng đã lỡ trừ**.
-- **Nhanh hơn** (1 round-trip); Cách 1 biết **chặng nào thiếu trước khi ghi**, dễ log.
-- ⚠️ `UPDATE … IN (...)` **không đảm bảo thứ tự khoá row**, nên hai giao dịch nhiều chặng chồng nhau vẫn có thể deadlock. DB sẽ huỷ một bên (`40P01` ở PostgreSQL) → cần retry. Cách 1 có `ORDER BY … FOR UPDATE` nên tránh được.
+- Kiểm tra và ghi là **một bước**. **Nhưng** mỗi dòng được xử lý riêng: 2 chuyến được, chuyến thứ ba thì không. Nên phải kiểm tra **`rowsAffected == số chuyến`**. Ít hơn thì `throw`, và `@Transactional` **trả lại ghế đã trừ**.
+- **Nhanh hơn** (1 lượt tới DB). Cách 1 thì biết **chuyến nào hết ghế trước khi ghi**, tiện để ghi log.
+- ⚠️ `UPDATE … IN (...)` **khoá các dòng theo thứ tự bất kỳ**, nên hai lượt đặt có thể chặn nhau (deadlock). DB huỷ một cái (`40P01` ở PostgreSQL), và bạn thử lại. Cách 1 dùng `ORDER BY … FOR UPDATE` nên không bị.
 
-**Nhận định chung:**
+**Tóm lại:**
 
-- Cả hai an toàn **nếu nằm trong 1 transaction**; khác biệt chủ yếu là hiệu năng.
-- 🎤 Giải thích rõ: tách **check-then-act** là **TOCTOU** — 2 request cùng đọc "còn 5" rồi cùng ghi đè.
-- Multi-leg trong **1 DB** dùng ACID bình thường; **Saga chỉ cần ở ranh giới sang Payment**.
+- Cả hai cách đều an toàn **trong 1 transaction**. Khác nhau chủ yếu ở tốc độ.
+- 🎤 "Nếu tôi xem trước rồi mới ghi, hai request có thể cùng đọc 'còn 5', rồi cái này đè cái kia. Đó gọi là **TOCTOU**."
+- Nhiều chuyến trong **1 database** chỉ là transaction bình thường. **Chỉ giữa Booking và Payment mới cần Saga.**
 
-### 17.13 So sánh các cách chống race
+### 17.13 Ba cách chặn race
 
 | Approach | Latency | Consistency | Độ phức tạp |
 | --- | --- | --- | --- |
-| **Pessimistic Lock trực tiếp** | Nhanh nếu ít contention | Rất cao | Thấp |
-| **Redis gate + TTL** | Rất nhanh | Cao (nếu đồng bộ đúng) | Trung bình |
-| **Outbox + Polling/CDC** | Chậm hơn | Rất cao (không mất request) | Cao |
+| **Khoá trong DB** | Nhanh, nếu ít người tranh cùng dòng | Luôn đúng | Dễ |
+| **Redis đứng trước + TTL** | Rất nhanh | Đúng, nếu Redis và DB khớp nhau | Vừa |
+| **Outbox + polling hoặc CDC** | Chậm hơn | Luôn đúng, không mất request nào | Khó |
 
-- **Nhược của Redis gate:** thêm dependency (cần fallback), đồng bộ 2 nguồn dễ lệch, multi-key cần Lua/MULTI.
-- **Pessimistic lock trong lúc đọc:** `SELECT` thường không bị chặn; ES giải quyết phần lớn read traffic nhưng bước **verify của chính Booking** vẫn đọc DB gốc.
-- **Flash-sale:** Optimistic có thể gây **retry storm** → dùng Pessimistic / `SKIP LOCKED`.
-- ❌ **Không bao giờ giữ DB transaction để chờ payment:** transaction chỉ **vài ms** ở bước tạo booking; chờ thanh toán là **async** qua TTL + webhook.
+- **Redis đứng trước** là thêm một thứ có thể hỏng. Nó có thể nói khác DB. Và nhiều key thì phải dùng Lua.
+- **Khoá không chặn đọc:** `SELECT` thường vẫn chạy. Elasticsearch gánh phần lớn lượt đọc, nhưng chính Booking luôn kiểm tra trong DB.
+- **Flash sale:** dùng optimistic thì ai cũng lỗi rồi thử lại (**retry storm**). Hãy dùng pessimistic hoặc `SKIP LOCKED`.
+- ❌ **Đừng bao giờ giữ transaction mở trong lúc khách trả tiền.** Transaction chỉ mất **vài ms**. Việc chờ đợi là của TTL và webhook.
 
-### 17.14 Trình bày tóm tắt (kịch bản 9 bước)
+### 17.14 Cả bài trình bày trong 9 bước
 
 `1 Clarify → 2 Estimate → 3 API → 4 DB → 5 Kiến trúc 3 service → 6 Bad→Good (1 cluster → writer/reader → CDC+ES) → 7 Race condition (Redis+Lua+fallback+Optimistic) → 8 Idempotency & webhook → 9 Saga Choreography + scheduler dọn dẹp → Resilience`
 
@@ -287,7 +287,7 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
                                                     ──redirect/webhook──▲
 ```
 
-**Điểm nhấn khi nói:** Payment là *internal* (chỉ Booking gọi); webhook là **ngoại lệ public**; Search tách để không tranh tài nguyên với Booking.
+**Hãy nhấn mạnh:** Payment nằm *bên trong* mạng, chỉ Booking gọi nó. Webhook là **cửa mở duy nhất**. Search tách riêng, nên không làm chậm Booking.
 
 ### 17.16 📊 Sequence F1: Create Booking
 
@@ -395,17 +395,17 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
  Luôn một chiều DB ─▶ Redis (DB là nguồn sự thật). Hoạt động ngay cả khi Kafka/Redis từng trục trặc.
 ```
 
-### 17.24 Bảng "cái gì sập thì sao?" (failure matrix)
+### 17.24 X sập thì sao?
 
 | Thành phần sập | Triệu chứng | Cách hệ thống xử lý |
 | --- | --- | --- |
-| **Redis** | Lua/connection lỗi, hoặc `-1` | Fallback **DB `FOR UPDATE`**; chấp nhận chậm hơn; đường hoàn trả (`INCR/SREM`) cũng fallback |
-| **Kafka** | Publish lỗi | Outbox/job quét lại; scheduler không phụ thuộc Kafka; consumer idempotent khi bật lại |
-| **Payment Service** | Gọi timeout | Circuit Breaker + fallback "thử lại sau"; booking vẫn PENDING, hết hạn thì nhả ghế |
-| **Elasticsearch** | Search lỗi | Fallback **Aurora Reader** (chấp nhận chậm/kém linh hoạt) |
-| **Aurora Writer** | Mất khả năng ghi | Failover sang replica (thường dưới 60 giây); retry với idempotency |
+| **Redis** | Lỗi, hoặc `-1` | Dùng **DB với `FOR UPDATE`**. Chậm hơn, nhưng đúng. Trả ghế (`INCR/SREM`) cũng đi qua DB |
+| **Kafka** | Không gửi được sự kiện | Chúng chờ trong outbox. Job dọn dẹp không cần Kafka. Khi Kafka chạy lại, consumer bỏ qua bản trùng |
+| **Payment Service** | Gọi bị timeout | Circuit breaker mở: "vui lòng thử lại sau". Booking vẫn PENDING, rồi ghế được nhả |
+| **Elasticsearch** | Lỗi tìm kiếm | Tìm trong **Aurora Reader**. Chậm hơn và đơn giản hơn |
+| **Aurora Writer** | Không ghi được | Một replica lên làm writer (thường dưới 60 giây). Thử lại với đúng key cũ |
 | **Aurora Reader** | Đọc lỗi | LB chuyển sang Reader khác (cần ≥ 2) |
-| **Gateway thanh toán** | Webhook trễ/mất | Webhook retry ~3 ngày; scheduler hết hạn; FE poll trạng thái; có thể chủ động hỏi trạng thái giao dịch |
+| **Cổng thanh toán** | Webhook tới muộn hoặc mất | Họ gửi lại trong ~3 ngày. Job của ta kết thúc booking cũ, trang web hỏi trạng thái, và ta có thể tự hỏi cổng thanh toán |
 
 ### 17.25 📊 Sơ đồ tiến hoá kiến trúc (bad → good)
 
@@ -423,10 +423,10 @@ WHERE flight_id IN (...) AND seat_class=? AND available_seats >= :n;
 
 ### 17.26 Cập nhật và mở rộng
 
-**Bảng kiểm khi trình bày bài này**
+**Trước khi kết thúc, xem đã nói đủ chưa:**
 
-- Khách đặt **n người**: giữ và hoàn đúng `n`, không phải 1.
-- Nhiều chặng: khoá theo `ORDER BY flight_id` để tránh deadlock.
-- Khách trả tiền **sau khi** booking hết hạn: hoàn tiền, không hồi sinh booking.
-- Redis mất dữ liệu: nạp lại từ DB, không coi "không có key" là "còn chỗ".
-- Chốt booking và phát event trong cùng transaction nhờ outbox.
+- Một lần đặt có thể cho **n người**. Trừ và trả đúng `n` ghế, không phải 1.
+- Nhiều chuyến bay: khoá theo `ORDER BY flight_id` để không deadlock.
+- Khách trả tiền khi booking **đã hết hạn**: trả lại tiền.
+- Redis mất dữ liệu: nạp lại từ DB. "Không có key" không có nghĩa là "còn ghế".
+- Lưu booking và sự kiện trong một transaction (outbox).

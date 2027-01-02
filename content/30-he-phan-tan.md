@@ -1,21 +1,21 @@
 ---
 number: 30
 title: Nền tảng hệ phân tán
-core: Khi mạng đứt, hệ phân tán phải chọn giữa trả lời ngay và trả lời đúng. Mọi pattern ở đây là cách sống với lựa chọn đó.
+core: "Khi mạng đứt, bạn phải chọn: trả lời ngay, hay trả lời đúng. Cả chương này nói về cách sống chung với lựa chọn đó."
 ideas:
-- '**CAP** chỉ nói về lúc mạng đứt; **PACELC** thêm: lúc bình thường vẫn phải chọn giữa độ trễ và nhất quán.'
-- '**Đồng thuận** (Raft) cần **đa số**: 3 node chịu mất 1, 5 node chịu mất 2.'
-- '**Consistent hashing** để khi thêm bớt node chỉ phải dời khoảng `1/N` dữ liệu.'
-- Đồng hồ các máy **không khớp nhau**. Đừng dùng giờ hệ thống để quyết định thứ tự sự kiện.
+- "**CAP** chỉ nói về lúc mạng bị đứt. **PACELC** thêm: ngày bình thường bạn cũng phải chọn, giữa nhanh và luôn đúng."
+- "Trong **Raft**, các máy bỏ phiếu, và **đa số** quyết định. 3 node chịu được mất 1. 5 node chịu được mất 2."
+- "Với **consistent hashing**, thêm một node chỉ phải chuyển khoảng `1/N` dữ liệu."
+- "Đồng hồ của hai máy **không bao giờ giống nhau**. Đừng dùng giờ để quyết định việc nào xảy ra trước."
 quiz:
 - q: Cụm Raft 5 node, mất 2 node còn ghi được không?
-  a: Được. Còn 3 trên 5 là đa số. Mất node thứ ba thì ngừng ghi.
+  a: "Được. 3 trên 5 vẫn là đa số. Mất thêm một cái nữa thì không ghi được."
 - q: R + W > N nghĩa là gì?
-  a: Tập đọc và tập ghi chắc chắn giao nhau ít nhất một node, nên lần đọc chạm được bản ghi mới nhất.
+  a: "Nhóm node bạn đọc và nhóm node bạn ghi có chung ít nhất một node. Nên lần đọc nào cũng gặp được lần ghi mới nhất."
 - q: PACELC bổ sung gì cho CAP?
-  a: Khi không đứt mạng (Else), hệ vẫn phải chọn giữa Latency và Consistency.
+  a: "Kể cả khi mạng vẫn chạy (Else), bạn vẫn phải chọn: Latency (nhanh) hay Consistency (luôn đúng)."
 - q: Eventual consistency có phải là "có thể sai" không?
-  a: Là các bản sao sẽ khớp nhau nếu ngừng ghi. Trong lúc chưa khớp thì người đọc có thể thấy bản cũ.
+  a: "Nghĩa là: khi không ai ghi nữa, mọi bản sao sẽ sớm giống nhau. Trước lúc đó, bạn có thể đọc phải giá trị cũ."
 sources:
 - title: Raft
   url: https://raft.github.io/
@@ -25,7 +25,7 @@ sources:
   url: https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html
 ---
 
-### 30.1 Vì sao hệ phân tán khó?
+### 30.1 Vì sao nhiều máy thì khó?
 
 ```
  Một máy:   gọi hàm ─▶ chắc chắn có kết quả hoặc exception
@@ -33,10 +33,10 @@ sources:
                                     ③ server chậm (không biết chết hay chậm)  ④ đồng hồ các máy lệch nhau
 ```
 
-- **8 ngộ nhận kinh điển:** mạng luôn tin cậy; độ trễ = 0; băng thông vô hạn; mạng an toàn; topology không đổi; chỉ có 1 admin; chi phí vận chuyển = 0; mạng đồng nhất.
-- Hệ quả thiết kế: luôn có **timeout**, **retry có idempotency**, và chấp nhận **eventual consistency**.
+- **8 điều người ta hay tin nhầm:** mạng không bao giờ hỏng. Gửi đi không mất thời gian. Chở bao nhiêu cũng được. Mạng an toàn. Mạng không bao giờ thay đổi. Chỉ một người quản lý. Gửi không tốn gì. Mọi thiết bị đều giống nhau.
+- Vì vậy luôn có **timeout**, làm sao để **thử lại vẫn an toàn**, và chấp nhận dữ liệu đôi khi **trễ một chút**.
 
-🧪 **Bài toán "Hai vị tướng" (Two Generals):** gửi lệnh qua kênh có thể mất tin → **không thể** chắc chắn 100% cả hai đã nhận. Đó là lý do ta dùng **idempotent + ack + retry** thay vì mong "đúng đúng 1 lần" tuyệt đối.
+🧪 **Hai vị tướng:** hai đạo quân muốn cùng tấn công. Họ gửi người đưa tin, nhưng người đó có thể bị bắt. Có khi nào họ chắc 100% là cả hai đều biết giờ? **Không.** Mạng cũng vậy. Nên ta không trông chờ "đúng một lần". Ta **báo "nhận rồi", gửi lại khi cần, và làm hai lần vẫn an toàn**.
 
 ### 30.2 📊 CAP theorem
 
@@ -54,22 +54,22 @@ sources:
                        AP  (mạng đứt: vẫn trả lời, dữ liệu có thể cũ)
 ```
 
-- Khi **mạng bị đứt (P là bắt buộc trong thực tế)**, bạn **chọn**: giữ **C** (từ chối một số request → mất A) hay giữ **A** (trả dữ liệu có thể cũ → mất C).
-- **CP:** ZooKeeper, etcd, HBase, Kafka (khi `min.insync.replicas` không đạt thì từ chối ghi). **AP:** Cassandra, DynamoDB (mặc định), DNS.
-- **PACELC:** *nếu có Partition thì chọn A hay C; **Else** (bình thường) chọn **Latency** hay **Consistency***. Nghĩa là ngay cả khi mạng ổn, đồng bộ mạnh hơn → **chậm hơn**.
+- Mạng **rồi sẽ có lúc đứt (P)**. Lúc đó bạn **phải chọn**. Giữ **C** (luôn đúng): phải từ chối vài request. Hoặc giữ **A** (luôn trả lời): câu trả lời có thể đã cũ.
+- **CP (ưu tiên đúng):** ZooKeeper, etcd, HBase, Kafka (từ chối ghi khi chưa đủ `min.insync.replicas`). **AP (ưu tiên trả lời):** Cassandra, DynamoDB (mặc định), DNS.
+- **PACELC:** *có Partition thì chọn A hoặc C. **Else** thì chọn **Latency** hoặc **Consistency**.* Nói đơn giản: ngày đẹp trời thì "luôn đúng" vẫn **chậm hơn**.
 
-🧪 **Áp vào bài Booking:** giữ ghế cần **C** (không bán trùng) → khi Redis/DB không chắc chắn, **từ chối hoặc fallback chậm** thay vì "cứ cho đặt". Ngược lại **Search** chấp nhận **A** (ES hơi cũ vài giây vẫn ổn).
+🧪 **Trong bài đặt vé:** giữ ghế cần **C**. Khi Redis hoặc DB không chắc, hãy nói **không**, hoặc đi đường chậm. Đừng bao giờ "cứ cho đặt đi". Còn **Search** chọn **A** được: cũ vài giây cũng không hại ai.
 
-### 30.3 Các mức nhất quán (consistency models)
+### 30.3 Thứ tôi đọc mới tới đâu?
 
 | Mức | Ý nghĩa | Ví dụ |
 | --- | --- | --- |
-| **Strong / Linearizable** | Mọi đọc thấy ghi mới nhất, như chỉ có 1 bản | Ledger, giữ ghế |
-| **Read-your-writes** | Bạn luôn thấy cái **mình vừa ghi** | Đọc từ Writer sau khi ghi |
-| **Monotonic reads** | Không "đi lùi" thời gian (đã thấy v2 thì không thấy lại v1) | Sticky session tới 1 replica |
-| **Eventual** | Rồi sẽ nhất quán, không hẹn thời điểm | Search index, cache, replica |
+| **Strong / Linearizable** | Luôn đọc được giá trị mới nhất, như thể chỉ có 1 bản | Tiền bạc, giữ ghế |
+| **Read-your-writes** | Luôn thấy thay đổi cuối **của chính mình** | Ghi xong thì đọc từ Writer |
+| **Monotonic reads** | Không bao giờ đi lùi thời gian (đã thấy v2 thì không thấy lại v1) | Luôn đọc từ cùng một replica |
+| **Eventual** | Rồi mọi bản sẽ giống nhau, nhưng không ai hứa lúc nào | Tìm kiếm, cache, replica |
 
-### 30.4 📊 Consistent Hashing (chia dữ liệu mà thêm/bớt node ít xáo trộn)
+### 30.4 📊 Consistent hashing: thêm node mà chỉ chuyển ít dữ liệu
 
 ```
  Hash ring (0 .. 2^32−1, nối vòng tròn):
@@ -87,9 +87,9 @@ sources:
  Virtual nodes: mỗi node vật lý xuất hiện nhiều điểm trên vòng ⇒ phân bố tải đều hơn.
 ```
 
-**Dùng ở:** Cassandra, DynamoDB, memcached client, load balancer (hash theo key), sharding cache.
+**Ai dùng:** Cassandra, DynamoDB, client memcached, load balancer, cache trên nhiều máy.
 
-### 30.5 📊 Raft (đồng thuận) — bầu Leader
+### 30.5 📊 Raft: các máy chọn leader thế nào
 
 ```
  Ban đầu: tất cả là FOLLOWER, mỗi node có "đồng hồ bầu cử" ngẫu nhiên.
@@ -100,10 +100,10 @@ sources:
   Leader chết ─▶ Follower không còn nhận heartbeat ─▶ hết giờ ─▶ lại bầu cử.
 ```
 
-- Cần **đa số (quorum)**: 3 node chịu mất 1; 5 node chịu mất 2. Vì thế cluster thường có số node **lẻ** (3, 5).
-- **Dùng ở:** etcd (K8s), KRaft (Kafka), Consul. Paxos là "họ hàng" khó hiểu hơn.
+- Cần **đa số (quorum)**: 3 node mất được 1, 5 node mất được 2. Vì vậy người ta chọn số **lẻ** (3, 5).
+- **Ai dùng:** etcd (Kubernetes), KRaft (Kafka), Consul. Paxos làm cùng việc nhưng khó hiểu hơn.
 
-### 30.6 📊 Sinh ID phân tán: Snowflake
+### 30.6 📊 Tạo id trên nhiều máy: Snowflake
 
 ```
  64 bit:  | 1 bit | 41 bit timestamp (ms) | 10 bit machine id | 12 bit sequence |
@@ -114,13 +114,13 @@ sources:
 
 | Cách sinh ID | Ưu | Nhược |
 | --- | --- | --- |
-| Auto-increment DB | Đơn giản | Trùng giữa shard, lộ tốc độ tăng |
-| **UUID v4** | Không cần phối hợp | 128 bit, ngẫu nhiên ⇒ index phân mảnh, không sắp xếp theo thời gian |
-| **UUID v7 / ULID** | Có phần thời gian ⇒ sắp xếp được. UUID v7 đã là chuẩn (RFC 9562, 2024), PostgreSQL 18 có sẵn `uuidv7()` | Lộ thời điểm tạo |
-| **Snowflake** | Tăng dần, tự sinh, gọn (64 bit) | Phụ thuộc đồng hồ, cần gán machine id |
-| Range allocation | (xem mục 20.3) | Cần dịch vụ cấp dải |
+| DB tự tăng | Đơn giản | Hai shard ra cùng một số. Người ngoài thấy bạn lớn nhanh cỡ nào |
+| **UUID v4** | Máy nào cũng tự tạo được | 128 bit và ngẫu nhiên, nên index lộn xộn. Không sắp xếp theo thời gian được |
+| **UUID v7 / ULID** | Bắt đầu bằng thời gian, nên sắp xếp được. UUID v7 là chuẩn (RFC 9562, 2024), và PostgreSQL 18 có `uuidv7()` | Ai cũng thấy nó được tạo lúc nào |
+| **Snowflake** | Tăng dần, gọn (64 bit), máy nào tự tạo máy nấy | Cần đồng hồ chuẩn, và mỗi máy một số riêng |
+| Cấp theo khối số | (xem mục 20.3) | Cần một service phát khối số |
 
-### 30.7 📊 Bloom Filter (kiểm tra "có thể có / chắc chắn không có")
+### 30.7 📊 Bloom filter: "chắc chắn không có" hoặc "có thể có"
 
 ```
  Mảng bit (m bit, ban đầu toàn 0) + k hàm hash
@@ -134,24 +134,24 @@ sources:
  contains("hello")→ h→(3,…): bit 3 = 0 ⇒ "CHẮC CHẮN KHÔNG có"   (không bao giờ âm tính giả)
 ```
 
-- Rất ít RAM, rất nhanh. **Không xoá được** (trừ biến thể counting). Dùng để: chặn **cache penetration** (id không tồn tại), kiểm tra URL đã crawl, kiểm tra username đã dùng.
+- Tốn rất ít RAM và rất nhanh. **Không xoá được** (trừ loại có đếm). Dùng cho: id không tồn tại (**cache penetration**), trang đã ghé qua, tên người dùng đã có người lấy.
 
-### 30.8 Các thuật ngữ hay gặp
+### 30.8 Các từ hay gặp
 
 | Thuật ngữ | Nghĩa ngắn |
 | --- | --- |
-| **Quorum** | Đa số node cần đồng ý (N/2 + 1) |
-| **Leader–Follower** | 1 node ghi, các node khác sao chép |
-| **Gossip protocol** | Node "buôn chuyện" trạng thái với vài node ngẫu nhiên → lan khắp cluster (Cassandra) |
-| **Split-brain** | Mạng đứt khiến 2 nhóm cùng tự nhận mình là Leader → hỏng dữ liệu; quorum ngăn điều này |
-| **Heartbeat** | Tín hiệu "tôi còn sống" gửi định kỳ |
-| **Idempotent** | Làm nhiều lần = 1 lần |
-| **Backpressure** | Bên nhận quá tải → báo bên gửi chậm lại |
+| **Quorum** | Số node phải đồng ý: đa số (N/2 + 1) |
+| **Leader–Follower** | 1 node ghi, các node khác chép theo |
+| **Gossip protocol** | Mỗi node kể tin cho vài node khác, và chẳng mấy chốc ai cũng biết (Cassandra) |
+| **Split-brain** | Mạng đứt, và 2 nhóm cùng nghĩ "tôi là leader". Dữ liệu bị hỏng. Quorum chặn được chuyện này |
+| **Heartbeat** | "Tôi còn sống", gửi đều đặn |
+| **Idempotent** | Làm một lần hay mười lần: kết quả như nhau |
+| **Backpressure** | "Chậm lại, tôi nhiều việc quá" |
 
 ### 30.9 Cập nhật và mở rộng
 
-**CA không phải lựa chọn thật.** Mạng luôn có thể đứt, nên một hệ phân tán chỉ chọn CP hoặc AP **trong lúc đứt mạng**. Cơ sở dữ liệu một node không phải "CA", nó chỉ không phân tán.
+**Không thể chọn "CA".** Mạng lúc nào cũng có thể đứt. Nên bạn chọn CP hoặc AP **cho lúc nó đứt**. Một database đơn lẻ không phải "CA". Nó chỉ đơn giản là không phân tán.
 
-**Số lẻ node.** 4 node cần đa số 3, vẫn chỉ chịu mất 1 như 3 node. Thêm node chẵn tốn tiền mà không bền hơn.
+**Vì sao số lẻ?** 4 node cần 3 phiếu, nên chỉ mất được 1. Y như 3 node. Cái thứ tư tốn tiền mà không được gì.
 
-**UUID v7 hay v4 làm khoá chính?** v7 tăng theo thời gian nên chèn vào cuối index, ít phân mảnh. v4 ngẫu nhiên nên rải khắp index. Đổi lại v7 để lộ thời điểm tạo, không dùng làm mã bí mật.
+**Khoá chính dùng UUID v7 hay v4?** v7 tăng theo thời gian, nên dòng mới nằm ở cuối index. v4 ngẫu nhiên, nên nằm rải khắp nơi, và chậm. Nhưng v7 để lộ lúc tạo. Đừng dùng nó làm mã bí mật.

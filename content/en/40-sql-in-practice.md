@@ -1,17 +1,17 @@
 ---
 number: 40
 title: "SQL in practice"
-core: "Most SQL interview questions are five patterns: top N per group, running totals, finding what is missing, removing duplicates, and walking a tree."
+core: "Almost every SQL question in an interview is one of five: the top N of each group, a running total, what is missing, duplicates, and a tree."
 ideas:
-- "`ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` answers every \"latest / top N per group\" question."
-- "`NOT IN` with a `NULL` in the list returns nothing. Use `NOT EXISTS`."
-- "Read `EXPLAIN` by comparing **estimated** rows with **actual** rows first."
-- "Change a live schema in three steps: expand, migrate, contract."
+- "\"The latest one of each group\" or \"the top N of each group\"? Use `ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)`."
+- "If there is one `NULL` in the list, `NOT IN` finds nothing. Use `NOT EXISTS`."
+- "In `EXPLAIN`, first compare how many rows the DB **expected** with how many there **really** were."
+- "Change a table that people are using in three steps: add the new, move over, remove the old (expand, migrate, contract)."
 quiz:
 - q: "How do you get the latest order of each customer?"
   a: "Number the orders inside each customer with `ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC, id DESC)` and keep number 1. The second sort column makes the result stable when two orders have the same time."
 - q: "Why can `NOT IN (subquery)` return no rows at all?"
-  a: "If the subquery returns one `NULL`, `x <> NULL` is unknown, so the whole condition is never true. `NOT EXISTS` does not have this problem."
+  a: "If the subquery returns one `NULL`, SQL cannot say if `x <> NULL` is true. So the condition is never true, and you get no rows. `NOT EXISTS` does not have this problem."
 - q: "How do you rename a column with no downtime?"
   a: "Add the new column, write to both, copy old rows in batches, read from the new one, and drop the old column in a later release. Old and new versions of the app run side by side during the deploy, so both must work at every step."
 - q: "Which type do you use for money and for a moment in time in PostgreSQL?"
@@ -87,7 +87,7 @@ WHERE customer_id = 1
 ORDER BY created_at;
 ```
 
-⚠️ With `ORDER BY` in the window, the default frame ends at the **current row**, not at the end of the group. So `LAST_VALUE(...)` returns the current row's value, not the last one. Either sort the other way and use `FIRST_VALUE`, or write `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
+⚠️ If you write `ORDER BY` in the window, it looks only from the start to the **current row**, not to the end of the group. So `LAST_VALUE(...)` gives you the current row. Sort the other way and use `FIRST_VALUE`, or write `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
 
 ### 40.4 Finding what is not there
 
@@ -177,10 +177,10 @@ read from the inside out: the most indented line runs first
 
 Use `EXPLAIN (ANALYZE, BUFFERS)`. ⚠️ `ANALYZE` really runs the statement: wrap an `UPDATE` in `BEGIN … ROLLBACK`.
 
-1. **Estimated rows far from actual rows?** Statistics are stale or columns are correlated. Run `ANALYZE`, and consider `CREATE STATISTICS`.
+1. **The DB expected a very different number of rows?** Its statistics are old, or two columns belong together and the DB does not know it. Run `ANALYZE`, and think about `CREATE STATISTICS`.
 2. **`Rows Removed by Filter` is large?** The index finds too much. Add the filtered column to the index.
-3. **A `Nested Loop` with a huge `loops`?** Time is shown **per loop**: multiply. Often caused by a wrong estimate.
-4. **`Sort Method: external merge Disk`?** The sort did not fit in `work_mem`. An index in the right order removes the sort.
+3. **A `Nested Loop` with very many `loops`?** The time you see is for **one loop**, so multiply it. The reason is often a wrong guess.
+4. **`Sort Method: external merge Disk`?** There was not enough memory (`work_mem`), so it sorted on disk. With an index in the right order it does not have to sort at all.
 
 ### 40.9 Why is my index not used?
 
@@ -203,11 +203,11 @@ Use `EXPLAIN (ANALYZE, BUFFERS)`. ⚠️ `ANALYZE` really runs the statement: wr
 | Status | `text` + `CHECK`, or a lookup table | numbers nobody can read |
 | Flexible attributes | `jsonb` | `jsonb` for columns you filter on every day |
 
-💡 `timestamptz` does **not** store the zone. It converts to UTC and shows the value in the session's zone. If you need "9:00 in Tokyo" for a future event, store the zone name in its own column.
+💡 `timestamptz` does **not** store the time zone. It saves the moment in UTC and shows it in your own zone. Do you need "9:00 in Tokyo" for a day in the future? Then store the name of the zone in another column.
 
 ### 40.11 Changing a live schema
 
-During a rolling deploy, old and new code run **at the same time**. Every migration must work with both.
+In a rolling deploy, the old and the new code run **at the same time**. Every change of a table must work for both.
 
 ```
 Rename  phone  →  phone_number
@@ -217,7 +217,7 @@ Rename  phone  →  phone_number
  release 3  CONTRACT  code stops using phone; then drop the column
 ```
 
-- `ALTER TABLE` needs a strong lock. Even a quick one **waits** behind a long query, and every later query waits behind it. Set `lock_timeout` (for example 2 seconds) and retry.
+- `ALTER TABLE` needs a strong lock. Even a quick one must **wait** behind a long query, and then every new query waits behind it. Set `lock_timeout` (for example 2 seconds) and try again.
 - Adding a column with a **constant** default is instant since PostgreSQL 11. A volatile default such as `random()` rewrites the table.
 - Add constraints in two steps, so that the slow check does not block writes:
 
@@ -230,10 +230,10 @@ ALTER TABLE orders VALIDATE CONSTRAINT total_positive;
 
 ### 40.12 VACUUM and long transactions
 
-An `UPDATE` in PostgreSQL writes a new row version and leaves the old one behind (12.8). **Autovacuum** makes that space reusable. It cannot remove versions that some open transaction might still need.
+When you `UPDATE` a row, PostgreSQL writes a new version and leaves the old one there (12.8). **Autovacuum** cleans up the old ones. But it may not clean what an open transaction could still need.
 
 - One transaction left open for hours makes **all** busy tables grow. Set `idle_in_transaction_session_timeout` and look for old transactions in `pg_stat_activity`.
 - Plain `VACUUM` lets the table reuse the space but normally does not shrink the file. `VACUUM FULL` does, and blocks reads and writes while it runs.
 - Vacuum also updates the visibility map, which index-only scans need (12.16).
 
-🎤 **"A query became slow overnight. What do you do?"** "I find it in `pg_stat_statements`, run `EXPLAIN (ANALYZE, BUFFERS)` and compare estimated with actual rows. Then I ask what changed: data volume, statistics, a deploy, a missing index, or locks and long transactions. I fix the cause on a copy of the data first and compare the plans before and after."
+🎤 **"A query is slow since last night. What do you do?"** "I find it in `pg_stat_statements` and run `EXPLAIN (ANALYZE, BUFFERS)`. I compare the expected rows with the real ones. Then I ask: what has changed? More data, old statistics, a deploy, a missing index, or a long transaction that holds locks? I try my fix on a copy of the data first, and compare before and after."
